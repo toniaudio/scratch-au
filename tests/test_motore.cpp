@@ -1725,6 +1725,42 @@ static void testSlipEKeylockDvs() {
         gira(m, 0.1);
         verifica(d.posizioneSecondi() < 1.2, "slip spento a metà scratch: niente salto");
     }
+    // a deck fermo il dito cerca il punto di partenza: con SLIP acceso il disco resta dove lo si lascia
+    {
+        Motore m;
+        nuovo(m, true);
+        Deck& d = m.deck[0];
+        d.invia(cmd(ComandoDeck::Play, 0.0));
+        gira(m, 0.5);
+        const double da = d.posizioneSecondi();
+        d.invia(cmd(ComandoDeck::ToccoInizio));
+        for (int i = 1; i <= 50; ++i) {
+            d.invia(cmd(ComandoDeck::ToccoSposta, 0.08 * i));
+            gira(m, 0.01);
+        }
+        gira(m, 0.3);
+        d.invia(cmd(ComandoDeck::ToccoFine));
+        gira(m, 0.3);
+        verifica(vicino(d.posizioneSecondi(), da + 4.0, 0.1), "slip a deck fermo: il disco resta dove lo si lascia");
+    }
+    // QUANTIZE in play (Vai con b = 1): si arriva sulla battuta dell'hot cue con lo scarto che si ha adesso
+    {
+        Motore m;
+        nuovo(m, false);
+        Deck& d = m.deck[0];
+        auto* g = new Griglia();
+        g->periodo = 0.5;
+        g->primo = 0.0;
+        d.impostaGriglia(g);
+        gira(m, 0.03);  // il deck è a ~1,03 s: 0,06 battute dopo la battuta
+        const double prima = d.posizioneSecondi();
+        d.invia(cmd(ComandoDeck::Vai, 10.1, 1.0));  // hot cue un po' fuori griglia: conta la sua battuta (10,0)
+        gira(m, 0.004);  // un blocco: il salto avviene all'inizio, poi si suonano 4 ms
+        const double scarto = prima - 0.5 * std::round(prima / 0.5) + 0.004;
+        char testo[112];
+        std::snprintf(testo, sizeof testo, "quantize in play: dopo il salto a %.4f s (atteso %.4f)", d.posizioneSecondi(), 10.0 + scarto);
+        verifica(vicino(d.posizioneSecondi(), 10.0 + scarto, 0.003), testo);
+    }
 
     // keylock col DVS: vinile a +8% → il tono resta quello originale (senza keylock sale)
     const FormatoTimecode& serato = formatoTimecode(0);
@@ -1759,7 +1795,7 @@ static void testSlipEKeylockDvs() {
     }
 }
 
-// --- Pre-ascolto e campionatore// --- Pre-ascolto e campionatore -----------------------------------------------------------------------------------
+// --- Pre-ascolto e campionatore -----------------------------------------------------------------------------------
 
 static void testPreascolto() {
     const double sr = 48000.0;

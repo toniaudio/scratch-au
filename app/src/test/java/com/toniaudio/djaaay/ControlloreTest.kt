@@ -160,9 +160,14 @@ class ControlloreTest {
         c.grigliaTempo(1, doppio = true)
         assertEquals(79, stato.deck[1].battiti!!.size)
         assertEquals(0.8, stato.deck[1].battiti!![1], 1e-9)
+        stato.deck[1].posizione = 3.5  // loop acceso dalla battuta 10: dopo QUI la numerazione cambia, il loop no
+        c.loopTocco(1)
         stato.deck[1].posizione = 0.5 + 0.3 * 7 + 0.01
         c.grigliaQui(1)
         assertTrue(primaDellaMisura(stato.deck[1].battutaA(stato.deck[1].posizione)))
+        c.loopLunghezza(1, 1)  // 4 → 8 battute dallo stesso inizio (le battute ora sono spostate di 10 ms)
+        assertEquals(3.5, ponte.comandi.last().a, 1e-9)
+        assertEquals(3.5 + 8 * 0.3, ponte.comandi.last().b, 1e-9)
         // salvata: ricaricando il brano torna la griglia corretta, non quella dell'analisi
         val testo = piattaforma.preferenze["griglia:${stato.deck[0].brano!!.chiave}"]!!
         assertTrue(testo.startsWith("60.0;"))
@@ -193,15 +198,11 @@ class ControlloreTest {
         stato.deck[0].posizione = 4.12
         c.hotCue(0, 0)
         assertEquals(4.0, stato.deck[0].hotCue[0]!!, 1e-9)  // sulla battuta più vicina
-        // in play, premuto un attimo dopo la battuta: si arriva un attimo dopo l'hot cue (la fase resta)
+        // in play il salto tiene la fase: lo scarto dalla battuta lo calcola il motore (b = 1)
         stato.deck[0].inPlay = true
         stato.deck[0].posizione = 20.03
         c.hotCue(0, 0)
-        assertEquals(PonteFinto.Comando(0, Cmd.VAI, 4.03, 0.0).a, ponte.comandi.last().a, 1e-9)
-        // e un attimo prima: un attimo prima dell'hot cue
-        stato.deck[0].posizione = 20.48
-        c.hotCue(0, 0)
-        assertEquals(3.98, ponte.comandi.last().a, 1e-9)
+        assertEquals(PonteFinto.Comando(0, Cmd.VAI, 4.0, 1.0), ponte.comandi.last())
         // senza quantize si salta esattamente all'hot cue
         c.quantize(0)
         c.hotCue(0, 0)

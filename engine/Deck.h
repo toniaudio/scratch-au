@@ -29,7 +29,7 @@ struct ComandoDeck {
         PlayPausa,
         CueGiu,        // tasto CUE premuto
         CueSu,         // tasto CUE rilasciato
-        Vai,           // a = posizione in secondi
+        Vai,           // a = posizione in secondi; b = 1: tiene la fase (salta sulla battuta di a con lo scarto attuale)
         ToccoInizio,   // dito appoggiato sul disco
         ToccoSposta,   // a = spostamento in secondi dal punto in cui il dito si è appoggiato
         ToccoFine,

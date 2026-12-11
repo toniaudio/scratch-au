@@ -237,10 +237,8 @@ class Controllore(
             punto == null -> deck.hotCue[i] = if (q) deck.tempoDellaBattuta(round(deck.battutaA(deck.posizione))) else deck.posizione
             // in play il salto tiene la fase: premendo un attimo prima o dopo la battuta si arriva un attimo prima
             // o dopo l'hot cue, e il ritmo non si sposta
-            q && deck.inPlay -> {
-                val x = deck.battutaA(deck.posizione)
-                vai(d, deck.tempoDellaBattuta(round(deck.battutaA(punto)) + (x - round(x))))
-            }
+            // (lo scarto lo misura il motore nel blocco del salto: la posizione qui è vecchia di un fotogramma)
+            q && deck.inPlay -> ponte.comando(d, Cmd.VAI, punto, 1.0)
             else -> vai(d, punto)
         }
     }
@@ -276,6 +274,8 @@ class Controllore(
         deck.bpm = bpm
         deck.primoBattito = primo
         deck.battiti = battiti
+        // la numerazione delle battute può essere cambiata: il loop acceso resta dov'è e riprende il suo numero
+        if (deck.loopAttivo) deck.loopBattuta = deck.battutaA(deck.loopInizio)
         inviaGriglia(d)
         stato.bpmNoti = stato.bpmNoti + (brano.chiave to bpm)
         piattaforma.salvaPreferenza("bpm", stato.bpmNoti.entries.joinToString(";") { "${it.key}=${it.value}" })
@@ -328,6 +328,7 @@ class Controllore(
     /** Torna alla griglia dell'analisi (e dimentica la correzione salvata). */
     fun grigliaRipristina(d: Int) {
         val g = grigliaAnalisi[d] ?: return
+        if (g.bpm <= 0) return  // analisi non ancora finita: niente da ripristinare (e la correzione salvata resta)
         impostaGriglia(d, g.bpm, g.primo, g.battiti, salva = false)
         mostra("Griglia: torna quella dell'analisi")
     }

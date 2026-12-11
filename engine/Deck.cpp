@@ -260,11 +260,20 @@ void Deck::applica(const ComandoDeck& c) {
             break;
         case ComandoDeck::Vai:
             inOmbra_ = false;
-            salta(c.a * sr);
+            if (c.b > 0.5 && griglia_ != nullptr) {
+                // QUANTIZE in play: si arriva sulla battuta di `a` con lo stesso scarto dalla battuta che ha la puntina
+                // adesso (calcolato qui, nel blocco in cui il salto avviene: il ritmo non si sposta)
+                const double x = griglia_->battutaA(pos_ / sr);
+                salta(griglia_->tempoDi(std::round(griglia_->battutaA(c.a)) + x - std::round(x)) * sr);
+            } else {
+                salta(c.a * sr);
+            }
             allinea_ = true;  // col SYNC si rimette subito in fase
             break;
         case ComandoDeck::ToccoInizio:
-            if (slip.load(std::memory_order_relaxed) && !dvs.load(std::memory_order_relaxed) && !inOmbra_) {
+            // solo in play: a deck fermo il dito serve a cercare il punto di partenza e lì deve restare
+            if (slip.load(std::memory_order_relaxed) && !dvs.load(std::memory_order_relaxed) && !inOmbra_ && motore_ &&
+                !anteprimaCue_) {
                 inOmbra_ = true;
                 ombra_ = pos_;
             }
@@ -301,7 +310,8 @@ void Deck::applica(const ComandoDeck& c) {
         case ComandoDeck::Loop:
             // il keylock ha già letto in anticipo oltre la fine del loop nuovo: riparte
             attesaKey_ = keylock_.riscaldamento();
-            if (c.b > c.a && !inOmbra_ && slip.load(std::memory_order_relaxed) && !dvs.load(std::memory_order_relaxed)) {
+            if (c.b > c.a && !inOmbra_ && motore_ && !anteprimaCue_ && slip.load(std::memory_order_relaxed) &&
+                !dvs.load(std::memory_order_relaxed)) {
                 inOmbra_ = true;
                 ombra_ = pos_;
             }
