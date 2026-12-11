@@ -1668,7 +1668,98 @@ static void testTimecode() {
     }
 }
 
-// --- Pre-ascolto e campionatore -----------------------------------------------------------------------------------
+// --- SLIP e keylock in DVS ----------------------------------------------------------------------------------------
+
+static void testSlipEKeylockDvs() {
+    const double sr = 48000.0;
+    auto nuovo = [&](Motore& m, bool slip) {
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.avvioSecondi = 0.0f;
+        d.frizione = 1.0f;
+        d.carica(sinusoide(440.0, 60.0, sr));
+        d.slip = slip;
+        d.invia(cmd(ComandoDeck::Play, 1.0));
+        gira(m, 1.0);
+    };
+    // scratch: il dito ferma il disco per 1 s; con SLIP, lasciato, il brano è dove sarebbe arrivato
+    for (bool slip : {false, true}) {
+        Motore m;
+        nuovo(m, slip);
+        Deck& d = m.deck[0];
+        d.invia(cmd(ComandoDeck::ToccoInizio));
+        gira(m, 1.0);
+        d.invia(cmd(ComandoDeck::ToccoFine));
+        gira(m, 0.5);
+        const double atteso = slip ? 2.5 : 1.5;
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "slip %s: dopo lo scratch il brano è a %.2f s (atteso ~%.1f)", slip ? "acceso" : "spento",
+                      d.posizioneSecondi(), atteso);
+        verifica(vicino(d.posizioneSecondi(), atteso, 0.05), testo);
+    }
+    // loop di mezzo secondo tenuto 2 s: con SLIP, spento il loop si riparte da dove sarebbe arrivato
+    for (bool slip : {false, true}) {
+        Motore m;
+        nuovo(m, slip);
+        Deck& d = m.deck[0];
+        d.invia(cmd(ComandoDeck::Loop, 1.0, 1.5));
+        gira(m, 2.0);
+        verifica(d.posizioneSecondi() >= 0.99 && d.posizioneSecondi() <= 1.51, "slip: durante il loop si resta nel loop");
+        d.invia(cmd(ComandoDeck::Loop, 0.0, 0.0));
+        gira(m, 0.1);
+        const double atteso = slip ? 3.1 : -1.0;
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "slip %s: spento il loop il brano è a %.2f s", slip ? "acceso" : "spento", d.posizioneSecondi());
+        verifica(slip ? vicino(d.posizioneSecondi(), atteso, 0.02) : d.posizioneSecondi() < 1.7, testo);
+    }
+    // SLIP spento durante lo scratch: si resta dove si è lasciato il disco
+    {
+        Motore m;
+        nuovo(m, true);
+        Deck& d = m.deck[0];
+        d.invia(cmd(ComandoDeck::ToccoInizio));
+        gira(m, 0.5);
+        d.slip = false;
+        gira(m, 0.01);
+        d.invia(cmd(ComandoDeck::ToccoFine));
+        gira(m, 0.1);
+        verifica(d.posizioneSecondi() < 1.2, "slip spento a metà scratch: niente salto");
+    }
+
+    // keylock col DVS: vinile a +8% → il tono resta quello originale (senza keylock sale)
+    const FormatoTimecode& serato = formatoTimecode(0);
+    for (bool key : {false, true}) {
+        Motore m;
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.carica(sinusoide(1000.0, 60.0, sr, 0.5f));
+        d.dvs = true;
+        d.keylock = key;
+        m.mixer.crossfader = 0.0f;
+        m.mixer.canale[0].volume = 1.0f;
+        m.mixer.master = 1.0f;
+        std::vector<float> l, r, inter, out, uscita;
+        timecodeSintetico(serato, sr, 3.0, 30000.0, [](double) { return 1.08; }, l, r);
+        for (size_t i = 0; i < l.size(); i += 256) {
+            const int k = static_cast<int>(std::min<size_t>(256, l.size() - i));
+            inter.resize(static_cast<size_t>(k) * 2);
+            for (int j = 0; j < k; ++j) {
+                inter[static_cast<size_t>(2 * j)] = l[i + static_cast<size_t>(j)];
+                inter[static_cast<size_t>(2 * j + 1)] = r[i + static_cast<size_t>(j)];
+            }
+            m.ingresso.scrivi(inter.data(), k, 2, 0);
+            out.resize(static_cast<size_t>(k) * 2);
+            m.render(out.data(), k);
+            if (i >= static_cast<size_t>(2.0 * sr)) uscita.insert(uscita.end(), out.begin(), out.end());
+        }
+        const double f = frequenza(uscita, sr);
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "dvs a +8%% %s keylock: %.0f Hz (atteso %s)", key ? "con" : "senza", f, key ? "1000" : "1080");
+        verifica(key ? vicino(f, 1000.0, 12.0) && d.keylockInUso() : vicino(f, 1080.0, 12.0), testo);
+    }
+}
+
+// --- Pre-ascolto e campionatore// --- Pre-ascolto e campionatore -----------------------------------------------------------------------------------
 
 static void testPreascolto() {
     const double sr = 48000.0;
@@ -1811,6 +1902,7 @@ int main() {
     testRegistrazione();
     testEffetti();
     testTimecode();
+    testSlipEKeylockDvs();
     testPreascolto();
     testCampionatore();
     std::printf(errori ? "\n%d ERRORI\n" : "\ntutto ok\n", errori);

@@ -135,12 +135,14 @@ class StatoDeck(val indice: Int) {
     var pitch by mutableFloatStateOf(0f)  // −0,5…+0,5
     var keylock by mutableStateOf(false)
     var sincro by mutableStateOf(false)  // SYNC acceso: segue tempo e battute dell'altro deck
+    var slip by mutableStateOf(false)    // scratch e loop non spostano il brano (si riparte da dove sarebbe arrivato)
+    var quantize by mutableStateOf(false)  // hot cue sulle battute
     val hotCue = mutableStateListOf<Double?>(null, null, null, null)
     var loopAttivo by mutableStateOf(false)
     var loopInizio by mutableDoubleStateOf(0.0)
     var loopBattuta by mutableDoubleStateOf(0.0)  // battuta (della griglia) dove parte il loop
     var loopIndice by mutableIntStateOf(5)  // 4 battute
-    var tabPad by mutableIntStateOf(0)  // 0 hot cue, 1 loop
+    var tabPad by mutableIntStateOf(0)  // 0 hot cue, 1 loop, 2 griglia
     var libreriaAperta by mutableStateOf(false)
     var libCerca by mutableStateOf("")
     var libScheda by mutableIntStateOf(0)  // 0 tutti, 1 cartelle, 2 playlist, 3 recenti

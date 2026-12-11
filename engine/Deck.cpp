@@ -69,6 +69,7 @@ void Deck::prepara(double sampleRateUscita) {
     ritardoKey_ = keylock_.ritardo();
     for (auto* v : {&kInL_, &kInR_, &kOutL_, &kOutR_, &kPeso_}) v->assign(kMaxBlocco, 0.0f);
     coeffPesoKey_ = static_cast<float>(std::exp(-1.0 / (0.01 * srUscita_)));
+    coeffDvs_ = std::exp(-1.0 / (0.05 * srUscita_));
     keylockAcceso_ = false;
     pesoKey_ = 0.0f;
 }
@@ -190,6 +191,14 @@ void Deck::salta(double nuovaPos, bool perKeylock) {
     toccoUltimo_ += delta;
 }
 
+void Deck::tornaDallOmbra() {
+    inOmbra_ = false;
+    const double fine = traccia_ ? static_cast<double>(traccia_->lunghezza()) : ombra_;
+    salta(std::min(ombra_, fine));
+    scivola_ = false;
+    vel_ = motore_ ? base_ * rapportoMotore() : 0.0;
+}
+
 void Deck::applica(const ComandoDeck& c) {
     const double sr = traccia_ ? traccia_->sampleRate : srUscita_;
     switch (c.tipo) {
@@ -205,7 +214,7 @@ void Deck::applica(const ComandoDeck& c) {
             griglia_ = nullptr;
             pos_ = 0.0;
             vel_ = 0.0;
-            motore_ = anteprimaCue_ = scivola_ = tocco_ = loop_ = false;
+            motore_ = anteprimaCue_ = scivola_ = tocco_ = loop_ = inOmbra_ = false;
             cue_ = 0.0;
             sfumaRestanti_ = 0;
             break;
@@ -225,6 +234,7 @@ void Deck::applica(const ComandoDeck& c) {
             }
             break;
         case ComandoDeck::CueGiu:
+            inOmbra_ = false;
             if (motore_ && !anteprimaCue_) {
                 // in play: torna al cue e si ferma
                 salta(cue_);
@@ -249,10 +259,15 @@ void Deck::applica(const ComandoDeck& c) {
             }
             break;
         case ComandoDeck::Vai:
+            inOmbra_ = false;
             salta(c.a * sr);
             allinea_ = true;  // col SYNC si rimette subito in fase
             break;
         case ComandoDeck::ToccoInizio:
+            if (slip.load(std::memory_order_relaxed) && !dvs.load(std::memory_order_relaxed) && !inOmbra_) {
+                inOmbra_ = true;
+                ombra_ = pos_;
+            }
             tocco_ = true;
             scivola_ = false;
             toccoAncora_ = toccoBersaglio_ = toccoUltimo_ = pos_;
@@ -277,6 +292,7 @@ void Deck::applica(const ComandoDeck& c) {
             if (tocco_) {
                 tocco_ = false;
                 scivola_ = true;
+                if (inOmbra_ && !loop_) tornaDallOmbra();
             }
             break;
         case ComandoDeck::ImpostaCue:
@@ -285,6 +301,10 @@ void Deck::applica(const ComandoDeck& c) {
         case ComandoDeck::Loop:
             // il keylock ha già letto in anticipo oltre la fine del loop nuovo: riparte
             attesaKey_ = keylock_.riscaldamento();
+            if (c.b > c.a && !inOmbra_ && slip.load(std::memory_order_relaxed) && !dvs.load(std::memory_order_relaxed)) {
+                inOmbra_ = true;
+                ombra_ = pos_;
+            }
             loop_ = c.b > c.a;
             loopInizio_ = c.a * sr;
             loopFine_ = c.b * sr;
@@ -300,6 +320,7 @@ void Deck::applica(const ComandoDeck& c) {
             }
             loopInizioLetto_.store(loop_ ? loopInizio_ / sr : 0.0, std::memory_order_relaxed);
             loopFineLetto_.store(loop_ ? loopFine_ / sr : 0.0, std::memory_order_relaxed);
+            if (!loop_ && inOmbra_ && !tocco_) tornaDallOmbra();
             // loop accorciato (frecce) mentre si è già oltre la nuova fine: si rientra nel loop allo stesso punto della battuta
             if (loop_ && pos_ >= loopFine_ && pos_ >= loopInizio_) {
                 const double lunghezza = loopFine_ - loopInizio_;
@@ -362,6 +383,8 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
     const double passoFrenata = frenata > 0.0 ? base_ / (frenata * srUscita_) : 1e9;
     const double soglia = 0.03 * base_;  // sotto questa velocità il suono sfuma (disco quasi fermo)
 
+    if (inOmbra_ && (!slip.load(std::memory_order_relaxed) || timecode)) inOmbra_ = false;  // SLIP spento: si resta qui
+
     const bool vuoleKey = keylock.load(std::memory_order_relaxed);
     if (vuoleKey != keylockAcceso_) {
         keylockAcceso_ = vuoleKey;
@@ -377,6 +400,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         if (timecode) {
             // DVS: il disco va come il vinile (il pitch del deck non conta: lo dà il giradischi)
             vel_ = static_cast<double>(timecode[i]) * base_;
+            velDvs_ = vel_ + (velDvs_ - vel_) * coeffDvs_;
         } else if (tocco_) {
             campioniDaUltimoTocco_ += 1.0;
             if (toccoVelBersaglio_ != 0.0) {
@@ -431,14 +455,18 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         r[i] = sr;
 
         if (keylockAcceso_) {
-            // dove sarà la puntina tra "ritardo" campioni (anche facendo il giro del loop)
-            double avanti = pos_ + ritardoKey_ * vel_;
+            // dove sarà la puntina tra "ritardo" campioni (anche facendo il giro del loop); col DVS dalla velocità
+            // lisciata del vinile, altrimenti il tremolio del timecode farebbe ballare la lettura anticipata
+            double avanti = pos_ + ritardoKey_ * (timecode ? velDvs_ : vel_);
             if (loop_ && vel_ > 0.0 && pos_ >= loopInizio_ && pos_ < loopFine_ && avanti >= loopFine_)
                 avanti = loopInizio_ + std::fmod(avanti - loopInizio_, loopFine_ - loopInizio_);
             leggiFiltrato(t, avanti, passo, kInL_[i], kInR_[i]);
-            // keylock solo a velocità di motore: durante scratch, frenate e avvii si sente il disco "vero"
-            const bool usa = caldoKey_ + i >= keylock_.riscaldamento() && attesaKey_ <= 0 && motore_ && !tocco_ &&
-                             !scivola_ && std::fabs(vel_ - velMotore) < 0.01 * base_;
+            // keylock solo a velocità di motore (col DVS: vinile che gira regolare, in avanti): durante scratch,
+            // frenate e avvii si sente il disco "vero". Col DVS un po' di tolleranza in più una volta agganciato.
+            const bool regolare =
+                timecode ? velDvs_ > 0.3 * base_ && std::fabs(vel_ - velDvs_) < (pesoKey_ > 0.5f ? 0.05 : 0.02) * base_
+                         : motore_ && !tocco_ && !scivola_ && std::fabs(vel_ - velMotore) < 0.01 * base_;
+            const bool usa = caldoKey_ + i >= keylock_.riscaldamento() && attesaKey_ <= 0 && regolare;
             pesoKey_ = (usa ? 1.0f : 0.0f) + (pesoKey_ - (usa ? 1.0f : 0.0f)) * coeffPesoKey_;
             kPeso_[i] = pesoKey_;
             if (attesaKey_ > 0) --attesaKey_;
@@ -447,6 +475,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         // --- avanzamento; il loop vale nei due sensi, solo per chi ci sta dentro
         const double prima = pos_;
         pos_ += vel_;
+        if (inOmbra_) ombra_ += velMotore;
         if (loop_) {
             const double lunghezza = loopFine_ - loopInizio_;
             if (vel_ > 0.0 && prima < loopFine_ && pos_ >= loopFine_ && prima >= loopInizio_) {
@@ -467,7 +496,8 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
     }
 
     if (keylockAcceso_) {
-        const float trasposizione = static_cast<float>(base_ / std::max(velNormale, 0.05 * base_));
+        const double velRif = timecode ? velDvs_ : velNormale;
+        const float trasposizione = static_cast<float>(base_ / std::max(velRif, 0.05 * base_));
         keylock_.processa(kInL_.data(), kInR_.data(), kOutL_.data(), kOutR_.data(), frame, trasposizione);
         caldoKey_ += frame;
         for (int i = 0; i < frame; ++i) {

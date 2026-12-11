@@ -41,6 +41,7 @@ object ParDeck {
     const val KEYLOCK = 4
     const val DVS = 5
     const val SINCRO = 6
+    const val SLIP = 7
 }
 
 /** Parametri di impostaDvs. */

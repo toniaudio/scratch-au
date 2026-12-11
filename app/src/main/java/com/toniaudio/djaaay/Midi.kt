@@ -24,6 +24,8 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     SYNC("Sync", true, false),
     KEY("Key", true, false),
     DVS("DVS", true, false),
+    SLIP("Slip", true, false),
+    QUANTIZE("Quantize", true, false),
     PITCH("Pitch", true, true),
     PITCH_MENO("Pitch bend −", true, false),
     PITCH_PIU("Pitch bend +", true, false),

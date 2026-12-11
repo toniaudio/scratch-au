@@ -71,6 +71,13 @@ class SchermateTest {
 
     @Test fun vistaPad() = foto("1c-telefono-pad") { s, _ -> s.vista = 2 }
 
+    @Test fun grigliaSlipQuantize() = foto("1d-griglia-slip") { s, c ->
+        s.deck[0].tabPad = 2
+        c.slip(0)
+        c.quantize(0)
+        c.slip(1)
+    }
+
     // tablet (schermo alto): tutto insieme come nelle prime bozze
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tablet() = foto("0-tablet") { s, c ->

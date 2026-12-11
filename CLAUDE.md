@@ -238,10 +238,20 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   Un comando può stare su più controller (un controllo per comando PER controller); LED al controller giusto
   (`inviaMidi(controller, byte)`); caricare una mappatura sostituisce solo i comandi dei suoi controller.
   SHIFT vale solo per il controller che l'ha premuto (`shiftPremuto` = insieme dei controller).
+- **Griglia a mano, SLIP, QUANTIZE, keylock in DVS** (11/12, richiesta dell'utente):
+  - Scheda GRIGLIA nei pad del deck: ◀ ▶ = ±5 ms, QUI = la battuta più vicina va sulla puntina e diventa la 1 della
+    misura (griglia variabile: si tolgono le prime battute), ÷2 ×2, QUI tenuto = torna quella dell'analisi.
+    Salvata per brano (preferenza `griglia:<chiave>` = `bpm;primo;battiti,…`, "" = nessuna) e usata al caricamento.
+  - SLIP (`Deck::slip`, ParDeck 7): con scratch o loop il brano scorre in `ombra_` (velocità di motore); lasciato il
+    disco / spento il loop si salta lì (`tornaDallOmbra`). Niente slip col DVS. Q (QUANTIZE, solo app): hot cue nuovi
+    sulla battuta più vicina; in play il salto tiene la fase (scarto dalla battuta più vicina in ±½).
+    Tasti SLIP e Q sotto KEY (stessa grafica, solo scritta); MIDI SLIP/QUANTIZE con LED.
+  - Keylock col DVS: riferimento = velocità del vinile lisciata 50 ms (`velDvs_`), in uso se il vinile gira in avanti
+    regolare (scarto < 2%, poi 5%); lettura anticipata e trasposizione dalla velocità lisciata. Test: vinile +8% → 1000 Hz.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia
-  (scheda multicanale), playlist, keylock durante il DVS (ora spento in DVS).
+  (scheda multicanale), playlist.
 
 ## Da ricordare (scelte tecniche)
 

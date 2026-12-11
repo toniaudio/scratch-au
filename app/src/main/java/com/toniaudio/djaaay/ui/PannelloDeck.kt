@@ -53,8 +53,19 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                         onToccoFine = { c.toccoFine(d) },
                         modifier = Modifier.fillMaxHeight(),
                     )
-                    Assegnabile(app, c, AzioneMidi.KEY, d, Modifier.align(if (d == 0) Alignment.TopStart else Alignment.TopEnd)) {
-                        TastoKey(acceso = deck.keylock, onTocco = { c.keylock(d) })
+                    Column(
+                        Modifier.align(if (d == 0) Alignment.TopStart else Alignment.TopEnd),
+                        horizontalAlignment = if (d == 0) Alignment.Start else Alignment.End,
+                    ) {
+                        Assegnabile(app, c, AzioneMidi.KEY, d) {
+                            TastoKey(acceso = deck.keylock, onTocco = { c.keylock(d) })
+                        }
+                        Assegnabile(app, c, AzioneMidi.SLIP, d) {
+                            TastoScritta("SLIP", acceso = deck.slip, onTocco = { c.slip(d) })
+                        }
+                        Assegnabile(app, c, AzioneMidi.QUANTIZE, d) {
+                            TastoScritta("Q", acceso = deck.quantize, onTocco = { c.quantize(d) })
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -74,7 +85,7 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                         }
                     }
                 }
-                Schede(listOf("HOT CUE", "LOOP"), deck.tabPad, { deck.tabPad = it }, Modifier.fillMaxWidth(), m.schede)
+                Schede(listOf("HOT CUE", "LOOP", "GRIGLIA"), deck.tabPad, { deck.tabPad = it }, Modifier.fillMaxWidth(), m.schede)
                 Pad(app, d, c)
             }
             if (d == 0) ColonnaPitch(app, d, c)
@@ -118,6 +129,14 @@ private fun TastoKey(acceso: Boolean, onTocco: () -> Unit, modifier: Modifier = 
     }
 }
 
+/** SLIP, Q: come KEY ma solo scritta (grigia da spento, verde da acceso). */
+@Composable
+private fun TastoScritta(testo: String, acceso: Boolean, onTocco: () -> Unit) {
+    Box(Modifier.pointerInput(Unit) { detectTapGestures { onTocco() } }.padding(horizontal = 4.dp, vertical = 3.dp)) {
+        Etichetta(testo, if (acceso) Colori.Verde else Colori.Scuro, LocalMisure.current.key)
+    }
+}
+
 @Composable
 private fun Pad(app: StatoApp, d: Int, c: Controllore) {
     val deck = app.deck[d]
@@ -138,6 +157,16 @@ private fun Pad(app: StatoApp, d: Int, c: Controllore) {
                         }
                     }
                 }
+            }
+            // GRIGLIA: ◀ ▶ spostano le righe di 5 ms, QUI = la battuta 1 è qui (tenuto: torna quella dell'analisi)
+            2 -> {
+                Tasto(altezza.weight(1f), onTocco = { c.grigliaSposta(d, -0.005) }) { Freccia(sinistra = true) }
+                Tasto(altezza.weight(1f), onTocco = { c.grigliaSposta(d, +0.005) }) { Freccia(sinistra = false) }
+                Tasto(altezza.weight(1.3f), onTocco = { c.grigliaQui(d) }, onTieni = { c.grigliaRipristina(d) }) {
+                    Etichetta("QUI", Colori.Testo, m.testoTasto)
+                }
+                Tasto(altezza.weight(1f), onTocco = { c.grigliaTempo(d, doppio = false) }) { Etichetta("÷2", Colori.Testo, m.testoTasto) }
+                Tasto(altezza.weight(1f), onTocco = { c.grigliaTempo(d, doppio = true) }) { Etichetta("×2", Colori.Testo, m.testoTasto) }
             }
             else -> {
                 Assegnabile(app, c, AzioneMidi.LOOP_MEZZO, d, altezza.weight(1f)) {

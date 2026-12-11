@@ -132,6 +132,87 @@ class ControlloreTest {
         assertNull(stato.deck[0].hotCue[2])
     }
 
+    /** La battuta `x` è la prima di una misura (numero multiplo di 4). */
+    private fun primaDellaMisura(x: Double) = kotlin.math.abs(x - 4.0 * kotlin.math.round(x / 4.0)) < 1e-9
+
+    @Test
+    fun grigliaCorrettaAManoESalvataPerBrano() {
+        carica(0, 120.0, 0.1)
+        // ◀ ▶: tutta la griglia si sposta
+        c.grigliaSposta(0, 0.005)
+        assertEquals(0.105, stato.deck[0].primoBattito, 1e-9)
+        assertEquals(0.105, ponte.griglie[0]!!.second, 1e-9)
+        // QUI: la battuta più vicina alla puntina va lì ed è la prima della misura
+        stato.deck[0].posizione = 10.62
+        c.grigliaQui(0)
+        assertTrue(primaDellaMisura(stato.deck[0].battutaA(10.62)))
+        // ×2 e ÷2
+        c.grigliaTempo(0, doppio = true)
+        assertEquals(240.0, stato.deck[0].bpm, 0.0)
+        c.grigliaTempo(0, doppio = false)
+        c.grigliaTempo(0, doppio = false)
+        assertEquals(60.0, stato.deck[0].bpm, 0.0)
+        assertEquals(1.0, ponte.griglie[0]!!.first, 1e-9)  // periodo in secondi
+        // griglia variabile: ×2 mette una battuta in mezzo, QUI toglie le prime per far cadere la misura qui
+        stato.deck[1].brano = branoFinto(9L, "Mix", "", 300)
+        stato.deck[1].bpm = 100.0
+        stato.deck[1].battiti = DoubleArray(40) { 0.5 + 0.6 * it }
+        c.grigliaTempo(1, doppio = true)
+        assertEquals(79, stato.deck[1].battiti!!.size)
+        assertEquals(0.8, stato.deck[1].battiti!![1], 1e-9)
+        stato.deck[1].posizione = 0.5 + 0.3 * 7 + 0.01
+        c.grigliaQui(1)
+        assertTrue(primaDellaMisura(stato.deck[1].battutaA(stato.deck[1].posizione)))
+        // salvata: ricaricando il brano torna la griglia corretta, non quella dell'analisi
+        val testo = piattaforma.preferenze["griglia:${stato.deck[0].brano!!.chiave}"]!!
+        assertTrue(testo.startsWith("60.0;"))
+        // tenendo QUI si torna a quella dell'analisi (qui non c'è: il brano non è passato dal caricamento)
+        c.grigliaRipristina(0)
+        assertEquals(60.0, stato.deck[0].bpm, 0.0)
+    }
+
+    @Test
+    fun grigliaCorrettaRicaricandoIlBrano() {
+        val brano = branoFinto(5L, "Brano", "", 200)
+        piattaforma.brani = listOf(brano)
+        c.caricaBrano(0, brano)
+        assertEquals(98.0, stato.deck[0].bpm, 0.0)  // dall'analisi (finta)
+        c.grigliaTempo(0, doppio = true)
+        c.caricaBrano(1, brano)
+        assertEquals(196.0, stato.deck[1].bpm, 0.0)  // la correzione è del brano: vale anche sull'altro deck
+        c.grigliaRipristina(1)
+        assertEquals(98.0, stato.deck[1].bpm, 0.0)
+        c.caricaBrano(1, brano)
+        assertEquals(98.0, stato.deck[1].bpm, 0.0)
+    }
+
+    @Test
+    fun quantizeESlip() {
+        carica(0, 120.0, 0.0)  // battute ogni 0,5 s
+        c.quantize(0)
+        stato.deck[0].posizione = 4.12
+        c.hotCue(0, 0)
+        assertEquals(4.0, stato.deck[0].hotCue[0]!!, 1e-9)  // sulla battuta più vicina
+        // in play, premuto un attimo dopo la battuta: si arriva un attimo dopo l'hot cue (la fase resta)
+        stato.deck[0].inPlay = true
+        stato.deck[0].posizione = 20.03
+        c.hotCue(0, 0)
+        assertEquals(PonteFinto.Comando(0, Cmd.VAI, 4.03, 0.0).a, ponte.comandi.last().a, 1e-9)
+        // e un attimo prima: un attimo prima dell'hot cue
+        stato.deck[0].posizione = 20.48
+        c.hotCue(0, 0)
+        assertEquals(3.98, ponte.comandi.last().a, 1e-9)
+        // senza quantize si salta esattamente all'hot cue
+        c.quantize(0)
+        c.hotCue(0, 0)
+        assertEquals(4.0, ponte.comandi.last().a, 1e-9)
+        // SLIP va al motore
+        c.slip(0)
+        assertEquals(1f, ponte.deck[0 to ParDeck.SLIP])
+        c.slip(0)
+        assertEquals(0f, ponte.deck[0 to ParDeck.SLIP])
+    }
+
     @Test
     fun escursionePiuPiccolaRiportaIlPitchNelLimite() {
         c.escursione(16)

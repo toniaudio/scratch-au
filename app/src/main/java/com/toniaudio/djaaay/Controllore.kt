@@ -1,6 +1,9 @@
 package com.toniaudio.djaaay
 
 import com.toniaudio.djaaay.ui.SECONDI_PER_GIRO
+import java.util.Locale
+import kotlin.math.round
+import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -228,7 +231,105 @@ class Controllore(
         val deck = stato.deck[d]
         if (deck.brano == null) return
         val punto = deck.hotCue[i]
-        if (punto == null) deck.hotCue[i] = deck.posizione else vai(d, punto)
+        val q = deck.quantize && deck.bpm > 0
+        when {
+            // QUANTIZE: l'hot cue nuovo va sulla battuta più vicina
+            punto == null -> deck.hotCue[i] = if (q) deck.tempoDellaBattuta(round(deck.battutaA(deck.posizione))) else deck.posizione
+            // in play il salto tiene la fase: premendo un attimo prima o dopo la battuta si arriva un attimo prima
+            // o dopo l'hot cue, e il ritmo non si sposta
+            q && deck.inPlay -> {
+                val x = deck.battutaA(deck.posizione)
+                vai(d, deck.tempoDellaBattuta(round(deck.battutaA(punto)) + (x - round(x))))
+            }
+            else -> vai(d, punto)
+        }
+    }
+
+    fun slip(d: Int) {
+        val deck = stato.deck[d]
+        deck.slip = !deck.slip
+        ponte.impostaDeck(d, ParDeck.SLIP, if (deck.slip) 1f else 0f)
+    }
+
+    fun quantize(d: Int) {
+        stato.deck[d].quantize = !stato.deck[d].quantize
+    }
+
+    // ------------------------------------------------------------------ griglia corretta a mano (salvata per brano)
+    private class GrigliaBrano(val bpm: Double, val primo: Double, val battiti: DoubleArray?)
+
+    private val grigliaAnalisi = arrayOfNulls<GrigliaBrano>(2)  // quella dell'analisi, per tornarci
+
+    private fun chiaveGriglia(brano: Brano) = "griglia:${brano.chiave}"
+
+    private fun grigliaCorretta(brano: Brano): GrigliaBrano? {
+        val p = piattaforma.leggiPreferenza(chiaveGriglia(brano))?.split(';')?.takeIf { it.size == 3 } ?: return null
+        val bpm = p[0].toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+        val primo = p[1].toDoubleOrNull() ?: return null
+        val battiti = if (p[2].isEmpty()) null else p[2].split(',').map { it.toDoubleOrNull() ?: return null }.toDoubleArray()
+        return if (battiti != null && battiti.size < 2) null else GrigliaBrano(bpm, primo, battiti)
+    }
+
+    private fun impostaGriglia(d: Int, bpm: Double, primo: Double, battiti: DoubleArray?, salva: Boolean = true) {
+        val deck = stato.deck[d]
+        val brano = deck.brano ?: return
+        deck.bpm = bpm
+        deck.primoBattito = primo
+        deck.battiti = battiti
+        inviaGriglia(d)
+        stato.bpmNoti = stato.bpmNoti + (brano.chiave to bpm)
+        piattaforma.salvaPreferenza("bpm", stato.bpmNoti.entries.joinToString(";") { "${it.key}=${it.value}" })
+        piattaforma.salvaPreferenza(
+            chiaveGriglia(brano),
+            if (!salva) "" else "$bpm;$primo;" + (battiti?.joinToString(",") { "%.5f".format(Locale.ROOT, it) } ?: ""),
+        )
+    }
+
+    /** Sposta tutta la griglia di `secondi` (le righe sulla waveform vanno sui colpi). */
+    fun grigliaSposta(d: Int, secondi: Double) {
+        val deck = stato.deck[d]
+        if (deck.bpm <= 0) return
+        impostaGriglia(d, deck.bpm, deck.primoBattito + secondi, deck.battiti?.let { b -> DoubleArray(b.size) { b[it] + secondi } })
+    }
+
+    /** La battuta più vicina alla puntina va esattamente qui e diventa la prima della misura (riga marcata). */
+    fun grigliaQui(d: Int) {
+        val deck = stato.deck[d]
+        if (deck.bpm <= 0) return
+        val k = round(deck.battutaA(deck.posizione))
+        val b = deck.battiti
+        if (b == null) {
+            val misura = 4 * 60.0 / deck.bpm
+            impostaGriglia(d, deck.bpm, deck.posizione - floor(deck.posizione / misura) * misura, null)
+        } else {
+            val sposta = deck.posizione - deck.tempoDellaBattuta(k)
+            val togli = Math.floorMod(k.toInt(), 4)  // così la battuta k ha un numero multiplo di 4
+            if (b.size - togli < 2) return
+            val nuovi = DoubleArray(b.size - togli) { b[it + togli] + sposta }
+            impostaGriglia(d, deck.bpm, nuovi[0], nuovi)
+        }
+        mostra("Griglia: la battuta 1 è qui (tieni premuto QUI per tornare a quella dell'analisi)")
+    }
+
+    /** BPM doppi (una battuta in mezzo a ognuna) o dimezzati (una sì e una no). */
+    fun grigliaTempo(d: Int, doppio: Boolean) {
+        val deck = stato.deck[d]
+        if (deck.bpm <= 0) return
+        val bpm = if (doppio) deck.bpm * 2 else deck.bpm / 2
+        if (bpm < 40 || bpm > 300) return mostra("Griglia: ${"%.1f".format(bpm)} BPM è fuori misura")
+        val nuovi = deck.battiti?.let { b ->
+            if (doppio) DoubleArray(2 * b.size - 1) { if (it % 2 == 0) b[it / 2] else (b[it / 2] + b[it / 2 + 1]) / 2 }
+            else DoubleArray((b.size + 1) / 2) { b[2 * it] }
+        }
+        if (nuovi != null && nuovi.size < 2) return
+        impostaGriglia(d, bpm, deck.primoBattito, nuovi)
+    }
+
+    /** Torna alla griglia dell'analisi (e dimentica la correzione salvata). */
+    fun grigliaRipristina(d: Int) {
+        val g = grigliaAnalisi[d] ?: return
+        impostaGriglia(d, g.bpm, g.primo, g.battiti, salva = false)
+        mostra("Griglia: torna quella dell'analisi")
     }
 
     fun cancellaHotCue(d: Int, i: Int) {
@@ -493,14 +594,17 @@ class Controllore(
                         deck.loopAttivo = false
                     }
                     deck.waveform = c.waveform
-                    val grigliaNuova = deck.bpm != c.bpm || deck.primoBattito != c.primoBattito || !deck.battiti.contentEquals(c.battiti)
-                    deck.bpm = c.bpm
-                    deck.primoBattito = c.primoBattito
-                    deck.battiti = c.battiti
-                    if (grigliaNuova && c.bpm > 0) inviaGriglia(d)
+                    // la griglia corretta a mano (se c'è) prende il posto di quella dell'analisi
+                    grigliaAnalisi[d] = GrigliaBrano(c.bpm, c.primoBattito, c.battiti)
+                    val g = (if (c.bpm > 0) grigliaCorretta(brano) else null) ?: grigliaAnalisi[d]!!
+                    val grigliaNuova = deck.bpm != g.bpm || deck.primoBattito != g.primo || !deck.battiti.contentEquals(g.battiti)
+                    deck.bpm = g.bpm
+                    deck.primoBattito = g.primo
+                    deck.battiti = g.battiti
+                    if (grigliaNuova && g.bpm > 0) inviaGriglia(d)
                     deck.durata = c.durata
                     deck.caricamento = if (c.finito) null else c.progresso
-                    if (c.finito) ricordaBrano(brano, c.bpm)
+                    if (c.finito) ricordaBrano(brano, g.bpm)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -624,6 +728,8 @@ class Controllore(
             AzioneMidi.CUE -> deck.brano != null && !deck.inPlay && abs(deck.posizione - deck.cue) < 0.02
             AzioneMidi.SYNC -> deck.sincro
             AzioneMidi.KEY -> deck.keylock
+            AzioneMidi.SLIP -> deck.slip
+            AzioneMidi.QUANTIZE -> deck.quantize
             AzioneMidi.DVS -> deck.dvs
             AzioneMidi.HOT_CUE_1 -> deck.hotCue[0] != null
             AzioneMidi.HOT_CUE_2 -> deck.hotCue[1] != null
@@ -755,6 +861,8 @@ class Controllore(
                 AzioneMidi.PLAY -> playPausa(d)
                 AzioneMidi.SYNC -> sync(d)
                 AzioneMidi.KEY -> keylock(d)
+                AzioneMidi.SLIP -> slip(d)
+                AzioneMidi.QUANTIZE -> quantize(d)
                 AzioneMidi.DVS -> dvs(d)
                 AzioneMidi.HOT_CUE_1 -> hotCue(d, 0)
                 AzioneMidi.HOT_CUE_2 -> hotCue(d, 1)
