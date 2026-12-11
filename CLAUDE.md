@@ -295,6 +295,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   · FX) e al centro della vista DECK solo viste + meter A/B (`CentroEsterno`). Il MIDI di quei comandi arriva al
   motore ma non si sente.
   Tornando a INTERNO si chiude l'uscita a 4 canali (anche il pre-ascolto).
+- Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
+  tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia
