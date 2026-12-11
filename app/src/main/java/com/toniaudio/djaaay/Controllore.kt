@@ -1267,10 +1267,12 @@ class Controllore(
 
     /** Mixer esterno: deck A sulle uscite 1-2 della scheda, deck B sulle 3-4 (al posto del pre-ascolto). */
     fun mixerEsterno(acceso: Boolean) {
+        if (acceso == stato.opzioni.mixerEsterno) return  // già così: niente da riaprire (né pre-ascolto da spegnere)
         stato.opzioni.mixerEsterno = acceso
+        // spegnendo, prima si chiude l'uscita a 4 canali: al mixer vero non arriva per un attimo il mix interno
+        if (!acceso) attivaCuffie(false)
         ponte.impostaMixer(ParMixer.ESTERNO, 0, if (acceso) 1f else 0f)
-        if (acceso && stato.mixer.rec) rec()  // il mix lo fa il mixer vero: si registra da lì
-        attivaCuffie(acceso)
+        if (acceso) attivaCuffie(true)
     }
 
     /** Scheda a 4 uscite: master sulle 1-2 e cuffie sulle 3-4, o (mixer esterno) deck A sulle 1-2 e deck B sulle 3-4. */
@@ -1294,6 +1296,7 @@ class Controllore(
             return
         }
         stato.cuffieAttive = true
+        if (stato.opzioni.mixerEsterno && stato.mixer.rec) rec()  // col mixer esterno il motore non registra
         ponte.impostaMixer(ParMixer.MIX_CUFFIE, 0, stato.mixer.mixCuffie)
         ponte.impostaMixer(ParMixer.VOLUME_CUFFIE, 0, stato.mixer.volumeCuffie)
         if (!silenzioso) mostra(

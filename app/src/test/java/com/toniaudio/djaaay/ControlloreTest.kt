@@ -745,15 +745,16 @@ class ControlloreTest {
         val altro = StatoApp()
         Controllore(altro, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
         assertTrue(altro.opzioni.mixerEsterno)
-        // scheda scollegata: si torna al mixer interno
-        ponte.istantanea[36] = 2.0
-        c.aggiornaDaMotore()
-        assertEquals(false, stato.mixerEsternoAttivo)
-        assertTrue(stato.messaggio!!.startsWith("Mixer esterno"))
         // di nuovo interno: uscita stereo
         c.mixerEsterno(false)
         assertEquals(0f, ponte.mixer[ParMixer.ESTERNO to 0])
         assertEquals(false to 0, piattaforma.cuffie)
+        // scheda scollegata: si torna al mixer interno
+        c.mixerEsterno(true)
+        ponte.istantanea[36] = 2.0
+        c.aggiornaDaMotore()
+        assertEquals(false, stato.mixerEsternoAttivo)
+        assertTrue(stato.messaggio!!.startsWith("Mixer esterno"))
     }
 
     @Test

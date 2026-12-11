@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Tutti i comandi assegnabili a un controllo MIDI. `continuo` = manopola/fader (valore 0…127), altrimenti tasto. */
 /** Comandi del mixer dell'app: col mixer esterno non servono (grigi sulla schermata). Il GAIN invece vale. */
 val AZIONI_MIXER_INTERNO = setOf(
     AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI, AzioneMidi.FILTRO, AzioneMidi.VOLUME, AzioneMidi.CROSSFADER,
@@ -14,6 +13,7 @@ val AZIONI_MIXER_INTERNO = setOf(
     AzioneMidi.VOLUME_CUFFIE,
 )
 
+/** Tutti i comandi assegnabili a un controllo MIDI. `continuo` = manopola/fader (valore 0…127), altrimenti tasto. */
 enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Boolean) {
     CROSSFADER("Crossfader", false, true),
     CROSSFADER_MANOPOLA("Crossfader (manopola infinita)", false, true),
