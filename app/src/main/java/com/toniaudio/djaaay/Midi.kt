@@ -259,6 +259,10 @@ class StatoMidi {
     var procedura by mutableStateOf<List<Pair<AzioneMidi, Int>>?>(null)
     var passo by mutableIntStateOf(0)
     var ultimo by mutableStateOf("")                  // ultimo messaggio ricevuto (per vedere che arriva)
+    val mappature = mutableStateListOf<Pair<String, String>>()  // mappature salvate: nome → assegnazioni
 }
+
+/** Prima riga dei file di mappatura esportati. */
+const val INTESTAZIONE_MAPPATURA = "# DVS mappatura MIDI"
 
 fun nomeComando(azione: AzioneMidi, deck: Int) = Assegnazione(SorgenteMidi(false, 0, 0), azione, deck).nomeComando

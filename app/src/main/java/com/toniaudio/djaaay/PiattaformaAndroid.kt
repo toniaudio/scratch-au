@@ -31,6 +31,8 @@ class PiattaformaAndroid(
     private val context: Context,
     private val chiediPermesso: () -> Unit,
     private val chiediPermessoAudio: () -> Unit,
+    private val esporta: (String, String) -> Unit,
+    private val scegli: () -> Unit,
 ) : Piattaforma {
 
     private val preferenze = context.getSharedPreferences("dvs", Context.MODE_PRIVATE)
@@ -268,4 +270,8 @@ class PiattaformaAndroid(
     override fun mettiNelCampionatore(caricato: BranoCaricato, pad: Int) = Motore.caricaNelCampionatore(caricato.handle, pad)
 
     override fun chiudiIngresso() = Motore.dvsChiudi()
+
+    override fun esportaFile(nomeFile: String, testo: String) = esporta(nomeFile, testo)
+
+    override fun scegliFile() = scegli()
 }

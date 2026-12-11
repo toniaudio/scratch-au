@@ -443,6 +443,37 @@ class ControlloreTest {
     }
 
     @Test
+    fun mappatureSalvateEsportateEImportate() {
+        c.learnScegli(AzioneMidi.PLAY, 0)
+        nota(31, 127)
+        c.learnScegli(AzioneMidi.FILTRO, 1)
+        cc(0, 29, 64)
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 36), AzioneMidi.CANCELLA_CUE_1, 0, shift = true)
+        val zomo = stato.midi.assegnazioni.toSet()
+        c.mappaturaSalva("  Zomo MC-1000 ")
+        c.midiAzzera()
+        c.mappaturaCarica("Zomo MC-1000")
+        assertEquals(zomo, stato.midi.assegnazioni.toSet())
+        // il file esportato, reimportato, ridà le stesse assegnazioni (anche in un'app appena aperta)
+        c.mappaturaEsporta("Zomo MC-1000")
+        val (nomeFile, testo) = piattaforma.esportato!!
+        assertEquals("DVS - Zomo MC-1000.txt", nomeFile)
+        assertTrue(testo.startsWith(INTESTAZIONE_MAPPATURA))
+        c.mappaturaCancella("Zomo MC-1000")
+        c.midiAzzera()
+        assertTrue(stato.midi.mappature.isEmpty())
+        c.mappaturaImporta(nomeFile, testo)
+        assertEquals(listOf("Zomo MC-1000"), stato.midi.mappature.map { it.first })
+        assertEquals(zomo, stato.midi.assegnazioni.toSet())
+        val altro = Controllore(StatoApp(), PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(listOf("Zomo MC-1000"), altro.stato.midi.mappature.map { it.first })
+        // un file che non è una mappatura non cambia niente
+        c.mappaturaImporta("foto.txt", "ciao\nN0.1=NIENTE,0")
+        assertEquals(1, stato.midi.mappature.size)
+        assertEquals(zomo, stato.midi.assegnazioni.toSet())
+    }
+
+    @Test
     fun manopolaInfinitaDellaLibreria() {
         piattaforma.brani = (1..5).map { branoFinto(it.toLong(), "Brano $it", "", 200) }
         c.learnScegli(AzioneMidi.LIB_SCORRI, 0)

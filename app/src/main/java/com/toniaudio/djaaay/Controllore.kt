@@ -53,6 +53,10 @@ interface Piattaforma {
 
     // Campionatore (One Deck)
     fun mettiNelCampionatore(caricato: BranoCaricato, pad: Int)
+
+    // Mappature MIDI su file: il sistema chiede dove salvare / quale file aprire (poi Controllore.mappaturaImporta)
+    fun esportaFile(nomeFile: String, testo: String)
+    fun scegliFile()
 }
 
 /**
@@ -76,6 +80,7 @@ class Controllore(
         applicaOpzioni()
         applicaFx()
         caricaMidi()
+        caricaMappature()
         caricaDvs()
         applicaDvs()
         caricaCampionatore()
@@ -842,22 +847,86 @@ class Controllore(
         stato.midi.bersaglio = null
     }
 
-    private fun salvaMidi() {
-        piattaforma.salvaPreferenza(
-            "midi",
-            stato.midi.assegnazioni.joinToString(";") { "${it.sorgente.codice()}=${it.azione.name},${it.deck}${if (it.shift) ",S" else ""}" },
-        )
-    }
+    private fun testoAssegnazioni(lista: List<Assegnazione>, separatore: String = ";") =
+        lista.joinToString(separatore) { "${it.sorgente.codice()}=${it.azione.name},${it.deck}${if (it.shift) ",S" else ""}" }
+
+    /** Legge le assegnazioni (separate da ";" o una per riga, le righe con "#" sono commenti); le voci rotte si saltano. */
+    private fun leggiAssegnazioni(testo: String): List<Assegnazione> = testo.split(';', '\n').mapNotNull { riga ->
+        val voce = riga.trim()
+        if (voce.startsWith("#")) return@mapNotNull null
+        val (codice, resto) = voce.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+        val parti = resto.split(',').takeIf { it.size in 2..3 } ?: return@mapNotNull null
+        val sorgente = SorgenteMidi.daCodice(codice) ?: return@mapNotNull null
+        val azione = AzioneMidi.entries.firstOrNull { it.name == parti[0] } ?: return@mapNotNull null
+        Assegnazione(sorgente, azione, parti[1].toIntOrNull()?.coerceIn(0, 1) ?: 0, parti.getOrNull(2) == "S")
+    }.distinct()
+
+    private fun salvaMidi() = piattaforma.salvaPreferenza("midi", testoAssegnazioni(stato.midi.assegnazioni))
 
     private fun caricaMidi() {
-        val testo = piattaforma.leggiPreferenza("midi") ?: return
-        for (voce in testo.split(';')) {
-            val (codice, resto) = voce.split('=').takeIf { it.size == 2 } ?: continue
-            val parti = resto.split(',').takeIf { it.size in 2..3 } ?: continue
-            val sorgente = SorgenteMidi.daCodice(codice) ?: continue
-            val azione = AzioneMidi.entries.firstOrNull { it.name == parti[0] } ?: continue
-            stato.midi.assegnazioni += Assegnazione(sorgente, azione, parti[1].toIntOrNull()?.coerceIn(0, 1) ?: 0, parti.getOrNull(2) == "S")
+        stato.midi.assegnazioni += leggiAssegnazioni(piattaforma.leggiPreferenza("midi") ?: return)
+    }
+
+    // ------------------------------------------------------------------ Mappature salvate (nome + assegnazioni)
+    private fun caricaMappature() {
+        val testo = piattaforma.leggiPreferenza("mappature") ?: return
+        for (riga in testo.split('\n')) {
+            val (nome, voci) = riga.split('\t').takeIf { it.size == 2 } ?: continue
+            stato.midi.mappature += nome to voci
         }
+    }
+
+    private fun salvaMappature() =
+        piattaforma.salvaPreferenza("mappature", stato.midi.mappature.joinToString("\n") { "${it.first}\t${it.second}" })
+
+    /** Salva le assegnazioni attuali con un nome (lo stesso nome la sostituisce). */
+    fun mappaturaSalva(nome: String) {
+        val pulito = nome.filter { it >= ' ' }.trim().take(40)
+        if (pulito.isEmpty()) return mostra("Scrivi un nome per la mappatura")
+        if (stato.midi.assegnazioni.isEmpty()) return mostra("Nessun comando assegnato da salvare")
+        aggiungiMappatura(pulito, testoAssegnazioni(stato.midi.assegnazioni))
+        mostra("Mappatura salvata: $pulito")
+    }
+
+    private fun aggiungiMappatura(nome: String, voci: String) {
+        val m = stato.midi.mappature
+        val i = m.indexOfFirst { it.first == nome }
+        if (i >= 0) m[i] = nome to voci else m += nome to voci
+        salvaMappature()
+    }
+
+    /** Le assegnazioni della mappatura prendono il posto di quelle attuali. */
+    fun mappaturaCarica(nome: String) {
+        val voci = stato.midi.mappature.firstOrNull { it.first == nome }?.second ?: return
+        stato.midi.assegnazioni.clear()
+        stato.midi.assegnazioni += leggiAssegnazioni(voci)
+        ledInviati.clear()
+        jogCentrato.clear()
+        encoder.clear()
+        salvaMidi()
+        mostra("Mappatura caricata: $nome (${stato.midi.assegnazioni.size} comandi)")
+    }
+
+    fun mappaturaCancella(nome: String) {
+        if (stato.midi.mappature.removeAll { it.first == nome }) salvaMappature()
+    }
+
+    fun mappaturaEsporta(nome: String) {
+        val voci = stato.midi.mappature.firstOrNull { it.first == nome }?.second ?: return
+        val testo = "$INTESTAZIONE_MAPPATURA\n# nome: $nome\n" + testoAssegnazioni(leggiAssegnazioni(voci), "\n") + "\n"
+        piattaforma.esportaFile("DVS - ${nome.replace(Regex("[\\\\/:*?\"<>|]"), "_")}.txt", testo)
+    }
+
+    fun mappaturaImportaScegli() = piattaforma.scegliFile()
+
+    /** Il file scelto dall'utente: diventa una mappatura salvata (nome dal file) e viene caricata. */
+    fun mappaturaImporta(nomeFile: String, testo: String) {
+        val voci = leggiAssegnazioni(testo)
+        if (voci.isEmpty()) return mostra("Il file non contiene una mappatura MIDI di DVS")
+        val nome = testo.lineSequence().firstOrNull { it.startsWith("# nome:") }?.substringAfter(':')?.filter { it >= ' ' }?.trim()?.take(40)
+            ?.takeIf { it.isNotEmpty() } ?: nomeFile.substringBeforeLast('.').removePrefix("DVS - ").trim().take(40).ifEmpty { "Importata" }
+        aggiungiMappatura(nome, testoAssegnazioni(voci))
+        mappaturaCarica(nome)
     }
 
     // ------------------------------------------------------------------ DVS

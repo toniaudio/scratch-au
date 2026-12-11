@@ -228,6 +228,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   LIB_CARICA_APERTA (libreria aperta), CROSSFADER_MANOPOLA. LED solo per lo strato senza shift. Da verificare col
   controller vero: LED (127/0 sullo stesso messaggio), paletta del pitch (se è un CC solo, il passo "−" va saltato),
   codifica degli encoder. Deck select (5/6) non usati; niente master sullo Zomo.
+- **Mappature MIDI** (11/12): Opzioni › MIDI › MAPPATURE: salva con nome (preferenza "mappature", righe
+  `nome\tassegnazioni`), carica (sostituisce le attuali), ✕, ESPORTA (file .txt scelto col sistema, CreateDocument:
+  `# DVS mappatura MIDI`, `# nome: …`, una assegnazione per riga `N0.36=HOT_CUE_1,0[,S]`) e IMPORTA (OpenDocument,
+  max 256 KB, diventa una mappatura salvata e viene caricata). Una mappatura Zomo "vera" si potrà inserire
+  nell'app quando l'utente esporta la sua (servono i numeri MIDI del controller).
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia

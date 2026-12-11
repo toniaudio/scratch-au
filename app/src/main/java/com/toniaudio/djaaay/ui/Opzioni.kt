@@ -1,6 +1,13 @@
 package com.toniaudio.djaaay.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -263,6 +270,41 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
             Riga("Togli tutte le assegnazioni", null) {
                 PulsanteOpzioni("Azzera", acceso = false) { c.midiAzzera() }
             }
+            Titolo("MAPPATURE")
+            var nome by remember { mutableStateOf(midi.dispositivo ?: "") }
+            Riga("Salva con nome", "le assegnazioni di adesso") {
+                Box(
+                    Modifier.width(110.dp).height(26.dp)
+                        .background(Colori.Pannello, RoundedCornerShape(7.dp))
+                        .border(1.dp, Colori.Linea, RoundedCornerShape(7.dp))
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (nome.isEmpty()) Text("nome…", color = Colori.Spento, fontSize = 10.sp)
+                    BasicTextField(
+                        nome, { nome = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Colori.Testo, fontSize = 11.sp),
+                        cursorBrush = SolidColor(Colori.Testo),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                PulsanteOpzioni("SALVA", acceso = false) { c.mappaturaSalva(nome) }
+            }
+            Riga("Importa da file", "un file .txt esportato da DVS") {
+                PulsanteOpzioni("IMPORTA", acceso = false) { c.mappaturaImportaScegli() }
+            }
+            if (midi.mappature.isEmpty()) Text("Nessuna mappatura salvata", color = Colori.Spento, fontSize = 10.sp)
+            for ((n, voci) in midi.mappature) {
+                Riga(n, "${voci.count { it == ';' } + 1} comandi") {
+                    PulsanteOpzioni("CARICA", acceso = false, larghezza = 62.dp) { c.mappaturaCarica(n) }
+                    Spacer(Modifier.width(4.dp))
+                    PulsanteOpzioni("ESPORTA", acceso = false, larghezza = 66.dp) { c.mappaturaEsporta(n) }
+                    Spacer(Modifier.width(4.dp))
+                    PulsanteOpzioni("✕", acceso = false, larghezza = 26.dp) { c.mappaturaCancella(n) }
+                }
+            }
             Titolo("COMANDI ASSEGNABILI")
             Text(
                 "Tutti quelli nell'elenco a destra: toccane uno e muovi il controllo. Ci sono anche quelli senza tasto " +
@@ -314,8 +356,8 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
 }
 
 @Composable
-private fun PulsanteOpzioni(testo: String, acceso: Boolean, onTocco: () -> Unit) {
-    Tasto(Modifier.height(26.dp).width(78.dp), acceso = acceso, onTocco = onTocco) {
+private fun PulsanteOpzioni(testo: String, acceso: Boolean, larghezza: Dp = 78.dp, onTocco: () -> Unit) {
+    Tasto(Modifier.height(26.dp).width(larghezza), acceso = acceso, onTocco = onTocco) {
         Text(testo, color = if (acceso) Colori.Sfondo else Colori.Testo, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
     }
 }

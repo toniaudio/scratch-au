@@ -33,6 +33,8 @@ object Sessione {
             contesto,
             chiediPermesso = { this.attivita.get()?.chiediMusica(piattaforma.permessoDaChiedere()) },
             chiediPermessoAudio = { this.attivita.get()?.chiediIngressoAudio() },
+            esporta = { nome, testo -> this.attivita.get()?.esportaFile(nome, testo) },
+            scegli = { this.attivita.get()?.scegliFile() },
         )
         val c = Controllore(s, PonteNativo, piattaforma, scope)
         stato = s

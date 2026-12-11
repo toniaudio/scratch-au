@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,6 +36,36 @@ class MainActivity : ComponentActivity() {
         controllore.permessoIngresso(concesso)
     }
 
+    // mappature MIDI: il sistema chiede dove salvare il file / quale aprire
+    private var daEsportare: String? = null
+    private val creaFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val testo = daEsportare ?: return@registerForActivityResult
+        daEsportare = null
+        if (uri == null) return@registerForActivityResult
+        val ok = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(testo.toByteArray()) } }.isSuccess
+        controllore.mostra(if (ok) "Mappatura esportata" else "Non sono riuscito a scrivere il file")
+    }
+    private val apriFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val nome = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull() ?: ""
+        // al massimo 256 KB: una mappatura è qualche KB, un file enorme non è una mappatura
+        val testo = runCatching {
+            contentResolver.openInputStream(uri)!!.use { s ->
+                val b = ByteArray(256 * 1024)
+                var n = 0
+                while (n < b.size) {
+                    val r = s.read(b, n, b.size - n)
+                    if (r < 0) break
+                    n += r
+                }
+                String(b, 0, n)
+            }
+        }.getOrNull()
+        if (testo == null) controllore.mostra("Non sono riuscito a leggere il file") else controllore.mappaturaImporta(nome, testo)
+    }
+
     // schede audio USB collegate o scollegate (DVS)
     private val schedeAudio = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = controllore.dvsAggiornaSchede()
@@ -48,6 +79,11 @@ class MainActivity : ComponentActivity() {
     /** Per la piattaforma (vedi Sessione): i permessi si chiedono dalla schermata aperta. */
     fun chiediMusica(permesso: String) = chiediMusica.launch(permesso)
     fun chiediIngressoAudio() = chiediAudio.launch(Manifest.permission.RECORD_AUDIO)
+    fun esportaFile(nome: String, testo: String) {
+        daEsportare = testo
+        creaFile.launch(nome)
+    }
+    fun scegliFile() = apriFile.launch(arrayOf("text/*", "application/octet-stream"))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -98,6 +98,14 @@ class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
     override fun mettiNelCampionatore(caricato: BranoCaricato, pad: Int) {
         nelCampionatore += caricato.handle to pad
     }
+    var esportato: Pair<String, String>? = null
+    var sceltaFile = false
+    override fun esportaFile(nomeFile: String, testo: String) {
+        esportato = nomeFile to testo
+    }
+    override fun scegliFile() {
+        sceltaFile = true
+    }
     override fun avviaRec(): String? = "DVS-prova.wav".also { rec = true }
     override fun fermaRec() {
         rec = false
