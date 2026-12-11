@@ -1727,6 +1727,25 @@ static void testSlipEKeylockDvs() {
                       d.posizioneSecondi());
         verifica(slip ? vicino(d.posizioneSecondi(), 1.55, 0.02) : d.posizioneSecondi() < 1.35, testo);
     }
+    // SLIP nel loop: loop spento col dito giù (l'ombra corre libera) e loop accorciato durante lo scratch (l'ombra rientra)
+    for (bool accorcia : {false, true}) {
+        Motore m;
+        nuovo(m, true);
+        Deck& d = m.deck[0];
+        d.invia(cmd(ComandoDeck::Loop, 1.0, 2.0));
+        gira(m, 0.2);
+        d.invia(cmd(ComandoDeck::ToccoInizio));
+        gira(m, 0.5);  // ombra a 1,7 s
+        d.invia(accorcia ? cmd(ComandoDeck::Loop, 1.0, 1.5) : cmd(ComandoDeck::Loop, 0.0, 0.0));
+        gira(m, 0.2);  // accorciato: 1,7 → 1,2 → 1,4 s; spento: 1,9 s
+        d.invia(cmd(ComandoDeck::ToccoFine));
+        gira(m, 0.01);
+        const double atteso = accorcia ? 1.41 : 1.91;
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "slip, loop %s durante lo scratch: il brano è a %.2f s (atteso %.2f)",
+                      accorcia ? "accorciato" : "spento", d.posizioneSecondi(), atteso);
+        verifica(vicino(d.posizioneSecondi(), atteso, 0.02), testo);
+    }
     // SLIP spento durante lo scratch: si resta dove si è lasciato il disco
     {
         Motore m;
