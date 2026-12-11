@@ -537,6 +537,7 @@ class ControlloreTest {
         assertEquals(pitchSync, stato.deck[1].pitch)
         // SYNC spento: il deck resta dov'era finché il fader non arriva al pitch attuale (+2%: 64 + ~16 passi a ±8%)
         ponte.istantanea[8 + 7] = pitchSync.toDouble()
+        c.aggiornaDaMotore()
         c.sync(1)
         assertTrue(!stato.deck[1].sincro)
         cc(0, 9, 30)
