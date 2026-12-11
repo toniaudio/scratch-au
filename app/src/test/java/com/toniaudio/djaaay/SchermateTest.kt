@@ -211,12 +211,13 @@ class SchermateTest {
     }
 
     @Test fun mixerEsterno() = foto("12c-mixer-esterno") { s, c ->
-        s.vista = 1
+        s.vista = 1  // la vista MIXER non c'è più: si vede la vista DECK senza mixer
         c.mixerEsterno(true)
         s.messaggio = null
     }
 
-    @Test fun deckMixerEsterno() = foto("12d-deck-mixer-esterno") { s, c ->
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletMixerEsterno() = foto("12d-tablet-mixer-esterno") { s, c ->
         c.mixerEsterno(true)
         s.messaggio = null
     }

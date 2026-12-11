@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,10 +41,13 @@ import com.toniaudio.djaaay.etichettaLoop
  */
 @Composable
 fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
-    if (app.vista == 0) {
+    val esterno = app.mixerEsternoAttivo
+    val vista = if (esterno && app.vista == 1) 0 else app.vista  // mixer esterno: la vista MIXER non c'è
+    if (vista == 0) {
         Row(modifier) {
             PannelloDeck(app, 0, c, Modifier.weight(1f))
-            CentroDeck(app, c, Modifier.width(236.dp).fillMaxHeight())
+            if (esterno) CentroEsterno(app, Modifier.width(190.dp).fillMaxHeight())
+            else CentroDeck(app, c, Modifier.width(236.dp).fillMaxHeight())
             if (app.opzioni.unDeck) PannelloCampionatore(app, c, Modifier.weight(1f)) else PannelloDeck(app, 1, c, Modifier.weight(1f))
         }
         return
@@ -56,7 +58,7 @@ fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SelettoreViste(app)
-        when (app.vista) {
+        when (vista) {
             1 -> MixerTelefono(app, c, Modifier.weight(1f).fillMaxWidth())
             2 -> PadTelefono(app, c, Modifier.weight(1f).fillMaxWidth())
             else -> PannelloFx(app, c, Modifier.weight(1f).fillMaxWidth(), grande = true)
@@ -66,7 +68,36 @@ fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
 
 @Composable
 private fun SelettoreViste(app: StatoApp) {
-    Schede(listOf("DECK", "MIXER", "PAD", "FX"), app.vista, { app.vista = it }, Modifier.width(220.dp), 11.5.sp, altezza = 32.dp)
+    if (app.mixerEsternoAttivo) {
+        val viste = listOf(0, 2, 3)
+        Schede(listOf("DECK", "PAD", "FX"), viste.indexOf(app.vista).coerceAtLeast(0), { app.vista = viste[it] }, Modifier.width(170.dp), 11.5.sp, altezza = 32.dp)
+    } else {
+        Schede(listOf("DECK", "MIXER", "PAD", "FX"), app.vista, { app.vista = it }, Modifier.width(220.dp), 11.5.sp, altezza = 32.dp)
+    }
+}
+
+/** Vista DECK col mixer esterno: al centro solo le viste e il livello che esce da ogni deck. */
+@Composable
+private fun CentroEsterno(app: StatoApp, modifier: Modifier) {
+    Column(
+        modifier
+            .background(Colori.Pannello)
+            .border(1.dp, Colori.Linea)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        SelettoreViste(app)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            for (canale in 0..1) {
+                Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Meter(app.deck[canale].livello, Modifier.width(8.dp).weight(1f))
+                    Etichetta(app.deck[canale].lettera, Colori.Spento, 11.sp)
+                }
+            }
+        }
+        Etichetta("MIXER ESTERNO", Colori.Spento, 9.sp)
+    }
 }
 
 /** Vista DECK: al centro filtri, volumi con meter e crossfader. */
@@ -163,7 +194,7 @@ private fun MixerTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
                             IconaCuffia(Colori.Spento, 10.dp)
                         }
                     }
-                    Tasto(Modifier.width(72.dp).height(30.dp).then(if (app.mixerEsternoAttivo) Modifier.alpha(0.3f) else Modifier), bordo = if (m.rec) Colori.Rec else null, onTocco = { c.rec() }) {
+                    Tasto(Modifier.width(72.dp).height(30.dp), bordo = if (m.rec) Colori.Rec else null, onTocco = { c.rec() }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Etichetta(if (m.rec) tempoRec(m.recSecondi) else "REC", if (m.rec) Colori.Rec else Colori.Spento, 11.sp)
                             Spacer(Modifier.width(4.dp))

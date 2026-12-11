@@ -261,8 +261,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   salvata in v[11]). Esterno = scheda a 4 uscite aperta come per il pre-ascolto (`attivaCuffie`, stesso fallback a
   stereo; `opzioni.cuffie` = "4 uscite in uso"): `Mixer::esterno` (ParMixer 16) → `Motore::render` usa `senzaMixer`
   (deck così come sono, limitati a ±1, meter dei canali vivi; anche il GAIN si fa sul mixer, richiesta dell'utente) e manda deck A (+FX) su 1-2, deck B (+FX, campionatore) su 3-4.
-  Con 2 uscite si torna al mixer interno. REC bloccato (il mix lo fa il mixer vero). Comandi del mixer dell'app grigi
-  e muti al tocco (`AZIONI_MIXER_INTERNO` in `Assegnabile`); il MIDI di quei comandi arriva al motore ma non si sente.
+  Con 2 uscite si torna al mixer interno. REC bloccato (il mix lo fa il mixer vero). Con `mixerEsternoAttivo` la
+  sezione mixer SPARISCE (richiesta dell'utente): tablet = al centro solo FX; telefono = niente vista MIXER (DECK · PAD
+  · FX) e al centro della vista DECK solo viste + meter A/B (`CentroEsterno`). Il MIDI di quei comandi arriva al
+  motore ma non si sente.
   Tornando a INTERNO si chiude l'uscita a 4 canali (anche il pre-ascolto).
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.

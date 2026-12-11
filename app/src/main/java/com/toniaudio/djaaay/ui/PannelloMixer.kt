@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,6 +38,12 @@ fun PannelloMixer(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
             .padding(start = 8.dp, end = 8.dp, top = 5.dp, bottom = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // mixer esterno: il mixer è quello vero, qui restano solo gli effetti
+        val esterno = app.mixerEsternoAttivo
+        if (esterno) {
+            PannelloFx(app, c, Modifier.weight(1f).fillMaxWidth())
+            return@Column
+        }
         Schede(listOf("MIXER", "FX"), m.tab, { m.tab = it }, Modifier.width(150.dp))
         Spacer(Modifier.height(4.dp))
         if (m.tab == 0) {
@@ -158,7 +163,6 @@ private fun ColonnaMaster(app: StatoApp, c: Controllore) {
             Modifier
                 .background(if (m.rec) Colori.Rec.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(5.dp))
                 .pointerInput(Unit) { detectTapGestures { c.rec() } }
-                .then(if (app.mixerEsternoAttivo) Modifier.alpha(0.3f) else Modifier)
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

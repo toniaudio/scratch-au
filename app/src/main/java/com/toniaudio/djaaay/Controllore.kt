@@ -1272,7 +1272,10 @@ class Controllore(
         // spegnendo, prima si chiude l'uscita a 4 canali: al mixer vero non arriva per un attimo il mix interno
         if (!acceso) attivaCuffie(false)
         ponte.impostaMixer(ParMixer.ESTERNO, 0, if (acceso) 1f else 0f)
-        if (acceso) attivaCuffie(true)
+        if (acceso) {
+            if (stato.vista == 1) stato.vista = 0  // telefono: la vista MIXER sparisce
+            attivaCuffie(true)
+        }
     }
 
     /** Scheda a 4 uscite: master sulle 1-2 e cuffie sulle 3-4, o (mixer esterno) deck A sulle 1-2 e deck B sulle 3-4. */
