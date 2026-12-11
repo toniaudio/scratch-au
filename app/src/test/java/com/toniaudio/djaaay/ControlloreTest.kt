@@ -413,7 +413,7 @@ class ControlloreTest {
         nota(31, 127); nota(31, 0)  // PLAY A
         nota(32, 127); nota(32, 0)  // SYNC A
         nota(36, 127); nota(36, 0)  // CUE 1 A: anche "cancella hot cue 1" con SHIFT
-        assertEquals(AzioneMidi.FX_ECHO to 0, stato.midi.bersaglio)
+        assertEquals(AzioneMidi.HOT_CUE_2 to 0, stato.midi.bersaglio)
         repeat(PASSI_ZOMO.size - 4) { c.proceduraSalta() }
         assertEquals(AzioneMidi.SHIFT to 0, stato.midi.bersaglio)
         nota(39, 127); nota(39, 0)
