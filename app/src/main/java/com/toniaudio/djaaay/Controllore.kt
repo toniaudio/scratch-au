@@ -593,6 +593,7 @@ class Controllore(
         val invia = inviaMidi ?: return
         if (stato.midi.dispositivo == null) return
         for (a in stato.midi.assegnazioni) {
+            if (a.shift) continue
             val acceso = ledAcceso(a) ?: continue
             if (ledInviati[a.sorgente] == acceso) continue
             ledInviati[a.sorgente] = acceso
@@ -645,8 +646,22 @@ class Controllore(
                 return
             }
         }
-        for (a in midi.assegnazioni.toList()) if (a.sorgente == s) esegui(a, m.valore, prima)
+        // SHIFT: un tasto premuto con SHIFT resta nella seconda funzione fino al rilascio (anche se SHIFT si lascia prima)
+        val conShift = if (m.valore > 0) shiftPremuto.also { stratoPremuto[s] = it } else stratoPremuto.remove(s) ?: shiftPremuto
+        val tutte = midi.assegnazioni.filter { it.sorgente == s }
+        // senza seconda funzione il controllo fa la prima anche con SHIFT
+        val strato = conShift && tutte.any { it.shift }
+        for (a in tutte) if (a.shift == strato || a.azione == AzioneMidi.SHIFT) esegui(a, m.valore, prima)
     }
+
+    private var shiftPremuto = false
+    private val stratoPremuto = HashMap<SorgenteMidi, Boolean>()
+
+    /** Passi di una manopola infinita (valori relativi, la codifica si decide dal primo valore). */
+    private fun passiRelativi(s: SorgenteMidi, valore: Int) = passiJog(valore, jogCentrato.getOrPut(s) { valore in 56..72 })
+
+    /** Deck con la libreria aperta (A se nessuna o tutte e due). */
+    private fun deckLibreria() = if (!stato.deck[0].libreriaAperta && stato.deck[1].libreriaAperta) 1 else 0
 
     private fun esegui(a: Assegnazione, valore: Int, prima: Int?) {
         val d = a.deck
@@ -703,6 +718,13 @@ class Controllore(
             }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
             AzioneMidi.JOG -> jog(d, a, valore)
+            AzioneMidi.SHIFT -> shiftPremuto = premuto
+            AzioneMidi.LOOP_MANOPOLA -> passiRelativi(a.sorgente, valore).let { if (it != 0) loopLunghezza(d, if (it > 0) 1 else -1) }
+            AzioneMidi.FX_SCELTA -> passiRelativi(a.sorgente, valore).let {
+                if (it != 0) fxTipo(d, (stato.deck[d].fx.tipo + (if (it > 0) 1 else -1) + EFFETTI.size) % EFFETTI.size)
+            }
+            AzioneMidi.LIB_NAVIGA -> passiRelativi(a.sorgente, valore).let { if (it != 0) libreriaSposta(deckLibreria(), if (it > 0) 1 else -1) }
+            AzioneMidi.CROSSFADER_MANOPOLA -> crossfader(stato.mixer.crossfader + passiRelativi(a.sorgente, valore) * 0.02f)
             AzioneMidi.JOG_TOCCO -> {
                 jogToccato[d] = premuto
                 if (!premuto && jogScratch[d]) {
@@ -723,6 +745,10 @@ class Controllore(
                 AzioneMidi.HOT_CUE_2 -> hotCue(d, 1)
                 AzioneMidi.HOT_CUE_3 -> hotCue(d, 2)
                 AzioneMidi.HOT_CUE_4 -> hotCue(d, 3)
+                in AZIONI_CANCELLA_CUE -> cancellaHotCue(d, AZIONI_CANCELLA_CUE.indexOf(a.azione))
+                AzioneMidi.PITCH_GIU -> impostaPitch(d, stato.deck[d].pitch - 0.001f)
+                AzioneMidi.PITCH_SU -> impostaPitch(d, stato.deck[d].pitch + 0.001f)
+                AzioneMidi.LIB_CARICA_APERTA -> libreriaCarica(deckLibreria())
                 AzioneMidi.LOOP -> loopTocco(d)
                 AzioneMidi.LOOP_MEZZO -> loopLunghezza(d, -1)
                 AzioneMidi.LOOP_DOPPIO -> loopLunghezza(d, +1)
@@ -740,9 +766,17 @@ class Controllore(
 
     private fun assegna(s: SorgenteMidi, azione: AzioneMidi, deck: Int) {
         val lista = stato.midi.assegnazioni
-        // un controllo fa una cosa sola, e ogni comando ha un controllo solo
-        lista.removeAll { it.sorgente == s || (it.azione == azione && it.deck == deck) }
+        // un controllo fa una cosa sola (più una con SHIFT), e ogni comando ha un controllo solo
+        lista.removeAll { it.sorgente == s || (it.azione == azione && it.deck == deck && !it.shift) }
         lista += Assegnazione(s, azione, deck)
+        // mappatura pronta dello Zomo: la seconda funzione (con SHIFT) va con lo stesso controllo
+        if (stato.midi.procedura === PROCEDURA_ZOMO) {
+            PASSI_ZOMO[stato.midi.passo].conShift?.let { az ->
+                val ds = PASSI_ZOMO[stato.midi.passo].deckShift
+                lista.removeAll { it.shift && it.azione == az && it.deck == ds }
+                lista += Assegnazione(s, az, ds, shift = true)
+            }
+        }
         ledInviati.remove(s)
         jogCentrato.remove(s)
         salvaMidi()
@@ -811,7 +845,7 @@ class Controllore(
     private fun salvaMidi() {
         piattaforma.salvaPreferenza(
             "midi",
-            stato.midi.assegnazioni.joinToString(";") { "${it.sorgente.codice()}=${it.azione.name},${it.deck}" },
+            stato.midi.assegnazioni.joinToString(";") { "${it.sorgente.codice()}=${it.azione.name},${it.deck}${if (it.shift) ",S" else ""}" },
         )
     }
 
@@ -819,10 +853,10 @@ class Controllore(
         val testo = piattaforma.leggiPreferenza("midi") ?: return
         for (voce in testo.split(';')) {
             val (codice, resto) = voce.split('=').takeIf { it.size == 2 } ?: continue
-            val (nome, deck) = resto.split(',').takeIf { it.size == 2 } ?: continue
+            val parti = resto.split(',').takeIf { it.size in 2..3 } ?: continue
             val sorgente = SorgenteMidi.daCodice(codice) ?: continue
-            val azione = AzioneMidi.entries.firstOrNull { it.name == nome } ?: continue
-            stato.midi.assegnazioni += Assegnazione(sorgente, azione, deck.toIntOrNull()?.coerceIn(0, 1) ?: 0)
+            val azione = AzioneMidi.entries.firstOrNull { it.name == parti[0] } ?: continue
+            stato.midi.assegnazioni += Assegnazione(sorgente, azione, parti[1].toIntOrNull()?.coerceIn(0, 1) ?: 0, parti.getOrNull(2) == "S")
         }
     }
 

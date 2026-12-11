@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.toniaudio.djaaay.PASSI_ZOMO
+import com.toniaudio.djaaay.PROCEDURA_ZOMO
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.nomeComando
@@ -125,6 +127,8 @@ private fun BarraLearn(app: StatoApp, c: Controllore) {
     val procedura = midi.procedura
     val bersaglio = midi.bersaglio
     val testo = when {
+        procedura === PROCEDURA_ZOMO && bersaglio != null ->
+            "Zomo ${midi.passo + 1}/${procedura.size} · ${PASSI_ZOMO[midi.passo].dove} → ${nomeComando(bersaglio.first, bersaglio.second)}"
         procedura != null && bersaglio != null ->
             "Configurazione ${midi.passo + 1}/${procedura.size} · muovi sul controller: ${nomeComando(bersaglio.first, bersaglio.second)}"
         bersaglio != null -> "In attesa… muovi sul controller il comando per ${nomeComando(bersaglio.first, bersaglio.second)}"

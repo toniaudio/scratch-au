@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 /** Tutti i comandi assegnabili a un controllo MIDI. `continuo` = manopola/fader (valore 0…127), altrimenti tasto. */
 enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Boolean) {
     CROSSFADER("Crossfader", false, true),
+    CROSSFADER_MANOPOLA("Crossfader (manopola infinita)", false, true),
+    SHIFT("Shift (seconda funzione dei comandi)", false, false),
     CURVA("Curva crossfader", false, false),
     MASTER("Master", false, true),
     VOLUME("Volume", true, true),
@@ -25,18 +27,25 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     PITCH("Pitch", true, true),
     PITCH_MENO("Pitch bend −", true, false),
     PITCH_PIU("Pitch bend +", true, false),
+    PITCH_GIU("Pitch −0,1%", true, false),
+    PITCH_SU("Pitch +0,1%", true, false),
     JOG("Jog (gira)", true, true),
     JOG_TOCCO("Jog (tocco sopra = scratch)", true, false),
     HOT_CUE_1("Hot cue 1", true, false),
     HOT_CUE_2("Hot cue 2", true, false),
     HOT_CUE_3("Hot cue 3", true, false),
     HOT_CUE_4("Hot cue 4", true, false),
+    CANCELLA_CUE_1("Cancella hot cue 1", true, false),
+    CANCELLA_CUE_2("Cancella hot cue 2", true, false),
+    CANCELLA_CUE_3("Cancella hot cue 3", true, false),
     LOOP("Loop on/off", true, false),
     LOOP_MEZZO("Loop ◀ (dimezza)", true, false),
     LOOP_DOPPIO("Loop ▶ (raddoppia)", true, false),
+    LOOP_MANOPOLA("Loop lunghezza (manopola infinita)", true, true),
     FX_ON("FX (suona finché premuto)", true, false),
     FX_HOLD("FX hold", true, false),
     FX_SUCCESSIVO("FX: effetto successivo", true, false),
+    FX_SCELTA("FX: scegli effetto (manopola infinita)", true, true),
     FX_ECHO("FX Echo (finché premuto)", true, false),
     FX_DUB("FX Dub (finché premuto)", true, false),
     FX_REVERB("FX Reverb (finché premuto)", true, false),
@@ -49,6 +58,8 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     LIB_GIU("Libreria giù", true, false),
     LIB_SCORRI("Libreria scorri (manopola)", true, true),
     LIB_CARICA("Libreria carica", true, false),
+    LIB_NAVIGA("Libreria aperta: scorri (manopola infinita)", false, true),
+    LIB_CARICA_APERTA("Libreria aperta: carica", false, false),
     CUFFIA("Cuffia (pre-ascolto)", true, false),
     MIX_CUFFIE("Cuffie CUE/MASTER", false, true),
     VOLUME_CUFFIE("Volume cuffie", false, true),
@@ -68,6 +79,7 @@ val AZIONI_CAMPIONE = listOf(
 )
 
 val AZIONI_HOT_CUE = listOf(AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4)
+val AZIONI_CANCELLA_CUE = listOf(AzioneMidi.CANCELLA_CUE_1, AzioneMidi.CANCELLA_CUE_2, AzioneMidi.CANCELLA_CUE_3)
 val AZIONI_PAD_FX = listOf(AzioneMidi.FX_ECHO, AzioneMidi.FX_DUB, AzioneMidi.FX_REVERB, AzioneMidi.FX_ROLL)
 
 /** Un controllo del controller: CC o nota, su un canale (0…15). */
@@ -91,8 +103,11 @@ data class SorgenteMidi(val nota: Boolean, val canale: Int, val numero: Int) {
     }
 }
 
-data class Assegnazione(val sorgente: SorgenteMidi, val azione: AzioneMidi, val deck: Int) {
-    val nomeComando: String get() = if (azione.perDeck) "${azione.nome} ${if (deck == 0) "A" else "B"}" else azione.nome
+/** `shift` = vale solo con il tasto SHIFT del controller tenuto premuto. */
+data class Assegnazione(val sorgente: SorgenteMidi, val azione: AzioneMidi, val deck: Int, val shift: Boolean = false) {
+    val nomeComando: String
+        get() = (if (shift) "SHIFT + " else "") +
+            if (azione.perDeck) "${azione.nome} ${if (deck == 0) "A" else "B"}" else azione.nome
 }
 
 /** Un messaggio ricevuto: per una nota `valore` è la velocity (note off = 0). */
@@ -186,6 +201,44 @@ val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
     for (a in listOf(AzioneMidi.CROSSFADER, AzioneMidi.CURVA, AzioneMidi.MASTER, AzioneMidi.MIX_CUFFIE, AzioneMidi.VOLUME_CUFFIE))
         add(a to 0)
 }
+
+/**
+ * Mappatura pronta per lo Zomo MC-1000 (manuale ufficiale, numeri dei controlli come nel disegno del manuale).
+ * Il manuale non dà i numeri MIDI: si tocca ogni controllo una volta, nell'ordine, e la funzione (con la seconda
+ * funzione con SHIFT) è già decisa. Deck A = metà sinistra, deck B = metà destra.
+ */
+class PassoZomo(val dove: String, val azione: AzioneMidi, val deck: Int, val conShift: AzioneMidi? = null, val deckShift: Int = deck)
+
+val PASSI_ZOMO: List<PassoZomo> = buildList {
+    for (d in 0..1) {
+        val lato = if (d == 0) "a sinistra" else "a destra"
+        val n = if (d == 0) intArrayOf(31, 32, 36, 37, 38, 11, 12, 13, 14, 1, 2, 3, 4, 21, 22, 23, 24, 15)
+        else intArrayOf(34, 35, 40, 41, 42, 17, 18, 19, 20, 7, 8, 9, 10, 30, 27, 28, 29, 16)
+        val campioni = if (d == 0) 0 else 4
+        add(PassoZomo("premi PLAY/PAUSE $lato (${n[0]})", AzioneMidi.PLAY, d))
+        add(PassoZomo("premi SYNC $lato (${n[1]})", AzioneMidi.SYNC, d))
+        for (i in 0..2) add(PassoZomo("premi CUE ${i + 1} $lato (${n[2 + i]})", AZIONI_HOT_CUE[i], d, AZIONI_CANCELLA_CUE[i]))
+        for (i in 0..3) add(PassoZomo("premi FX BUTTON ${i + 1} $lato (${n[5 + i]})", AZIONI_PAD_FX[i], d, AZIONI_CAMPIONE[campioni + i], 0))
+        val manopole = listOf(AzioneMidi.FX_DRY_WET, AzioneMidi.FX_PARAM1, AzioneMidi.FX_PARAM2, AzioneMidi.VOLUME)
+        val manopoleShift = listOf(AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI, AzioneMidi.GAIN)
+        for (i in 0..3) add(PassoZomo("gira la manopola EFFECT PARAMETER ${i + 1} $lato (${n[9 + i]})", manopole[i], d, manopoleShift[i]))
+        add(PassoZomo("spingi la PITCH PADDLE $lato verso + (${n[13]})", AzioneMidi.PITCH_PIU, d, AzioneMidi.PITCH_SU))
+        add(PassoZomo("spingi la PITCH PADDLE $lato verso − (${n[13]})", AzioneMidi.PITCH_MENO, d, AzioneMidi.PITCH_GIU))
+        add(PassoZomo("gira la manopola LOOP $lato (${n[14]})", AzioneMidi.LOOP_MANOPOLA, d))
+        add(PassoZomo("premi la manopola LOOP $lato (${n[14]})", AzioneMidi.LOOP, d))
+        add(PassoZomo("gira la manopola EFFECT SELECT $lato (${n[15]})", AzioneMidi.FX_SCELTA, d))
+        add(PassoZomo("premi la manopola EFFECT SELECT $lato (${n[15]})", AzioneMidi.FX_HOLD, d))
+        add(PassoZomo("gira la manopola FILTER $lato (${n[16]})", AzioneMidi.FILTRO, d))
+        add(PassoZomo("premi LOAD $lato (${n[17]})", AzioneMidi.LIB_CARICA, d, AzioneMidi.CUFFIA))
+    }
+    add(PassoZomo("premi VIEW (25)", AzioneMidi.LIB_APRI, 0, AzioneMidi.KEY))
+    add(PassoZomo("premi IN/OUT (26)", AzioneMidi.LIB_APRI, 1, AzioneMidi.KEY))
+    add(PassoZomo("gira la manopola TRACK NAVIGATION (33)", AzioneMidi.LIB_NAVIGA, 0, AzioneMidi.CROSSFADER_MANOPOLA))
+    add(PassoZomo("premi la manopola TRACK NAVIGATION (33)", AzioneMidi.LIB_CARICA_APERTA, 0, AzioneMidi.CURVA))
+    add(PassoZomo("premi SHIFT (39)", AzioneMidi.SHIFT, 0))
+}
+
+val PROCEDURA_ZOMO: List<Pair<AzioneMidi, Int>> = PASSI_ZOMO.map { it.azione to it.deck }
 
 /** Messaggio per accendere (127) o spegnere (0) il LED di un tasto: lo stesso messaggio che il tasto manda. */
 fun messaggioLed(s: SorgenteMidi, acceso: Boolean): ByteArray =

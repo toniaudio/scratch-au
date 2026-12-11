@@ -128,25 +128,18 @@ class SchermateTest {
         s.schedaOpzioni = 2
     }
 
-    @Test fun configurazioneCompleta() = foto("11-configurazione-completa") { s, c ->
+    @Test fun configurazioneZomo() = foto("11-configurazione-zomo") { s, c ->
         c.midiCollegato("ZOMO MC-1000")
-        c.proceduraInizia(PROCEDURA_COMPLETA)
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 10), 127))  // PLAY A
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 11), 127))  // CUE A
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 12), 127))  // SYNC A
-        c.proceduraSalta()                                      // KEY A: il controller non ce l'ha
-        s.messaggio = null                                      // ora aspetta il JOG A
+        c.proceduraInizia(PROCEDURA_ZOMO)
+        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 31), 127))  // PLAY/PAUSE sinistro
+        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 32), 127))  // SYNC sinistro
+        s.messaggio = null                                      // ora aspetta CUE 1 sinistro
     }
 
-    @Test fun opzioniMidiCompleta() = foto("12-opzioni-midi-zomo") { s, c ->
+    @Test fun opzioniMidiZomo() = foto("12-opzioni-midi-zomo") { s, c ->
         c.midiCollegato("ZOMO MC-1000")
-        c.proceduraInizia(PROCEDURA_COMPLETA)
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 10), 127))
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 11), 127))
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 12), 127))
-        c.proceduraSalta()
-        c.midi(MessaggioMidi(SorgenteMidi(false, 0, 20), 1))   // JOG A
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 21), 127))  // tocco del JOG A
+        c.proceduraInizia(PROCEDURA_ZOMO)
+        for (n in listOf(31, 32, 36, 37, 38)) c.midi(MessaggioMidi(SorgenteMidi(true, 0, n), 127))
         c.proceduraFine()
         s.messaggio = null
         s.opzioniAperte = true

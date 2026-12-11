@@ -405,6 +405,44 @@ class ControlloreTest {
     }
 
     @Test
+    fun zomoMappaturaProntaConShift() {
+        val inviati = mutableListOf<List<Int>>()
+        c.inviaMidi = { m -> inviati += m.map { it.toInt() and 0xFF } }
+        c.midiCollegato("Zomo MC-1000")
+        c.proceduraInizia(PROCEDURA_ZOMO)
+        nota(31, 127); nota(31, 0)  // PLAY A
+        nota(32, 127); nota(32, 0)  // SYNC A
+        nota(36, 127); nota(36, 0)  // CUE 1 A: anche "cancella hot cue 1" con SHIFT
+        assertEquals(AzioneMidi.FX_ECHO to 0, stato.midi.bersaglio)
+        repeat(PASSI_ZOMO.size - 4) { c.proceduraSalta() }
+        assertEquals(AzioneMidi.SHIFT to 0, stato.midi.bersaglio)
+        nota(39, 127); nota(39, 0)
+        assertNull(stato.midi.bersaglio)
+        val cue1 = SorgenteMidi(true, 0, 36)
+        assertEquals(
+            setOf(Assegnazione(cue1, AzioneMidi.HOT_CUE_1, 0), Assegnazione(cue1, AzioneMidi.CANCELLA_CUE_1, 0, shift = true)),
+            stato.midi.assegnazioni.filter { it.sorgente == cue1 }.toSet(),
+        )
+        // CUE 1 = fissa l'hot cue, SHIFT + CUE 1 = lo cancella
+        carica(0, 120.0, 0.0)
+        stato.deck[0].posizione = 42.0
+        nota(36, 127); nota(36, 0)
+        assertEquals(42.0, stato.deck[0].hotCue[0]!!, 0.0)
+        nota(39, 127)
+        nota(36, 127)
+        nota(39, 0)
+        nota(36, 0)  // rilasciato dopo SHIFT: resta della seconda funzione
+        assertNull(stato.deck[0].hotCue[0])
+        // LED: solo la funzione senza SHIFT (un messaggio per controllo)
+        inviati.clear()
+        c.aggiornaDaMotore()
+        assertEquals(1, inviati.count { it[1] == 36 })
+        // salvate e ricaricate, seconda funzione compresa
+        val altro = Controllore(StatoApp(), PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(stato.midi.assegnazioni.toSet(), altro.stato.midi.assegnazioni.toSet())
+    }
+
+    @Test
     fun manopolaInfinitaDellaLibreria() {
         piattaforma.brani = (1..5).map { branoFinto(it.toLong(), "Brano $it", "", 200) }
         c.learnScegli(AzioneMidi.LIB_SCORRI, 0)

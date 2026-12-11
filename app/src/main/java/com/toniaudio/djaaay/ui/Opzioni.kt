@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.toniaudio.djaaay.AzioneMidi
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.PROCEDURA_COMPLETA
+import com.toniaudio.djaaay.PROCEDURA_ZOMO
 import com.toniaudio.djaaay.nomeComando
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.StatoDvs
@@ -250,6 +251,9 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
             Riga("Configurazione guidata", "X-Session Pro: muovi un controllo alla volta (2 minuti)") {
                 PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia() }
             }
+            Riga("Zomo MC-1000: mappatura pronta", "funzioni e luci già decise: tocchi ogni controllo una volta, nell'ordine (47 passi)") {
+                PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia(PROCEDURA_ZOMO) }
+            }
             Riga("Configurazione completa", "Zomo MC-1000 o altri: tutti i comandi dei 2 deck, jog e LED (salta quello che non c'è)") {
                 PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia(PROCEDURA_COMPLETA) }
             }
@@ -291,7 +295,7 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                             Text(
                                 when {
                                     inAttesa -> "muovi il controllo…"
-                                    assegnata != null -> assegnata.sorgente.testo
+                                    assegnata != null -> (if (assegnata.shift) "SHIFT + " else "") + assegnata.sorgente.testo
                                     else -> "—"
                                 },
                                 color = if (inAttesa) Colori.Verde else if (assegnata != null) Colori.Neutro else Colori.Scuro,

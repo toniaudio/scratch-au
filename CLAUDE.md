@@ -220,6 +220,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (±4% finché premuti). LED: `MidiUsb.invia` sulla porta verso il controller; `Controllore.aggiornaMidi` a ogni
   fotogramma manda lo stesso messaggio del tasto con 127/0 (play, cue, sync, key, dvs, hot cue, loop, FX, cuffia)
   solo quando cambia. Da verificare col controller vero (convenzione LED e passi del jog).
+- **Zomo MC-1000 mappatura pronta** (11/12, l'utente ha dato il manuale ufficiale): il manuale NON ha numeri MIDI né
+  info sui LED, quindi `PASSI_ZOMO` (Midi.kt) = 47 passi con la funzione già decisa per ogni controllo (numeri del
+  disegno del manuale nella barra verde) e la seconda funzione con **SHIFT** (`Assegnazione.shift`, salvata con ",S";
+  `Controllore.midi`: con SHIFT premuto vale lo strato shift del controllo, il rilascio resta nello strato della
+  pressione). Nuove azioni: SHIFT, CANCELLA_CUE_1..3, PITCH_GIU/SU (±0,1%), LOOP_MANOPOLA, FX_SCELTA, LIB_NAVIGA,
+  LIB_CARICA_APERTA (libreria aperta), CROSSFADER_MANOPOLA. LED solo per lo strato senza shift. Da verificare col
+  controller vero: LED (127/0 sullo stesso messaggio), paletta del pitch (se è un CC solo, il passo "−" va saltato),
+  codifica degli encoder. Deck select (5/6) non usati; niente master sullo Zomo.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia
