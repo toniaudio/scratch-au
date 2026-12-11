@@ -82,13 +82,25 @@ val AZIONI_HOT_CUE = listOf(AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMi
 val AZIONI_CANCELLA_CUE = listOf(AzioneMidi.CANCELLA_CUE_1, AzioneMidi.CANCELLA_CUE_2, AzioneMidi.CANCELLA_CUE_3)
 val AZIONI_PAD_FX = listOf(AzioneMidi.FX_ECHO, AzioneMidi.FX_DUB, AzioneMidi.FX_REVERB, AzioneMidi.FX_ROLL)
 
-/** Un controllo del controller: CC o nota, su un canale (0…15). */
-data class SorgenteMidi(val nota: Boolean, val canale: Int, val numero: Int) {
+/**
+ * Un controllo del controller: CC o nota, su un canale (0…15), di un controller (nome; "" = qualsiasi, le
+ * assegnazioni fatte prima che si potessero usare più controller insieme).
+ */
+data class SorgenteMidi(val nota: Boolean, val canale: Int, val numero: Int, val controller: String = "") {
     val testo: String get() = "${if (nota) "Nota" else "CC"} $numero · ch ${canale + 1}"
-    fun codice() = "${if (nota) 'N' else 'C'}$canale.$numero"
+    fun codice() = "${if (nota) 'N' else 'C'}$canale.$numero" + if (controller.isEmpty()) "" else "@$controller"
+
+    /** Il messaggio `m` arriva da questo controllo (una sorgente senza controller vale per tutti). */
+    fun corrisponde(m: SorgenteMidi) = this == m || (controller.isEmpty() && this == m.copy(controller = ""))
 
     companion object {
-        fun daCodice(s: String): SorgenteMidi? {
+        fun daCodice(codice: String): SorgenteMidi? {
+            val s = codice.substringBefore('@')
+            val controller = codice.substringAfter('@', "")
+            return base(s)?.copy(controller = controller)
+        }
+
+        private fun base(s: String): SorgenteMidi? {
             if (s.length < 4) return null
             val parti = s.substring(1).split('.')
             val canale = parti.getOrNull(0)?.toIntOrNull() ?: return null
@@ -117,7 +129,7 @@ data class MessaggioMidi(val sorgente: SorgenteMidi, val valore: Int)
  * Legge i byte MIDI che arrivano dal controller (anche a pezzi, con "running status") e restituisce
  * solo note e CC; il resto (clock, sysex, pitch bend…) viene saltato.
  */
-class LettoreMidi {
+class LettoreMidi(private val controller: String = "") {
     private var stato = 0
     private val dati = IntArray(2)
     private var quanti = 0
@@ -140,9 +152,9 @@ class LettoreMidi {
                         quanti = 0
                         val canale = stato and 0x0F
                         when (stato and 0xF0) {
-                            0x90 -> esito(MessaggioMidi(SorgenteMidi(true, canale, dati[0]), dati[1]))
-                            0x80 -> esito(MessaggioMidi(SorgenteMidi(true, canale, dati[0]), 0))
-                            0xB0 -> esito(MessaggioMidi(SorgenteMidi(false, canale, dati[0]), dati[1]))
+                            0x90 -> esito(MessaggioMidi(SorgenteMidi(true, canale, dati[0], controller), dati[1]))
+                            0x80 -> esito(MessaggioMidi(SorgenteMidi(true, canale, dati[0], controller), 0))
+                            0xB0 -> esito(MessaggioMidi(SorgenteMidi(false, canale, dati[0], controller), dati[1]))
                         }
                     }
                 }

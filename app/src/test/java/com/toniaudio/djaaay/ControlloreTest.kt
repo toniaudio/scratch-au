@@ -371,7 +371,7 @@ class ControlloreTest {
     @Test
     fun jogScratchETastiConLed() {
         val inviati = mutableListOf<List<Int>>()
-        c.inviaMidi = { m -> inviati += m.map { it.toInt() and 0xFF } }
+        c.inviaMidi = { _, m -> inviati += m.map { it.toInt() and 0xFF } }
         c.midiCollegato("Zomo MC-1000")
         c.proceduraInizia(PROCEDURA_COMPLETA)
         nota(10, 127)  // PLAY A
@@ -407,7 +407,7 @@ class ControlloreTest {
     @Test
     fun zomoMappaturaProntaConShift() {
         val inviati = mutableListOf<List<Int>>()
-        c.inviaMidi = { m -> inviati += m.map { it.toInt() and 0xFF } }
+        c.inviaMidi = { _, m -> inviati += m.map { it.toInt() and 0xFF } }
         c.midiCollegato("Zomo MC-1000")
         c.proceduraInizia(PROCEDURA_ZOMO)
         nota(31, 127); nota(31, 0)  // PLAY A
@@ -471,6 +471,40 @@ class ControlloreTest {
         c.mappaturaImporta("foto.txt", "ciao\nN0.1=NIENTE,0")
         assertEquals(1, stato.midi.mappature.size)
         assertEquals(zomo, stato.midi.assegnazioni.toSet())
+    }
+
+    @Test
+    fun piuControllerInsieme() {
+        fun da(controller: String, numero: Int, v: Int) = c.midi(MessaggioMidi(SorgenteMidi(true, 0, numero, controller), v))
+        val inviati = mutableListOf<Pair<String, Int>>()
+        c.inviaMidi = { controller, m -> inviati += controller to (m[1].toInt() and 0xFF) }
+        c.midiCollegato("X-Session", "Zomo")
+        assertEquals("X-Session + Zomo", stato.midi.dispositivo)
+        // lo stesso comando su due controller, e la stessa nota su due controller per due comandi diversi
+        c.learnScegli(AzioneMidi.PLAY, 0); da("X-Session", 31, 127); da("X-Session", 31, 0)
+        c.learnScegli(AzioneMidi.PLAY, 0); da("Zomo", 10, 127); da("Zomo", 10, 0)
+        c.learnScegli(AzioneMidi.SYNC, 0); da("Zomo", 31, 127); da("Zomo", 31, 0)
+        assertEquals(3, stato.midi.assegnazioni.size)
+        carica(0, 120.0, 0.0)
+        carica(1, 120.0, 0.0)
+        da("X-Session", 31, 127)
+        assertEquals(Cmd.PLAY_PAUSA, ponte.comandi.last().tipo)
+        da("Zomo", 31, 127)
+        assertTrue(stato.deck[0].sincro)
+        // ogni LED va al suo controller
+        c.aggiornaDaMotore()
+        assertEquals(setOf("X-Session" to 31, "Zomo" to 10, "Zomo" to 31), inviati.toSet())
+        // salvate col nome del controller; una mappatura caricata cambia solo i comandi del suo controller
+        assertTrue(piattaforma.preferenze["midi"]!!.contains("N0.31@Zomo=SYNC,0"))
+        c.mappaturaImporta("solo zomo.txt", "N0.40@Zomo=LOOP,1")
+        assertEquals(
+            setOf("X-Session" to AzioneMidi.PLAY, "Zomo" to AzioneMidi.LOOP),
+            stato.midi.assegnazioni.map { it.sorgente.controller to it.azione }.toSet(),
+        )
+        // le assegnazioni di prima (senza controller) valgono per tutti
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 50), AzioneMidi.KEY, 1)
+        da("Zomo", 50, 127)
+        assertTrue(stato.deck[1].keylock)
     }
 
     @Test

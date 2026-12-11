@@ -233,6 +233,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   `# DVS mappatura MIDI`, `# nome: …`, una assegnazione per riga `N0.36=HOT_CUE_1,0[,S]`) e IMPORTA (OpenDocument,
   max 256 KB, diventa una mappatura salvata e viene caricata). Una mappatura Zomo "vera" si potrà inserire
   nell'app quando l'utente esporta la sua (servono i numeri MIDI del controller).
+- **Più controller insieme** (11/12): `MidiUsb` apre tutti i dispositivi MIDI (due uguali: "… (2)"); `SorgenteMidi.controller`
+  = nome del controller (salvato come `N0.36@Nome`; "" = assegnazioni vecchie, valgono per tutti, `corrisponde`).
+  Un comando può stare su più controller (un controllo per comando PER controller); LED al controller giusto
+  (`inviaMidi(controller, byte)`); caricare una mappatura sostituisce solo i comandi dei suoi controller.
+  SHIFT è unico per tutti i controller.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia

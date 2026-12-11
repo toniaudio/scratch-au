@@ -540,7 +540,8 @@ class Controllore(
     private val assegnatiProcedura = HashSet<SorgenteMidi>()
 
     /** Verso il controller (LED); lo imposta l'activity che ha aperto il MIDI. */
-    var inviaMidi: ((ByteArray) -> Unit)? = null
+    /** Verso i controller (LED): nome del controller ("" = a tutti) e messaggio. */
+    var inviaMidi: ((String, ByteArray) -> Unit)? = null
     private val ledInviati = HashMap<SorgenteMidi, Boolean>()
 
     // jog: valori relativi; tocco sopra (o deck fermo senza tasto tocco) = scratch, in play = spinta (nudge)
@@ -552,9 +553,13 @@ class Controllore(
     private val encoder = HashSet<SorgenteMidi>()  // manopole infinite (valori relativi)
     private val spinta = FloatArray(2)  // pitch in più del jog o dei tasti pitch bend (0 = nessuna)
 
-    fun midiCollegato(nome: String?) {
-        if (nome != null && nome != stato.midi.dispositivo) mostra("Controller MIDI collegato: $nome")
-        stato.midi.dispositivo = nome
+    private var collegati = emptyList<String>()
+
+    /** I controller collegati adesso (si possono usare insieme). */
+    fun midiCollegato(vararg nomi: String) {
+        for (n in nomi) if (n !in collegati) mostra("Controller MIDI collegato: $n")
+        collegati = nomi.toList()
+        stato.midi.dispositivo = nomi.joinToString(" + ").ifEmpty { null }
         ledInviati.clear()  // controller nuovo: i LED si rimandano tutti
     }
 
@@ -602,7 +607,7 @@ class Controllore(
             val acceso = ledAcceso(a) ?: continue
             if (ledInviati[a.sorgente] == acceso) continue
             ledInviati[a.sorgente] = acceso
-            invia(messaggioLed(a.sorgente, acceso))
+            invia(a.sorgente.controller, messaggioLed(a.sorgente, acceso))
         }
     }
 
@@ -640,7 +645,7 @@ class Controllore(
         val prima = ultimoValore[s]
         ultimoValore[s] = m.valore
         val midi = stato.midi
-        midi.ultimo = "${s.testo} = ${m.valore}"
+        midi.ultimo = (if (collegati.size > 1) "${s.controller} · " else "") + "${s.testo} = ${m.valore}"
         val bersaglio = midi.bersaglio
         if (bersaglio != null) {
             // LEARN: il primo controllo mosso (tasto premuto o manopola girata) va al comando scelto;
@@ -653,7 +658,7 @@ class Controllore(
         }
         // SHIFT: un tasto premuto con SHIFT resta nella seconda funzione fino al rilascio (anche se SHIFT si lascia prima)
         val conShift = if (m.valore > 0) shiftPremuto.also { stratoPremuto[s] = it } else stratoPremuto.remove(s) ?: shiftPremuto
-        val tutte = midi.assegnazioni.filter { it.sorgente == s }
+        val tutte = midi.assegnazioni.filter { it.sorgente.corrisponde(s) }
         // senza seconda funzione il controllo fa la prima anche con SHIFT
         val strato = conShift && tutte.any { it.shift }
         for (a in tutte) if (a.shift == strato || a.azione == AzioneMidi.SHIFT) esegui(a, m.valore, prima)
@@ -771,14 +776,15 @@ class Controllore(
 
     private fun assegna(s: SorgenteMidi, azione: AzioneMidi, deck: Int) {
         val lista = stato.midi.assegnazioni
-        // un controllo fa una cosa sola (più una con SHIFT), e ogni comando ha un controllo solo
-        lista.removeAll { it.sorgente == s || (it.azione == azione && it.deck == deck && !it.shift) }
+        // un controllo fa una cosa sola (più una con SHIFT), e ogni comando ha un controllo solo per controller
+        fun stessoController(a: Assegnazione) = a.sorgente.controller == s.controller || a.sorgente.controller.isEmpty()
+        lista.removeAll { it.sorgente.corrisponde(s) || (it.azione == azione && it.deck == deck && !it.shift && stessoController(it)) }
         lista += Assegnazione(s, azione, deck)
         // mappatura pronta dello Zomo: la seconda funzione (con SHIFT) va con lo stesso controllo
         if (stato.midi.procedura === PROCEDURA_ZOMO) {
             PASSI_ZOMO[stato.midi.passo].conShift?.let { az ->
                 val ds = PASSI_ZOMO[stato.midi.passo].deckShift
-                lista.removeAll { it.shift && it.azione == az && it.deck == ds }
+                lista.removeAll { it.shift && it.azione == az && it.deck == ds && stessoController(it) }
                 lista += Assegnazione(s, az, ds, shift = true)
             }
         }
@@ -898,13 +904,16 @@ class Controllore(
     /** Le assegnazioni della mappatura prendono il posto di quelle attuali. */
     fun mappaturaCarica(nome: String) {
         val voci = stato.midi.mappature.firstOrNull { it.first == nome }?.second ?: return
-        stato.midi.assegnazioni.clear()
-        stato.midi.assegnazioni += leggiAssegnazioni(voci)
+        val nuove = leggiAssegnazioni(voci)
+        // si sostituiscono solo i comandi dei controller della mappatura (gli altri controller restano come sono)
+        val controller = nuove.map { it.sorgente.controller }.toSet()
+        stato.midi.assegnazioni.removeAll { "" in controller || it.sorgente.controller.isEmpty() || it.sorgente.controller in controller }
+        stato.midi.assegnazioni += nuove
         ledInviati.clear()
         jogCentrato.clear()
         encoder.clear()
         salvaMidi()
-        mostra("Mappatura caricata: $nome (${stato.midi.assegnazioni.size} comandi)")
+        mostra("Mappatura caricata: $nome (${nuove.size} comandi)")
     }
 
     fun mappaturaCancella(nome: String) {

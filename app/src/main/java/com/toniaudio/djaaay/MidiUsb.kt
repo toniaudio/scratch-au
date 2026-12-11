@@ -12,15 +12,21 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Controller MIDI (es. M-Audio X-Session Pro) via USB: Android li vede da solo se sono "class compliant".
- * Si apre il primo controller che manda messaggi; quando si scollega si passa al successivo.
- * I messaggi arrivano sul thread dell'interfaccia.
+ * Controller MIDI (es. M-Audio X-Session Pro, Zomo MC-1000) via USB: Android li vede da solo se sono
+ * "class compliant". Si aprono tutti quelli che mandano messaggi e si usano insieme; ogni messaggio porta il nome
+ * del suo controller. I messaggi arrivano sul thread dell'interfaccia.
  */
 class MidiUsb(
     context: Context,
     private val messaggio: (MessaggioMidi) -> Unit,
-    private val collegato: (String?) -> Unit,
+    private val collegati: (List<String>) -> Unit,
 ) {
+    private class Aperto(val nome: String) {
+        var dispositivo: MidiDevice? = null
+        var porta: MidiOutputPort? = null
+        var ingresso: MidiInputPort? = null  // verso il controller: accende i LED
+    }
+
     private val principale = Handler(Looper.getMainLooper())
     private val manager: MidiManager? =
         if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_MIDI)) {
@@ -28,93 +34,91 @@ class MidiUsb(
         } else {
             null
         }
-    private var dispositivo: MidiDevice? = null
-    private var porta: MidiOutputPort? = null
-    private var ingresso: MidiInputPort? = null  // verso il controller: accende i LED
-    private var info: MidiDeviceInfo? = null
+    private val aperti = LinkedHashMap<Int, Aperto>()  // per id del dispositivo
 
     private val callback = object : MidiManager.DeviceCallback() {
-        override fun onDeviceAdded(device: MidiDeviceInfo) {
-            if (info == null) apri(device)
-        }
+        override fun onDeviceAdded(device: MidiDeviceInfo) = apri(device)
 
         override fun onDeviceRemoved(device: MidiDeviceInfo) {
-            if (device.id == info?.id) {
-                chiudi()
-                collegato(null)
-                cercaAltro()
-            }
+            aperti.remove(device.id)?.let { chiudi(it) }
+            avvisa()
         }
     }
 
+    @Suppress("DEPRECATION")  // getDevicesForTransport c'è solo da Android 13
     fun avvia() {
         val m = manager ?: return
         m.registerDeviceCallback(callback, principale)
-        cercaAltro()
+        m.devices.forEach { apri(it) }
     }
 
     fun ferma() {
         manager?.unregisterDeviceCallback(callback)
-        chiudi()
-    }
-
-    @Suppress("DEPRECATION")  // getDevicesForTransport c'è solo da Android 13
-    private fun cercaAltro() {
-        manager?.devices?.firstOrNull { it.outputPortCount > 0 }?.let { apri(it) }
+        aperti.values.forEach { chiudi(it) }
+        aperti.clear()
     }
 
     private fun apri(device: MidiDeviceInfo) {
-        if (device.outputPortCount == 0) return  // non manda niente (es. solo sintetizzatore)
+        if (device.outputPortCount == 0 || device.id in aperti) return  // non manda niente (es. solo sintetizzatore)
         val m = manager ?: return
-        info = device
+        // due controller uguali: il secondo si chiama "… (2)" così le assegnazioni non si confondono
+        val base = nome(device)
+        var nome = base
+        var n = 2
+        while (aperti.values.any { it.nome == nome }) nome = "$base (${n++})"
+        val a = Aperto(nome)
+        aperti[device.id] = a
         m.openDevice(device, { aperto ->
-            if (aperto == null || info?.id != device.id) {
+            if (aperto == null || aperti[device.id] !== a) {
                 aperto?.close()
-                if (info?.id == device.id) info = null
+                if (aperti[device.id] === a) aperti.remove(device.id)
                 return@openDevice
             }
-            dispositivo = aperto
+            a.dispositivo = aperto
             // la "porta di uscita" del controller è quella da cui arrivano i suoi messaggi
             val p = aperto.openOutputPort(0)
-            porta = p
-            if (device.inputPortCount > 0) ingresso = aperto.openInputPort(0)
-            val lettore = LettoreMidi()
+            a.porta = p
+            if (device.inputPortCount > 0) a.ingresso = aperto.openInputPort(0)
+            val lettore = LettoreMidi(nome)
             p?.connect(object : MidiReceiver() {
                 override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
                     // thread del MIDI: si legge qui e si passa all'interfaccia
                     lettore.leggi(msg, offset, count) { m -> principale.post { messaggio(m) } }
                 }
             })
-            collegato(nome(device))
+            avvisa()
         }, principale)
     }
 
-    /** Manda un messaggio al controller (LED). Senza porta verso il controller non fa niente. */
-    fun invia(messaggio: ByteArray) {
+    private fun avvisa() = collegati(aperti.values.filter { it.dispositivo != null }.map { it.nome })
+
+    /** Manda un messaggio a un controller ("" = a tutti) per i LED. Senza porta verso il controller non fa niente. */
+    fun invia(controller: String, messaggio: ByteArray) {
+        for (a in aperti.values) {
+            if (controller.isNotEmpty() && a.nome != controller) continue
+            try {
+                a.ingresso?.send(messaggio, 0, messaggio.size)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun chiudi(a: Aperto) {
         try {
-            ingresso?.send(messaggio, 0, messaggio.size)
+            a.ingresso?.close()
+            a.porta?.close()
+            a.dispositivo?.close()
         } catch (_: Exception) {
         }
     }
 
-    private fun chiudi() {
-        try {
-            ingresso?.close()
-            porta?.close()
-            dispositivo?.close()
-        } catch (_: Exception) {
-        }
-        porta = null
-        ingresso = null
-        dispositivo = null
-        info = null
-    }
-
+    /** Nome leggibile, senza i caratteri che servono a salvare le assegnazioni (@ = ; , a capo). */
     private fun nome(d: MidiDeviceInfo): String {
         val p = d.properties
         val produttore = p.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER)?.trim().orEmpty()
         val prodotto = p.getString(MidiDeviceInfo.PROPERTY_PRODUCT)?.trim()
             ?: p.getString(MidiDeviceInfo.PROPERTY_NAME)?.trim().orEmpty()
-        return listOf(produttore, prodotto).filter { it.isNotEmpty() }.distinct().joinToString(" ").ifEmpty { "Controller MIDI" }
+        return listOf(produttore, prodotto).filter { it.isNotEmpty() }.distinct().joinToString(" ")
+            .filter { it >= ' ' && it !in "@=;," }.trim().ifEmpty { "Controller MIDI" }
     }
 }

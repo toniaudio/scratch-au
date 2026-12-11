@@ -112,8 +112,8 @@ class MainActivity : ComponentActivity() {
         Motore.impostaBuffer(stato.opzioni.buffer)
         if (!audioOk) controllore.mostra("Audio non disponibile: riavvia l'app")
         controllore.aggiornaLibreria()
-        midi = MidiUsb(this, { controllore.midi(it) }, { controllore.midiCollegato(it) }).also { it.avvia() }
-        controllore.inviaMidi = { midi?.invia(it) }
+        midi = MidiUsb(this, { controllore.midi(it) }, { controllore.midiCollegato(*it.toTypedArray()) }).also { it.avvia() }
+        controllore.inviaMidi = { controller, m -> midi?.invia(controller, m) }
         getSystemService(AudioManager::class.java).registerAudioDeviceCallback(schedeAudio, Handler(Looper.getMainLooper()))
 
         setContent {
