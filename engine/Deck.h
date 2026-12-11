@@ -100,11 +100,11 @@ public:
         rapportoBase_ = base;
     }
     double rapportoBase() const;
-    double rapportoBaseAttuale() const { return rapportoBase_; }  // 0 = SYNC non ancora agganciato
     void spostaDiBattute(double battute);      // salto di fase (con dissolvenza)
     bool chiedeAllineamento() const { return allinea_; }  // appena partito / saltato: allineare subito
+    void chiediAllineamento() { allinea_ = true; }
     void allineato() { allinea_ = false; }
-    double fuoriFase = 0.0;  // SYNC: da quanti secondi si è fuori battuta di molto (lo usa il Motore)
+    uint32_t salti() const { return salti_; }  // quante volte la puntina è saltata (hot cue, cue…; non i giri del loop)
 
     // Thread audio: scrive `frame` campioni stereo non interleaved in l, r. `velocitaTimecode` (se il DVS è
     // acceso) = velocità del vinile per ogni campione (1 = normale).
@@ -136,6 +136,7 @@ private:
     double rapportoSincro_ = 0.0;   // velocità imposta dal SYNC (0 = niente)
     double rapportoBase_ = 0.0;     // la stessa senza le correzioni di fase
     bool allinea_ = false;          // SYNC: allineare subito la fase (dopo Play, un salto o l'aggancio)
+    uint32_t salti_ = 0;
     bool sincroPrima_ = false;
     double srUscita_ = 48000.0;
     double base_ = 1.0;        // velocità normale in frame della traccia per frame di uscita

@@ -754,8 +754,10 @@ static Traccia* batteriaSu(const std::vector<double>& battute, double secondi, d
 }
 
 // Traccia "vera" per le prove: house con kick (che scende di tono, con click), clap sul 2 e sul 4, charleston sui
-// sedicesimi con accenti in levare, charleston aperto e basso in levare (il caso che inganna i rilevatori), pad
-static Traccia* house(const std::vector<double>& battute, double secondi, double sr, unsigned seme) {
+// sedicesimi con accenti in levare, charleston aperto e basso in levare (il caso che inganna i rilevatori), pad.
+// Tra `breakDa` e `breakA` un break senza cassa né clap (con `soloPad` resta solo il pad).
+static Traccia* house(const std::vector<double>& battute, double secondi, double sr, unsigned seme, double breakDa = -1.0,
+                      double breakA = -1.0, bool soloPad = false) {
     auto* t = new Traccia(); t->sampleRate = sr;
     const int64_t n = (int64_t)(secondi * sr);
     std::vector<float> x(n, 0.0f);
@@ -768,11 +770,13 @@ static Traccia* house(const std::vector<double>& battute, double secondi, double
     float hpPrec = 0, hpOut = 0;
     for (size_t k = 0; k + 1 < battute.size(); ++k) {
         double tb = battute[k], T = battute[k + 1] - tb;
+        const bool inBreak = tb >= breakDa && tb < breakA;
+        if (inBreak && soloPad) continue;
         // kick: sinusoide che scende da 150 a 50 Hz, decadimento 250 ms, click iniziale
         double fase = 0;
-        metti(tb, 0.35, [&](double s) { double f = 50 + 100 * std::exp(-s / 0.03); fase += 2 * M_PI * f / sr; return 0.9f * (float)(std::sin(fase) * std::exp(-s / 0.18)) + (s < 0.002 ? 0.3f * rnd() : 0.0f); });
+        if (!inBreak) metti(tb, 0.35, [&](double s) { double f = 50 + 100 * std::exp(-s / 0.03); fase += 2 * M_PI * f / sr; return 0.9f * (float)(std::sin(fase) * std::exp(-s / 0.18)) + (s < 0.002 ? 0.3f * rnd() : 0.0f); });
         // clap sul 2 e sul 4: rumore filtrato con tre colpetti
-        if (k % 2 == 1) metti(tb, 0.2, [&](double s) { float e = (float)(std::exp(-s / 0.05) * (s < 0.03 ? 0.6 + 0.4 * std::cos(2 * M_PI * s / 0.01) : 1.0)); return 0.45f * rnd() * e; });
+        if (k % 2 == 1 && !inBreak) metti(tb, 0.2, [&](double s) { float e = (float)(std::exp(-s / 0.05) * (s < 0.03 ? 0.6 + 0.4 * std::cos(2 * M_PI * s / 0.01) : 1.0)); return 0.45f * rnd() * e; });
         // charleston chiusi sui sedicesimi (accenti sul levare), aperto sul levare
         for (int q = 0; q < 4; ++q) {
             double tq = tb + q * T / 4, amp = q == 2 ? 0.0 : (q % 2 ? 0.25 : 0.12);
@@ -930,6 +934,50 @@ static void testBpm() {
         verifica(vicino(tempo.bpm, bpm, 0.05) && tempo.battiti.empty() && peggiore < 0.002, testo);
         delete t;
     }
+    // house/techno con un break di 30 s senza cassa (solo pad, oppure solo charleston e basso in levare): il tempo è
+    // fisso, la griglia deve restare fissa e sui colpi (prima nel break "cambiava tempo" e perdeva battute: il SYNC
+    // saltava e il pitch ballava)
+    for (const bool soloPad : {true, false}) {
+        std::vector<double> battute;
+        for (double t = 0.21; t < 181.0; t += 60.0 / 124.02) battute.push_back(t);
+        Traccia* t = house(battute, 180.0, 44100.0, 7, 60.0, 90.0, soloPad);
+        const Tempo tempo = analizzaTempo(*t);
+        Griglia g;
+        g.periodo = 60.0 / tempo.bpm;
+        g.primo = tempo.primoBattito;
+        if (tempo.battiti.size() >= 2) g.battiti = tempo.battiti;
+        double peggiore = 0.0;
+        for (size_t k = 4; k + 4 < battute.size(); ++k) {
+            double x = g.battutaA(battute[k]) - static_cast<double>(k);
+            x -= std::round(g.battutaA(battute[4])) - 4.0;  // la prima battuta trovata può essere un'altra
+            peggiore = std::max(peggiore, std::fabs(x) * 60.0 / 124.02);
+        }
+        char testo[140];
+        std::snprintf(testo, sizeof testo, "house con break senza cassa (%s): %.2f BPM, griglia %s, peggiore %.1f ms",
+                      soloPad ? "solo pad" : "charleston e basso", tempo.bpm, tempo.battiti.empty() ? "fissa" : "VARIABILE",
+                      peggiore * 1000.0);
+        verifica(tempo.battiti.empty() && peggiore < 0.003, testo);
+        delete t;
+    }
+    {
+        // il tempo cambia del 3% (120 → 123,5): una deriva vera, la griglia deve diventare variabile
+        std::vector<double> battute;
+        for (double t = 0.2; t < 180.0; t += t < 90.0 ? 0.5 : 60.0 / 123.5) battute.push_back(t);
+        Traccia* t = batteriaSu(battute, 180.0);
+        const Tempo tempo = analizzaTempo(*t);
+        Griglia g;
+        g.battiti = tempo.battiti;
+        double peggiore = 0.0;
+        for (double v : battute) {
+            if (v < 2.0 || v > 178.0 || !g.variabile()) continue;
+            peggiore = std::max(peggiore, std::fabs(g.tempoDi(std::round(g.battutaA(v))) - v));
+        }
+        char testo[120];
+        std::snprintf(testo, sizeof testo, "tempo che cambia del 3%% (120 → 123,5): griglia %s, peggiore %.1f ms",
+                      g.variabile() ? "variabile" : "FISSA", peggiore * 1000.0);
+        verifica(g.variabile() && peggiore < 0.015, testo);
+        delete t;
+    }
     Traccia* tono = sinusoide(440.0, 20.0);
     verifica(analizzaTempo(*tono).bpm == 0.0, "BPM: un tono continuo non ha tempo (0)");
     delete tono;
@@ -1067,6 +1115,93 @@ static void testSincroStabile() {
     std::snprintf(testo, sizeof testo, "SYNC stabile: il pitch sul fader varia di %.3f%% (griglia imprecisa ±4 ms), colpi insieme entro %.1f ms",
                   (massimo - minimo) * 100.0, peggiore * 1000.0);
     verifica(massimo - minimo < 0.001f && vicino(massimo, 124.0 / 120.0 - 1.0, 0.002) && peggiore < 0.006, testo);
+}
+
+// SYNC che non perde il flow: la guida muove il pitch (+4% in 2 s, poi uno scatto di +2% come un fader MIDI): chi
+// segue la segue nello stesso istante (fase sempre entro 1 ms, niente salti, nessun "rimbalzo" di velocità). Poi la
+// guida salta fuori fase (hot cue senza quantize): se chi segue è in onda NON salta (si rimette piano); se ha il fader
+// abbassato (lo si prepara in cuffia) si rimette in battuta subito, con un salto.
+static void testSincroGuidaMossa() {
+    Motore m;
+    m.prepara(48000.0);
+    m.deck[0].carica(batteria(124.0, 60.0, 0.1, 48000.0));
+    m.deck[1].carica(batteria(118.0, 60.0, 0.37, 48000.0));
+    auto* ga = new Griglia();
+    ga->periodo = 60.0 / 124.0;
+    ga->primo = 0.1;
+    auto* gb = new Griglia();
+    gb->periodo = 60.0 / 118.0;
+    gb->primo = 0.37;
+    const Griglia a = *ga, b = *gb;
+    m.deck[0].impostaGriglia(ga);
+    m.deck[1].impostaGriglia(gb);
+    m.deck[1].sincro = true;
+    m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    m.deck[1].invia(cmd(ComandoDeck::Vai, 5.3));
+    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    gira(m, 2.0);
+    const int blocco = 192;
+    std::vector<float> out(blocco * 2);
+    auto fase = [&] {
+        double x = a.battutaA(m.deck[0].posizioneSecondi()) - b.battutaA(m.deck[1].posizioneSecondi());
+        return (x - std::round(x)) * 60.0 / 124.0 / (1.0 + m.deck[0].pitch.load());
+    };
+    double peggiore = 0.0, vMax = 0.0, prima = 0.0, vPrima = 0.0;
+    int salti = 0;
+    // fa girare il motore contando i salti di chi segue; `mossa(t)` cambia qualcosa prima di ogni blocco
+    auto suona = [&](double secondi, auto mossa) {
+        prima = m.deck[1].posizioneSecondi();
+        vPrima = m.deck[1].velocita();
+        for (int i = 0; i < static_cast<int>(48000 * secondi / blocco); ++i) {
+            mossa(i * blocco / 48000.0, i);
+            m.render(out.data(), blocco);
+            const double v = m.deck[1].velocita(), pos = m.deck[1].posizioneSecondi();
+            if (std::fabs(pos - prima - 0.5 * (v + vPrima) * blocco / 48000.0) > 0.001) ++salti;
+            prima = pos;
+            vPrima = v;
+            vMax = std::max(vMax, static_cast<double>(v));
+            peggiore = std::max(peggiore, std::fabs(fase()));
+        }
+    };
+    suona(6.0, [&](double t, int i) {
+        if (t >= 1.0 && i % 5 == 0) m.deck[0].pitch = static_cast<float>(0.04 * std::min(1.0, (t - 1.0) / 2.0));
+        if (t >= 4.5) m.deck[0].pitch = 0.06f;  // scatto di +2%
+    });
+    const double atteso = 1.06 * 124.0 / 118.0;
+    char testo[160];
+    std::snprintf(testo, sizeof testo, "SYNC: guida +4%% col fader e scatto di +2%%, chi segue resta in battuta (peggiore %.2f ms, salti %d, velocità max %.4f su %.4f)",
+                  peggiore * 1000.0, salti, vMax, atteso);
+    verifica(peggiore < 0.001 && salti == 0 && vMax < atteso * 1.001, testo);
+    // chi segue è in onda: la guida salta, lui no
+    salti = 0;
+    m.deck[0].invia(cmd(ComandoDeck::Vai, m.deck[0].posizioneSecondi() + 0.137));  // fuori fase di 137 ms
+    suona(1.0, [](double, int) {});
+    std::snprintf(testo, sizeof testo, "SYNC: la guida salta, chi segue in onda non salta (salti %d)", salti);
+    verifica(salti == 0, testo);
+    // chi segue ha il fader giù: la guida salta, lui si riallinea subito
+    m.mixer.canale[1].volume = 0.0f;
+    m.deck[0].invia(cmd(ComandoDeck::Vai, m.deck[0].posizioneSecondi() + 0.137));
+    gira(m, 0.03);
+    std::snprintf(testo, sizeof testo, "SYNC: la guida salta, chi segue col fader giù si riallinea subito (scarto %.2f ms dopo 30 ms)",
+                  std::fabs(fase()) * 1000.0);
+    verifica(std::fabs(fase()) < 0.001, testo);
+    // chi segue in onda, la guida ferma e preparata in cuffia (fader giù): parte fuori fase, chi segue non si muove
+    m.mixer.canale[1].volume = 0.8f;
+    m.mixer.canale[0].volume = 0.0f;
+    m.deck[0].invia(cmd(ComandoDeck::Play, 0.0));
+    gira(m, 0.5);
+    m.deck[0].invia(cmd(ComandoDeck::Vai, 20.0 + 0.2));
+    m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    salti = 0;
+    vMax = 0.0;
+    double vMin = 9.0;
+    for (int k = 0; k < 20; ++k) {
+        suona(0.1, [](double, int) {});
+        vMin = std::min(vMin, static_cast<double>(m.deck[1].velocita()));
+    }
+    std::snprintf(testo, sizeof testo, "SYNC: la guida parte in cuffia, chi segue in onda non salta e non piega il pitch (salti %d, %.4f…%.4f)",
+                  salti, vMin, vMax);
+    verifica(salti == 0 && vMax - vMin < 0.0005, testo);
 }
 
 // Loop agganciato ai colpi veri: la griglia chiesta è 12 ms in ritardo, il loop va sui colpi (un attimo prima)
@@ -2014,6 +2149,7 @@ int main() {
     testBpm();
     testSincro();
     testSincroStabile();
+    testSincroGuidaMossa();
     testLoopAgganciato();
     testKeylock();
     testCacheWaveform();

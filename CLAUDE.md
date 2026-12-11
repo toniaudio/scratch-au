@@ -258,6 +258,21 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     Tasti SLIP e Q sotto KEY (stessa grafica, solo scritta); MIDI SLIP/QUANTIZE con LED.
   - Keylock col DVS: riferimento = velocità del vinile lisciata 50 ms (`velDvs_`), in uso se il vinile gira in avanti
     regolare (scarto < 2%, poi 5%); lettura anticipata e trasposizione dalla velocità lisciata. Test: vinile +8% → 1000 Hz.
+- **SYNC rifatto "come djay"** (11/12, l'utente: salta da solo, scivola, il pitch balla, house/techno):
+  - Causa principale nell'analisi: un break di 30 s senza cassa (solo pad, o solo charleston/basso in levare) faceva
+    "cambiare tempo" al brano → griglia variabile sbagliata fino a mezza battuta (il SYNC inseguiva battute false).
+    Ora in `periodiLocali` le finestre senza ritmo (tempo migliore che non spicca: < 0,5 × la mediana) non votano;
+    nel controllo della deriva contano solo le battute su un colpo vero (≥ metà del colpo tipico) e non quelle che si
+    staccano di colpo dall'ultima contata (> 0,15 battute: controtempi). Tempi parenti 3/2 e 2/3 confrontati
+    ognuno al suo tempo esatto (prima, al passo di 0,5 BPM, a caso: 124,3 preso per 82,87). File di analisi v7.
+  - `Motore::sincronizza`: tempo = pitch della guida (subito, senza ritardo) × rapporto tra le griglie (lisciato
+    ~1 s); correzione di fase continua (niente soglia di 1 ms), max 0,4% (fino al 3% solo se indietro > 8 ms).
+    TOLTO il riallineamento automatico "> 40 ms per 1 s". Salto di fase solo per eventi: di chi segue (Play, salto,
+    aggancio, fine scratch) sempre; della guida (salto, `Deck::salti()`, o ripartenza) solo se chi segue NON è in
+    onda (`Mixer::inOnda`: fader e crossfader; mixer esterno = sempre in onda). Chi segue in onda con la guida fuori
+    onda (preparata in cuffia): solo tempo, niente fase (il pitch sul master non si piega).
+    Prova (scratchpad `sync/sim.cpp`, house 5 min analizzata): pitch fermo (0,009%), fase < 1 ms, guida +3% col
+    fader → 0,7 ms (prima 10,5 ms e rimbalzo). Da provare: mix hip-hop vero dell'utente (file non più nello scratchpad).
 - **Mixer esterno** (11/12, richiesta dell'utente): Opzioni › Audio › MIXER interno/esterno (`Opzioni.mixerEsterno`,
   salvata in v[11]). Esterno = scheda a 4 uscite aperta come per il pre-ascolto (`attivaCuffie`, stesso fallback a
   stereo; `opzioni.cuffie` = "4 uscite in uso"): `Mixer::esterno` (ParMixer 16) → `Motore::render` usa `senzaMixer`

@@ -48,6 +48,11 @@ private:
     float master_[2 * kBlocco], cuffie_[2 * kBlocco];
     float ultimaVel_ = 0.0f;
     int64_t senzaIngresso_ = 0;  // campioni di uscita senza audio dalla scheda
+    // SYNC, per ogni deck che segue: rapporto tra le griglie lisciato (0 = appena agganciato), salti della guida già
+    // visti; per ogni deck: suonava "libero" al blocco prima
+    double griglie_[2] = {0.0, 0.0};
+    uint32_t saltiGuida_[2] = {0, 0};
+    bool liberoPrima_[2] = {false, false};
 };
 
 }  // namespace djaaay

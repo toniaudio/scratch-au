@@ -40,7 +40,7 @@ void costruisciLivelli(Waveform& w) {
 }
 
 const char kFirma[4] = {'D', 'V', 'S', 'W'};
-constexpr uint32_t kVersioneFile = 6;  // 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti
+constexpr uint32_t kVersioneFile = 7;  // 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti · 7: break senza cassa
 
 }  // namespace
 
@@ -179,6 +179,7 @@ std::vector<double> periodiLocali(const std::vector<float>& c, double fps) {
     const auto lagMin = static_cast<int64_t>(std::floor(60.0 / kMax * fps)), lagMax = static_cast<int64_t>(std::ceil(4.0 * 60.0 / kMin * fps)) + 2;
     if (n < lunga + lagMax) return std::vector<double>(static_cast<size_t>(n), 60.0 / 120.0 * fps);
     std::vector<std::vector<float>> punti;  // per finestra, per candidato (0…1)
+    std::vector<double> nettezza;           // per finestra: quanto spicca il tempo migliore (= quanto ritmo c'è)
     std::vector<double> ac(static_cast<size_t>(lagMax + 1));
     for (int64_t inizio = 0; inizio + lunga + lagMax <= n; inizio += passo) {
         for (int64_t lag = lagMin; lag <= lagMax; ++lag) {
@@ -205,8 +206,20 @@ std::vector<double> periodiLocali(const std::vector<float>& c, double fps) {
             v[static_cast<size_t>(k)] = static_cast<float>(std::max(0.0, s));
             massimo = std::max(massimo, v[static_cast<size_t>(k)]);
         }
+        double media = 0.0;
+        for (float x : v) media += x;
+        nettezza.push_back(massimo / (media / nb + 1e-12));
         for (auto& x : v) x = massimo > 0.0f ? x / massimo : 1.0f;
         punti.push_back(std::move(v));
+    }
+    // Tratti senza ritmo (il break di un brano house con solo i pad, un'intro): l'autocorrelazione lì è rumore e
+    // farebbe "cambiare tempo" a un brano costante. Non votano: il tempo resta quello dei tratti vicini.
+    {
+        std::vector<double> ordinate = nettezza;
+        std::nth_element(ordinate.begin(), ordinate.begin() + static_cast<long>(ordinate.size() / 2), ordinate.end());
+        const double soglia = 0.5 * ordinate[ordinate.size() / 2];
+        for (size_t i = 0; i < punti.size(); ++i)
+            if (nettezza[i] < soglia) std::fill(punti[i].begin(), punti[i].end(), 1.0f);
     }
     // Viterbi: punti (log) meno il costo dei cambi di tempo
     const size_t w = punti.size();
@@ -677,10 +690,16 @@ static Tempo tempoDaCurva(const std::vector<float>& grezza, double finestreAlSec
     // l'autocorrelazione preferiva 116, la cui griglia cade una volta su due sui controtempi). Doppio e metà no:
     // con kick e snare di forza diversa la metà prenderebbe solo i colpi forti e vincerebbe sempre.
     {
+        // ogni candidato col suo tempo esatto (±0,3% a passi di 0,01): al passo grossolano di 0,5 BPM, su 4 minuti
+        // la griglia scivola di quasi una battuta e il confronto andrebbe a caso (es. 124,3 preso per 82,87)
         auto media = [&](double b) {
-            double f = 0.0;
-            const double periodo = 60.0 / b * finestreAlSecondo;
-            return adattaGriglia(c, periodo, f) / (static_cast<double>(c.size()) / periodo);
+            double meglio = 0.0;
+            for (double x = b * 0.997; x <= b * 1.003; x += 0.01) {
+                double f = 0.0;
+                const double periodo = 60.0 / x * finestreAlSecondo;
+                meglio = std::max(meglio, adattaGriglia(c, periodo, f) / (static_cast<double>(c.size()) / periodo));
+            }
+            return meglio;
         };
         double scelto = bpm, valore = media(bpm);
         for (double r : {1.5, 2.0 / 3.0}) {
@@ -743,10 +762,36 @@ static Tempo tempoDaCurva(const std::vector<float>& grezza, double finestreAlSec
     if (!costante) vere = grigliaATratti(intera, periodi, std::move(vere), finestreAlSecondo);
     const double battito = 60.0 / bpm;
     int fuori = costante ? 0 : 1 << 20, maxFuori = costante ? 0 : 1 << 20;  // tempi diversi: griglia variabile di sicuro
+    // contano solo le battute che cadono su un colpo vero (almeno metà di quello tipico del brano): nei break senza
+    // cassa quelle "trovate" stanno sul rumore e farebbero sembrare variabile un brano a tempo fisso
+    std::vector<float> colpi;
     for (double b : vere) {
-        const double k = std::round((b - tempo.primoBattito) / battito);
-        const double scarto = std::fabs(b - (tempo.primoBattito + k * battito));
-        fuori = scarto > 0.020 ? fuori + 1 : 0;
+        const auto i = static_cast<int64_t>(std::llround(b * finestreAlSecondo));
+        float colpo = 0.0f;
+        for (int64_t j = std::max<int64_t>(0, i - 1); j <= i + 1 && j < static_cast<int64_t>(intera.size()); ++j)
+            colpo = std::max(colpo, intera[static_cast<size_t>(j)]);
+        colpi.push_back(colpo);
+    }
+    float sogliaColpo = 0.0f;
+    if (!colpi.empty()) {
+        std::vector<float> ordinati = colpi;
+        std::nth_element(ordinati.begin(), ordinati.begin() + static_cast<long>(ordinati.size() / 2), ordinati.end());
+        sogliaColpo = 0.5f * ordinati[ordinati.size() / 2];
+    }
+    // Una deriva vera cresce piano, battuta dopo battuta. Una battuta che si stacca di colpo dall'ultima contata (più
+    // di 0,15 battute) no: nei break con solo charleston e basso in levare le battute trovate cadono sui controtempi.
+    // shortcut: un brano tagliato male (mezza battuta persa) resta a griglia fissa sbagliata dopo il taglio; se capita,
+    // accettare il nuovo scarto dopo molte battute di fila coerenti tra loro.
+    double ultimo = 0.0;  // scarto (s, con segno) dell'ultima battuta contata
+    for (size_t n = 0; n < vere.size(); ++n) {
+        if (colpi[n] < sogliaColpo) continue;
+        double scarto = vere[n] - tempo.primoBattito;
+        scarto -= std::round(scarto / battito) * battito;
+        double salto = scarto - ultimo;
+        salto -= std::round(salto / battito) * battito;
+        if (std::fabs(salto) > 0.15 * battito) continue;
+        ultimo = scarto;
+        fuori = std::fabs(scarto) > 0.020 ? fuori + 1 : 0;
         maxFuori = std::max(maxFuori, fuori);
     }
     if (maxFuori >= 16 && vere.size() >= 32) {

@@ -64,6 +64,13 @@ public:
     // Mixer esterno: i deck passano così come sono (sul posto, limitati a ±1); gain, EQ, filtri, volumi e crossfader
     // li fa il mixer vero. I meter dei canali restano vivi, quello del master va a zero.
     void senzaMixer(float* aL, float* aR, float* bL, float* bR, int frame);
+    // Il canale `n` (0 = A, 1 = B) arriva al master (fader e crossfader aperti)? Col mixer esterno non si sa: sì.
+    bool inOnda(int n) const {
+        if (esterno.load(std::memory_order_relaxed)) return true;
+        const Guadagni g = guadagniCrossfader(crossfader.load(std::memory_order_relaxed), curva.load(std::memory_order_relaxed),
+                                              inverti.load(std::memory_order_relaxed));
+        return canale[n].volume.load(std::memory_order_relaxed) > 0.02f && (n == 0 ? g.a : g.b) > 0.01f;
+    }
 
 private:
     struct Stato {

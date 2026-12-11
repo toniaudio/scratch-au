@@ -180,7 +180,10 @@ double Deck::attaccoVicino(double pos) const {
 
 void Deck::salta(double nuovaPos, bool perKeylock) {
     if (nuovaPos == pos_) return;
-    if (perKeylock) attesaKey_ = keylock_.riscaldamento();
+    if (perKeylock) {
+        attesaKey_ = keylock_.riscaldamento();
+        ++salti_;
+    }
     const double delta = nuovaPos - pos_;
     posVecchia_ = pos_;
     sfumaRestanti_ = kSfuma;
