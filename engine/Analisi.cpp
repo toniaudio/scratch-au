@@ -756,8 +756,10 @@ void affinaSuiKick(Tempo& tempo, const Traccia& t) {
         }
         // il kick deve esserci su una buona parte delle battute, e il tempo non può cambiare di molto
         if (quanti < 32 || static_cast<double>(quanti) < 0.25 * (fine / periodo) || std::fabs(b * tempo.bpm / 60.0 - 1.0) > 0.003) return;
+        const bool fermo = giro >= 2 && std::fabs(a - primo) < 1e-4 && std::fabs(b - periodo) * (durata / periodo) < 1e-4;
         periodo = b;
         primo = a;
+        if (fermo) break;  // su tutto il brano non cambia più (< 0,1 ms)
     }
     tempo.bpm = 60.0 / periodo;
     tempo.primoBattito = primo - std::floor(primo / periodo) * periodo;

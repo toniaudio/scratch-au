@@ -1247,8 +1247,8 @@ static void testSincroScambiato() {
     m.deck[1].invia(cmd(ComandoDeck::Vai, 7.7));
     m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
     gira(m, 5.0);
-    // l'app: pitch di B = BPM mostrati di A / BPM di B − 1, SYNC spento su B, acceso su A
-    m.deck[1].pitch = static_cast<float>(124.0 * 1.02 / 118.0 - 1.0);
+    // l'app: B resta al tempo a cui suonava davvero (pitch effettivo del motore), SYNC spento su B, acceso su A
+    m.deck[1].pitch = m.deck[1].pitchEffettivo();
     m.deck[1].sincro = false;
     m.deck[0].sincro = true;
     const int blocco = 192;

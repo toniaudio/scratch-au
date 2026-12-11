@@ -281,6 +281,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   solo se poi i kick derivano davvero. SYNC spento (`sincroSpento`): il deck resta alla velocità vera del motore
   (istantanea o+7), non al pitch nominale del fader. Test: da 125,03 BPM e +9 ms → 125,0000, kick entro 0,7 ms.
   NB: le griglie corrette a mano (`griglia:<chiave>`) restano quelle salvate.
+  Prova sui brani veri dell'utente (scratchpad `brani/`, strumenti `strumenti/controlla` e `sim2`): Martinez Brothers
+  analizzato 128,0000 ma vero 127,9974 (griglia vecchia +2→+7 ms sui kick, nuova entro 1 ms); Toma Dale 129,0002.
+  SYNC col motore: kick entro 0,2 ms anche spostando il SYNC (prima 2 ms). Sospetto per il telefono: il fader del
+  pitch del controller staccava il SYNC a ogni messaggio (anche il tremolio) → `pitchDalController`: col SYNC
+  ignorato, senza SYNC aggancia solo vicino al pitch attuale o attraversandolo (soft takeover).
 - **Mixer esterno** (11/12, richiesta dell'utente): Opzioni › Audio › MIXER interno/esterno (`Opzioni.mixerEsterno`,
   salvata in v[11]). Esterno = scheda a 4 uscite aperta come per il pre-ascolto (`attivaCuffie`, stesso fallback a
   stereo; `opzioni.cuffie` = "4 uscite in uso"): `Mixer::esterno` (ParMixer 16) → `Motore::render` usa `senzaMixer`

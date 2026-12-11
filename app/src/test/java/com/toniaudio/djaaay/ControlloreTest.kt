@@ -525,6 +525,29 @@ class ControlloreTest {
     }
 
     @Test
+    fun faderDelPitchDelControllerNonStaccaIlSyncEAggancia() {
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(false, 0, 9), AzioneMidi.PITCH, 1)
+        carica(0, 100.0, 0.0)
+        carica(1, 98.0, 0.2)
+        c.sync(1)
+        val pitchSync = stato.deck[1].pitch
+        // col SYNC il fader (e il suo tremolio) non conta
+        cc(0, 9, 20); cc(0, 9, 21); cc(0, 9, 20)
+        assertTrue(stato.deck[1].sincro)
+        assertEquals(pitchSync, stato.deck[1].pitch)
+        // SYNC spento: il deck resta dov'era finché il fader non arriva al pitch attuale (+2%: 64 + ~16 passi a ±8%)
+        ponte.istantanea[8 + 7] = pitchSync.toDouble()
+        c.sync(1)
+        assertTrue(!stato.deck[1].sincro)
+        cc(0, 9, 30)
+        assertEquals(pitchSync, stato.deck[1].pitch, 1e-6f)
+        cc(0, 9, 100)  // lo attraversa: da qui comanda il fader
+        assertEquals((100 - 63.5f) / 63.5f * 0.08f, stato.deck[1].pitch, 1e-5f)
+        cc(0, 9, 101)
+        assertEquals((101 - 63.5f) / 63.5f * 0.08f, stato.deck[1].pitch, 1e-5f)
+    }
+
+    @Test
     fun mappatureSalvateEsportateEImportate() {
         c.learnScegli(AzioneMidi.PLAY, 0)
         nota(31, 127)
