@@ -1875,6 +1875,54 @@ static void testPreascolto() {
     verifica(tuttiFiniti(stereo), "pre-ascolto: uscita stereo normale");
 }
 
+// Mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4; vale solo il GAIN (volumi, EQ, filtri, crossfader no)
+static void testMixerEsterno() {
+    const double sr = 48000.0;
+    Motore m;
+    m.prepara(sr);
+    m.deck[0].carica(sinusoide(440.0, 5.0, sr, 0.5f));
+    m.deck[1].carica(sinusoide(1000.0, 5.0, sr, 0.5f));
+    m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    m.mixer.crossfader = 0.0f;  // tutto A
+    m.mixer.canale[1].volume = 0.0f;
+    m.mixer.master = 0.0f;
+    m.mixer.canale[0].alti = m.mixer.canale[0].medi = m.mixer.canale[0].bassi = 0.0f;  // kill
+    m.mixer.canale[0].filtro = 1.0f;
+    m.mixer.esterno = true;
+    std::vector<float> out(24000 * 4);
+    auto uscite = [&](int da) {
+        std::vector<float> v;
+        float picco = 0.0f;
+        for (int i = 6000; i < 24000; ++i) {
+            v.push_back(out[static_cast<size_t>(i) * 4 + da]);
+            v.push_back(out[static_cast<size_t>(i) * 4 + da + 1]);
+            picco = std::max(picco, std::fabs(v.back()));
+        }
+        return std::make_pair(v, picco);
+    };
+    m.render(out.data(), 24000, 4);
+    m.render(out.data(), 24000, 4);
+    auto [a, piccoA] = uscite(0);
+    auto [b, piccoB] = uscite(2);
+    char testo[128];
+    std::snprintf(testo, sizeof testo, "mixer esterno: uscite 1-2 = deck A (%.0f Hz, picco %.2f), 3-4 = deck B (%.0f Hz, picco %.2f)",
+                  frequenza(a, sr), piccoA, frequenza(b, sr), piccoB);
+    verifica(std::fabs(frequenza(a, sr) - 440.0) < 5.0 && std::fabs(frequenza(b, sr) - 1000.0) < 5.0 &&
+                 vicino(piccoA, 0.5, 0.02) && vicino(piccoB, 0.5, 0.02), testo);
+    verifica(m.mixer.canale[0].livello.load() > 0.4f && m.mixer.livelloL.load() == 0.0f, "mixer esterno: meter dei canali vivi, master a zero");
+    m.mixer.canale[0].gain = 0.25f;  // −6 dB
+    m.render(out.data(), 24000, 4);
+    std::snprintf(testo, sizeof testo, "mixer esterno: il GAIN vale (picco A %.3f, atteso 0,25)", uscite(0).second);
+    verifica(vicino(uscite(0).second, 0.25, 0.01), testo);
+    // solo 2 uscite aperte (scheda staccata): si torna al mixer interno, qui col master a zero = silenzio
+    std::vector<float> stereo(24000 * 2);
+    m.render(stereo.data(), 24000);
+    float picco = 0.0f;
+    for (size_t i = 12000; i < stereo.size(); ++i) picco = std::max(picco, std::fabs(stereo[i]));
+    verifica(picco < 0.01f, "mixer esterno con 2 uscite: si usa il mixer interno");
+}
+
 static Traccia* clic(double sr, double secondi) {
     auto* t = new Traccia();
     t->sampleRate = sr;
@@ -1974,6 +2022,7 @@ int main() {
     testTimecode();
     testSlipEKeylockDvs();
     testPreascolto();
+    testMixerEsterno();
     testCampionatore();
     std::printf(errori ? "\n%d ERRORI\n" : "\ntutto ok\n", errori);
     return errori ? EXIT_FAILURE : EXIT_SUCCESS;

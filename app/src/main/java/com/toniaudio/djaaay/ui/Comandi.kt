@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.toniaudio.djaaay.AZIONI_MIXER_INTERNO
 import com.toniaudio.djaaay.AzioneMidi
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.StatoApp
@@ -464,8 +466,17 @@ fun Assegnabile(
     modifier: Modifier = Modifier,
     contenuto: @Composable () -> Unit,
 ) {
+    val spento = !app.midi.learn && app.mixerEsternoAttivo && azione in AZIONI_MIXER_INTERNO
     Box(modifier, contentAlignment = Alignment.Center) {
-        contenuto()
+        Box(if (spento) Modifier.alpha(0.3f) else Modifier, contentAlignment = Alignment.Center) { contenuto() }
+        if (spento) {
+            // mixer esterno: il comando non fa niente, un tocco spiega perché
+            Box(
+                Modifier.matchParentSize().pointerInput(Unit) {
+                    detectTapGestures { c.mostra("Mixer esterno: EQ, filtri, volumi e crossfader si usano sul mixer") }
+                },
+            )
+        }
         if (app.midi.learn) {
             val scelto = app.midi.bersaglio == (azione to if (azione.perDeck) deck else 0)
             Box(

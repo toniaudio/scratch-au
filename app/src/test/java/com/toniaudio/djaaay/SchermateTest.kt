@@ -210,6 +210,24 @@ class SchermateTest {
         s.schedaOpzioni = 1
     }
 
+    @Test fun mixerEsterno() = foto("12c-mixer-esterno") { s, c ->
+        s.vista = 1
+        c.mixerEsterno(true)
+        s.messaggio = null
+    }
+
+    @Test fun deckMixerEsterno() = foto("12d-deck-mixer-esterno") { s, c ->
+        c.mixerEsterno(true)
+        s.messaggio = null
+    }
+
+    @Test fun opzioniMixerEsterno() = foto("12e-opzioni-audio-esterno") { s, c ->
+        c.mixerEsterno(true)
+        s.messaggio = null
+        s.opzioniAperte = true
+        s.schedaOpzioni = 1
+    }
+
     @Test fun vuoto() = foto("7-appena-aperta") { s, _ ->
         for (d in s.deck) { d.brano = null; d.waveform = null; d.bpm = 0.0; d.posizione = 0.0; d.durata = 0.0; d.inPlay = false; d.livello = 0f }
         s.deck[1].caricamento = 0.4f

@@ -255,7 +255,8 @@ class Opzioni {
     var escursione by mutableIntStateOf(8)  // pitch ±8, ±16, ±50 %
     var buffer by mutableIntStateOf(2)
     var unDeck by mutableStateOf(false)   // One Deck: deck A + campionatore al posto del deck B
-    var cuffie by mutableStateOf(false)   // pre-ascolto sulla scheda a 4 uscite (scelta salvata)
+    var cuffie by mutableStateOf(false)   // scheda a 4 uscite in uso (scelta salvata): pre-ascolto o mixer esterno
+    var mixerEsterno by mutableStateOf(false)  // uscite 3-4: deck B (mixer esterno) invece delle cuffie
 }
 
 /** Modi dei pad del campionatore (stesso ordine di ModoPad in engine/Campionatore.h). */
@@ -313,6 +314,7 @@ class StatoApp {
     var vista by mutableIntStateOf(0)  // telefono: 0 DECK, 1 MIXER, 2 PAD, 3 FX
     val campionatore = StatoCampionatore()
     var cuffieAttive by mutableStateOf(false)  // uscita aperta a 4 canali sulla scheda
+    val mixerEsternoAttivo get() = opzioni.mixerEsterno && cuffieAttive
     val midi = StatoMidi()
     val dvs = StatoDvs()
     val deck = listOf(StatoDeck(0), StatoDeck(1))

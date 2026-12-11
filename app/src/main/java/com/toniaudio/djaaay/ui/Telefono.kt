@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -162,7 +163,7 @@ private fun MixerTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
                             IconaCuffia(Colori.Spento, 10.dp)
                         }
                     }
-                    Tasto(Modifier.width(72.dp).height(30.dp), bordo = if (m.rec) Colori.Rec else null, onTocco = { c.rec() }) {
+                    Tasto(Modifier.width(72.dp).height(30.dp).then(if (app.mixerEsternoAttivo) Modifier.alpha(0.3f) else Modifier), bordo = if (m.rec) Colori.Rec else null, onTocco = { c.rec() }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Etichetta(if (m.rec) tempoRec(m.recSecondi) else "REC", if (m.rec) Colori.Rec else Colori.Spento, 11.sp)
                             Spacer(Modifier.width(4.dp))

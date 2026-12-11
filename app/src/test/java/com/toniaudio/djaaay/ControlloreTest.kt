@@ -731,6 +731,32 @@ class ControlloreTest {
     }
 
     @Test
+    fun mixerEsternoSullaSchedaA4Uscite() {
+        c.mixerEsterno(true)
+        assertEquals(1f, ponte.mixer[ParMixer.ESTERNO to 0])
+        assertEquals(true to 9, piattaforma.cuffie)
+        assertTrue(stato.mixerEsternoAttivo)
+        assertTrue(stato.messaggio!!.contains("deck A sulle uscite 1-2"))
+        // REC: il mix lo fa il mixer vero
+        c.rec()
+        assertEquals(false, stato.mixer.rec)
+        assertTrue(stato.messaggio!!.startsWith("REC"))
+        // la scelta resta salvata
+        val altro = StatoApp()
+        Controllore(altro, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertTrue(altro.opzioni.mixerEsterno)
+        // scheda scollegata: si torna al mixer interno
+        ponte.istantanea[36] = 2.0
+        c.aggiornaDaMotore()
+        assertEquals(false, stato.mixerEsternoAttivo)
+        assertTrue(stato.messaggio!!.startsWith("Mixer esterno"))
+        // di nuovo interno: uscita stereo
+        c.mixerEsterno(false)
+        assertEquals(0f, ponte.mixer[ParMixer.ESTERNO to 0])
+        assertEquals(false to 0, piattaforma.cuffie)
+    }
+
+    @Test
     fun oneDeckECampionatore() {
         carica(1, 120.0, 0.0)
         stato.deck[1].inPlay = true

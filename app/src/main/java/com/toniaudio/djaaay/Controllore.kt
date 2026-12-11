@@ -127,7 +127,7 @@ class Controllore(
         if (stato.cuffieAttive && istantanea[36] < 3.5) {
             // l'uscita è tornata stereo da sola: scheda scollegata
             stato.cuffieAttive = false
-            mostra("Pre-ascolto: la scheda audio è stata scollegata")
+            mostra("${nomeScheda()}: la scheda audio è stata scollegata")
         }
         aggiornaBattitoFx()
         aggiornaDvs()
@@ -540,6 +540,8 @@ class Controllore(
             piattaforma.fermaRec()
             stato.mixer.rec = false
             mostra("Registrazione salvata in Musica/DVS")
+        } else if (stato.mixerEsternoAttivo) {
+            mostra("REC: col mixer esterno il mix lo fa il mixer, registra da lì")
         } else {
             val nome = piattaforma.avviaRec()
             if (nome == null) mostra("REC: non riesco a creare il file") else {
@@ -1261,7 +1263,17 @@ class Controllore(
         ponte.impostaMixer(ParMixer.VOLUME_CUFFIE, 0, stato.mixer.volumeCuffie)
     }
 
-    /** Pre-ascolto sulla scheda: master sulle uscite 1-2, cuffie sulle 3-4. */
+    private fun nomeScheda() = if (stato.opzioni.mixerEsterno) "Mixer esterno" else "Pre-ascolto"
+
+    /** Mixer esterno: deck A sulle uscite 1-2 della scheda, deck B sulle 3-4 (al posto del pre-ascolto). */
+    fun mixerEsterno(acceso: Boolean) {
+        stato.opzioni.mixerEsterno = acceso
+        ponte.impostaMixer(ParMixer.ESTERNO, 0, if (acceso) 1f else 0f)
+        if (acceso && stato.mixer.rec) rec()  // il mix lo fa il mixer vero: si registra da lì
+        attivaCuffie(acceso)
+    }
+
+    /** Scheda a 4 uscite: master sulle 1-2 e cuffie sulle 3-4, o (mixer esterno) deck A sulle 1-2 e deck B sulle 3-4. */
     fun attivaCuffie(acceso: Boolean, silenzioso: Boolean = false) {
         if (!acceso) {
             stato.opzioni.cuffie = false
@@ -1273,18 +1285,21 @@ class Controllore(
         salvaOpzioni()
         val scheda = piattaforma.schedeUscita().firstOrNull()
         if (scheda == null) {
-            if (!silenzioso) mostra("Pre-ascolto: collega una scheda audio USB con 4 uscite")
+            if (!silenzioso) mostra("${nomeScheda()}: collega una scheda audio USB con 4 uscite")
             return
         }
         val errore = piattaforma.apriCuffie(true, scheda.id)
         if (errore.isNotEmpty()) {
-            if (!silenzioso) mostra("Pre-ascolto: $errore")
+            if (!silenzioso) mostra("${nomeScheda()}: $errore")
             return
         }
         stato.cuffieAttive = true
         ponte.impostaMixer(ParMixer.MIX_CUFFIE, 0, stato.mixer.mixCuffie)
         ponte.impostaMixer(ParMixer.VOLUME_CUFFIE, 0, stato.mixer.volumeCuffie)
-        if (!silenzioso) mostra("Pre-ascolto attivo su ${scheda.nome}: casse sulle uscite 1-2, cuffie sulle 3-4")
+        if (!silenzioso) mostra(
+            if (stato.opzioni.mixerEsterno) "Mixer esterno su ${scheda.nome}: deck A sulle uscite 1-2, deck B sulle 3-4"
+            else "Pre-ascolto attivo su ${scheda.nome}: casse sulle uscite 1-2, cuffie sulle 3-4",
+        )
     }
 
     // ------------------------------------------------------------------ One Deck e campionatore
@@ -1448,6 +1463,7 @@ class Controllore(
         }
         ponte.impostaMixer(ParMixer.CURVA, 0, stato.mixer.curva.toFloat())
         ponte.impostaMixer(ParMixer.INVERTI, 0, if (stato.mixer.inverti) 1f else 0f)
+        ponte.impostaMixer(ParMixer.ESTERNO, 0, if (o.mixerEsterno) 1f else 0f)
     }
 
     fun salvaOpzioni() {
@@ -1457,7 +1473,7 @@ class Controllore(
             // il quinto valore era "scratch sulla waveform" (tolto): resta il posto, così le opzioni salvate si rileggono
             listOf(o.frizione, o.avvio, o.frenata, o.sensibilita, 0f, o.escursione.toFloat(),
                 o.buffer.toFloat(), stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
-                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f).joinToString(","),
+                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f).joinToString(","),
         )
     }
 
@@ -1477,5 +1493,6 @@ class Controllore(
             o.unDeck = v[9] > 0.5f
             o.cuffie = v[10] > 0.5f
         }
+        if (v.size >= 12) o.mixerEsterno = v[11] > 0.5f
     }
 }

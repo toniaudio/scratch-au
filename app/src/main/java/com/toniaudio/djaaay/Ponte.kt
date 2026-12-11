@@ -71,6 +71,7 @@ object ParMixer {
     const val MASTER = 13
     const val MIX_CUFFIE = 14
     const val VOLUME_CUFFIE = 15
+    const val ESTERNO = 16  // mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4
 }
 
 /** Comandi del campionatore. */

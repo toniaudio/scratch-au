@@ -35,7 +35,8 @@ public:
     std::atomic<bool> dvsProtezione{true};
 
     // Thread audio: `frame` campioni interleaved con `canali` canali. Con 4 o più canali (scheda audio) il master
-    // va sui canali 1-2 e il pre-ascolto in cuffia sui 3-4; gli altri restano muti.
+    // va sui canali 1-2 e il pre-ascolto in cuffia sui 3-4 (col mixer esterno: deck A su 1-2, deck B su 3-4);
+    // gli altri restano muti.
     void render(float* uscita, int frame, int canali = 2);
 
 private:

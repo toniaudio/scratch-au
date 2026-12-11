@@ -257,6 +257,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     Tasti SLIP e Q sotto KEY (stessa grafica, solo scritta); MIDI SLIP/QUANTIZE con LED.
   - Keylock col DVS: riferimento = velocità del vinile lisciata 50 ms (`velDvs_`), in uso se il vinile gira in avanti
     regolare (scarto < 2%, poi 5%); lettura anticipata e trasposizione dalla velocità lisciata. Test: vinile +8% → 1000 Hz.
+- **Mixer esterno** (11/12, richiesta dell'utente): Opzioni › Audio › MIXER interno/esterno (`Opzioni.mixerEsterno`,
+  salvata in v[11]). Esterno = scheda a 4 uscite aperta come per il pre-ascolto (`attivaCuffie`, stesso fallback a
+  stereo; `opzioni.cuffie` = "4 uscite in uso"): `Mixer::esterno` (ParMixer 16) → `Motore::render` usa `soloGain`
+  (solo GAIN, limitato a ±1, meter dei canali vivi) e manda deck A (+FX) su 1-2, deck B (+FX, campionatore) su 3-4.
+  Con 2 uscite si torna al mixer interno. REC bloccato (il mix lo fa il mixer vero). Comandi del mixer dell'app grigi
+  e muti al tocco (`AZIONI_MIXER_INTERNO` in `Assegnabile`); il MIDI di quei comandi arriva al motore ma non si sente.
+  Tornando a INTERNO si chiude l'uscita a 4 canali (anche il pre-ascolto).
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia

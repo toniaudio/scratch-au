@@ -156,6 +156,26 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
                 "Più piccolo = meno ritardo tra dito e suono. Se \"Interruzioni del suono\" cresce mentre suona, scegline uno più grande.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )
+            Titolo("MIXER")
+            RigaScelta("Mixer", listOf("INTERNO", "ESTERNO"), if (app.opzioni.mixerEsterno) 1 else 0) { c.mixerEsterno(it == 1) }
+            Text(
+                if (app.mixerEsternoAttivo) "Attivo: deck A sulle uscite 1–2, deck B sulle 3–4. Mixa sul tuo mixer."
+                else if (app.opzioni.mixerEsterno) "Collega una scheda audio USB con 4 uscite: deck A su 1–2, deck B su 3–4."
+                else "Esterno: ogni deck esce da sole uscite sue (scheda USB con 4 uscite), mixer e cuffie sul mixer vero.",
+                color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
+            )
+            if (!app.opzioni.mixerEsterno) PreAscolto(app, c)
+        }
+        Column(Modifier.weight(1f)) {
+            Titolo("DIAGNOSTICA")
+            Text(app.diagnostica, color = Colori.Spento, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        }
+    }
+}
+
+@Composable
+private fun PreAscolto(app: StatoApp, c: Controllore) {
+    Column {
             Titolo("PRE-ASCOLTO IN CUFFIA")
             Riga(
                 "Cuffie sulle uscite 3–4",
@@ -177,11 +197,6 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
                 "Col tasto cuffia di ogni canale (nel mixer) scegli cosa pre-ascoltare.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp),
             )
-        }
-        Column(Modifier.weight(1f)) {
-            Titolo("DIAGNOSTICA")
-            Text(app.diagnostica, color = Colori.Spento, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-        }
     }
 }
 

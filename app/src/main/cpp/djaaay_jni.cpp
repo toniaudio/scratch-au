@@ -594,6 +594,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaMixer(JNIEnv*, jo
         case 13: m.master.store(v); break;
         case 14: m.mixCuffie.store(std::clamp(v, 0.0f, 1.0f)); break;
         case 15: m.volumeCuffie.store(std::clamp(v, 0.0f, 1.0f)); break;
+        case 16: m.esterno.store(v >= 0.5f); break;
         default: break;
     }
 }

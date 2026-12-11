@@ -112,7 +112,18 @@ void Motore::render(float* uscita, int frame, int canali) {
         campionatore.render(bL_, bR_, n);  // si somma al deck B (in One Deck il deck B è fermo)
         effetto[0].render(aL_, aR_, n);
         effetto[1].render(bL_, bR_, n);
-        if (scheda) {
+        if (scheda && mixer.esterno.load(std::memory_order_relaxed)) {
+            // mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4 (il mix lo fa il mixer vero, niente REC)
+            mixer.soloGain(aL_, aR_, bL_, bR_, n);
+            for (int i = 0; i < n; ++i) {
+                float* f = uscita + static_cast<ptrdiff_t>(i) * canali;
+                f[0] = aL_[i];
+                f[1] = aR_[i];
+                f[2] = bL_[i];
+                f[3] = bR_[i];
+                for (int ch = 4; ch < canali; ++ch) f[ch] = 0.0f;
+            }
+        } else if (scheda) {
             mixer.render(aL_, aR_, bL_, bR_, master_, n, cuffie_);
             for (int i = 0; i < n; ++i) {
                 float* f = uscita + static_cast<ptrdiff_t>(i) * canali;

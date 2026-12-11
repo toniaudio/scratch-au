@@ -113,6 +113,28 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
     c.livello.store(picco, std::memory_order_relaxed);
 }
 
+void Mixer::soloGain(float* aL, float* aR, float* bL, float* bR, int frame) {
+    const float k = std::exp(-static_cast<float>(frame) / (0.01f * sr_));
+    const float inv = 1.0f / static_cast<float>(frame);
+    float* l[2] = {aL, bL};
+    float* r[2] = {aR, bR};
+    for (int n = 0; n < 2; ++n) {
+        Stato& s = st_[n];
+        const float gain0 = s.gain;
+        s.gain = avvicina(s.gain, dbLineare(-12.0f + 24.0f * std::clamp(canale[n].gain.load(), 0.0f, 1.0f)), k);
+        float picco = 0.0f;
+        for (int i = 0; i < frame; ++i) {
+            const float g = gain0 + (s.gain - gain0) * static_cast<float>(i + 1) * inv;
+            l[n][i] = std::clamp(l[n][i] * g, -1.0f, 1.0f);
+            r[n][i] = std::clamp(r[n][i] * g, -1.0f, 1.0f);
+            picco = std::max(picco, std::max(std::fabs(l[n][i]), std::fabs(r[n][i])));
+        }
+        canale[n].livello.store(picco, std::memory_order_relaxed);
+    }
+    livelloL.store(0.0f, std::memory_order_relaxed);
+    livelloR.store(0.0f, std::memory_order_relaxed);
+}
+
 void Mixer::render(float* aL, float* aR, float* bL, float* bR, float* uscita, int frame, float* cuffie) {
     canaleRender(0, aL, aR, frame);
     canaleRender(1, bL, bR, frame);

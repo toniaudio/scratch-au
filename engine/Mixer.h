@@ -54,12 +54,16 @@ public:
     std::atomic<float> livelloL{0.0f}, livelloR{0.0f};
     std::atomic<float> mixCuffie{0.0f};     // 0 = solo pre-ascolto … 1 = solo master
     std::atomic<float> volumeCuffie{0.8f};
+    std::atomic<bool> esterno{false};  // mixer esterno: il Motore usa soloGain al posto di render (con 4 uscite)
 
     static constexpr int kMaxCuffie = 512;  // blocchi più lunghi: niente pre-ascolto (il motore usa blocchi da 256)
 
     // Ingressi: due deck stereo non interleaved (modificati sul posto). Uscita interleaved stereo; `cuffie` (se non
     // è nullptr) riceve il pre-ascolto, interleaved stereo.
     void render(float* aL, float* aR, float* bL, float* bR, float* uscita, int frame, float* cuffie = nullptr);
+    // Mixer esterno: solo il GAIN di ogni canale (sul posto, limitato a ±1); EQ, filtri, volumi e crossfader li fa
+    // il mixer vero. I meter dei canali restano vivi, quello del master va a zero.
+    void soloGain(float* aL, float* aR, float* bL, float* bR, int frame);
 
 private:
     struct Stato {
