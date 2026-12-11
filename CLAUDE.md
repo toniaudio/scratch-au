@@ -6,6 +6,13 @@ dell'APK, collegamento dell'X-Session) in modo semplice, un passo alla volta.
 Il repository si chiamava `scratch-au` (plugin AUv3 per iPad): quel progetto è archiviato nel ramo `ios-scratchau`.
 Il 27/10/2026 l'utente ha scelto di passare ad Android: su iPad la firma gratuita scade ogni 7 giorni, su Android l'APK resta.
 
+## Metodo di lavoro (richiesta dell'utente, 11/12)
+
+Per ogni funzione nuova o modifica non banale: (1) prima un **piano** con l'agente Plan (file da toccare, rischi, test);
+(2) scrivo il codice e i test; (3) prima del push un **secondo agente** (general-purpose) rilegge la modifica a mente
+fresca cercando errori (logica, thread audio, casi limite, test mancanti); correggo quello che trova di vero.
+Per le correzioni piccole (una riga, un testo) niente agenti. Nella risposta all'utente dire cosa ha trovato la revisione.
+
 ## Obiettivo
 
 App DJ "stile djay" (ispirazione, NON copia: nome, grafica e logo nostri) per **Pixel telefono, in orizzontale**:
