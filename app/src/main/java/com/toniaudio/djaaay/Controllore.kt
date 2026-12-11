@@ -656,15 +656,20 @@ class Controllore(
                 return
             }
         }
-        // SHIFT: un tasto premuto con SHIFT resta nella seconda funzione fino al rilascio (anche se SHIFT si lascia prima)
-        val conShift = if (m.valore > 0) shiftPremuto.also { stratoPremuto[s] = it } else stratoPremuto.remove(s) ?: shiftPremuto
         val tutte = midi.assegnazioni.filter { it.sorgente.corrisponde(s) }
+        // SHIFT vale solo per i comandi del controller che l'ha premuto
+        if (tutte.any { it.azione == AzioneMidi.SHIFT }) {
+            if (m.valore > 0) shiftPremuto += s.controller else shiftPremuto -= s.controller
+        }
+        // un tasto premuto con SHIFT resta nella seconda funzione fino al rilascio (anche se SHIFT si lascia prima)
+        val shiftQui = s.controller in shiftPremuto
+        val conShift = if (m.valore > 0) shiftQui.also { stratoPremuto[s] = it } else stratoPremuto.remove(s) ?: shiftQui
         // senza seconda funzione il controllo fa la prima anche con SHIFT
         val strato = conShift && tutte.any { it.shift }
-        for (a in tutte) if (a.shift == strato || a.azione == AzioneMidi.SHIFT) esegui(a, m.valore, prima)
+        for (a in tutte) if (a.shift == strato && a.azione != AzioneMidi.SHIFT) esegui(a, m.valore, prima)
     }
 
-    private var shiftPremuto = false
+    private val shiftPremuto = HashSet<String>()  // controller con SHIFT tenuto premuto
     private val stratoPremuto = HashMap<SorgenteMidi, Boolean>()
 
     /** Passi di una manopola infinita (valori relativi, la codifica si decide dal primo valore). */
@@ -728,7 +733,7 @@ class Controllore(
             }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
             AzioneMidi.JOG -> jog(d, a, valore)
-            AzioneMidi.SHIFT -> shiftPremuto = premuto
+            AzioneMidi.SHIFT -> Unit  // in midi(): vale per il suo controller
             AzioneMidi.LOOP_MANOPOLA -> passiRelativi(a.sorgente, valore).let { if (it != 0) loopLunghezza(d, if (it > 0) 1 else -1) }
             AzioneMidi.FX_SCELTA -> passiRelativi(a.sorgente, valore).let {
                 if (it != 0) fxTipo(d, (stato.deck[d].fx.tipo + (if (it > 0) 1 else -1) + EFFETTI.size) % EFFETTI.size)

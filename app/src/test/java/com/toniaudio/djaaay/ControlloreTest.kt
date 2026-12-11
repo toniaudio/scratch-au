@@ -501,6 +501,14 @@ class ControlloreTest {
             setOf("X-Session" to AzioneMidi.PLAY, "Zomo" to AzioneMidi.LOOP),
             stato.midi.assegnazioni.map { it.sorgente.controller to it.azione }.toSet(),
         )
+        // SHIFT del Zomo non cambia i tasti dell'X-Session
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 39, "Zomo"), AzioneMidi.SHIFT, 0)
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 31, "X-Session"), AzioneMidi.CANCELLA_CUE_1, 0, shift = true)
+        stato.deck[0].hotCue[0] = 10.0
+        da("Zomo", 39, 127)
+        da("X-Session", 31, 127); da("X-Session", 31, 0)
+        assertEquals(10.0, stato.deck[0].hotCue[0]!!, 0.0)  // ha fatto PLAY, non "cancella hot cue"
+        da("Zomo", 39, 0)
         // le assegnazioni di prima (senza controller) valgono per tutti
         stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 50), AzioneMidi.KEY, 1)
         da("Zomo", 50, 127)

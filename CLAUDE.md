@@ -237,7 +237,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   = nome del controller (salvato come `N0.36@Nome`; "" = assegnazioni vecchie, valgono per tutti, `corrisponde`).
   Un comando può stare su più controller (un controllo per comando PER controller); LED al controller giusto
   (`inviaMidi(controller, byte)`); caricare una mappatura sostituisce solo i comandi dei suoi controller.
-  SHIFT è unico per tutti i controller.
+  SHIFT vale solo per il controller che l'ha premuto (`shiftPremuto` = insieme dei controller).
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia
