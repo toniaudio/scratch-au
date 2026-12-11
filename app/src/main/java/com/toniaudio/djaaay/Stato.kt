@@ -33,9 +33,11 @@ class Waveform(val livelli: List<ByteArray>, val frequenza: Int) {
 }
 
 /** Lunghezze del loop in battute, scelte con le frecce. */
-val LUNGHEZZE_LOOP = doubleArrayOf(0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
+val LUNGHEZZE_LOOP = doubleArrayOf(0.03125, 0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
 
 fun etichettaLoop(battute: Double): String = when (battute) {
+    0.03125 -> "1/32"
+    0.0625 -> "1/16"
     0.125 -> "1/8"
     0.25 -> "1/4"
     0.5 -> "1/2"
@@ -141,7 +143,7 @@ class StatoDeck(val indice: Int) {
     var loopAttivo by mutableStateOf(false)
     var loopInizio by mutableDoubleStateOf(0.0)
     var loopBattuta by mutableDoubleStateOf(0.0)  // battuta (della griglia) dove parte il loop
-    var loopIndice by mutableIntStateOf(5)  // 4 battute
+    var loopIndice by mutableIntStateOf(7)  // 4 battute
     var tabPad by mutableIntStateOf(0)  // 0 hot cue, 1 loop, 2 griglia
     var libreriaAperta by mutableStateOf(false)
     var libCerca by mutableStateOf("")

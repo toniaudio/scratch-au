@@ -86,7 +86,7 @@ class ControlloreTest {
         assertEquals(10.25 + 2 * 0.5, ponte.comandi.last().b, 1e-9)
         assertEquals("2", etichettaLoop(LUNGHEZZE_LOOP[stato.deck[0].loopIndice]))
         repeat(10) { c.loopLunghezza(0, -1) }
-        assertEquals("1/8", etichettaLoop(LUNGHEZZE_LOOP[stato.deck[0].loopIndice]))
+        assertEquals("1/32", etichettaLoop(LUNGHEZZE_LOOP[stato.deck[0].loopIndice]))
         c.loopTocco(0)
         assertEquals(0.0, ponte.comandi.last().b, 0.0)
         assertTrue(!stato.deck[0].loopAttivo)
