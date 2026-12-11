@@ -273,6 +273,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     onda (preparata in cuffia): solo tempo, niente fase (il pitch sul master non si piega).
     Prova (scratchpad `sync/sim.cpp`, house 5 min analizzata): pitch fermo (0,009%), fase < 1 ms, guida +3% col
     fader → 0,7 ms (prima 10,5 ms e rimbalzo). Da provare: mix hip-hop vero dell'utente (file non più nello scratchpad).
+- **Griglia fissa sui kick** (11/12, l'utente: "ancora slittamento, spostando il SYNC si perde"): `affinaSuiKick`
+  (Analisi.cpp) dopo la ricerca fine del BPM e PRIMA del controllo della deriva: inizio vero del kick (`attaccoKick`,
+  la stessa funzione dei loop, ex `Deck::attaccoVicino`) vicino a ogni battuta di tutto il brano, retta ai minimi
+  quadrati scartando i colpi fuori posto, finestre crescenti (90 s, 180 s, tutto); BPM esatto (non al centesimo) e fase
+  sull'attacco. Solo se ≥ 32 kick e ≥ 25% delle battute, tempo entro lo 0,3%. File di analisi v8. Griglia variabile
+  solo se poi i kick derivano davvero. SYNC spento (`sincroSpento`): il deck resta alla velocità vera del motore
+  (istantanea o+7), non al pitch nominale del fader. Test: da 125,03 BPM e +9 ms → 125,0000, kick entro 0,7 ms.
+  NB: le griglie corrette a mano (`griglia:<chiave>`) restano quelle salvate.
 - **Mixer esterno** (11/12, richiesta dell'utente): Opzioni › Audio › MIXER interno/esterno (`Opzioni.mixerEsterno`,
   salvata in v[11]). Esterno = scheda a 4 uscite aperta come per il pre-ascolto (`attivaCuffie`, stesso fallback a
   stereo; `opzioni.cuffie` = "4 uscite in uso"): `Mixer::esterno` (ParMixer 16) → `Motore::render` usa `senzaMixer`

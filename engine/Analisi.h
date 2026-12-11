@@ -36,6 +36,12 @@ struct Tempo {
 
 Tempo analizzaTempo(const Traccia& t);
 
+// Inizio del colpo (kick o snare) vicino a `pos` (frame del brano, ±15 ms), in frame; -1 se lì non c'è un colpo chiaro
+double attaccoKick(const Traccia& t, double pos);
+
+// Griglia fissa (battiti vuoto) rimessa esattamente sugli attacchi dei kick di tutto il brano (la usa analizzaTempo)
+void affinaSuiKick(Tempo& tempo, const Traccia& t);
+
 // Analisi a pezzi, mentre il brano si decodifica: aggiorna() dopo ogni pezzo aggiunto alla traccia (dallo stesso
 // thread che la riempie), finisci() alla fine. Il risultato è identico a quello calcolato in un colpo solo.
 class AnalisiProgressiva {
@@ -44,7 +50,7 @@ public:
     void aggiorna(const Traccia& t);
     void finisci(const Traccia& t);
     Waveform waveform() const;  // fin dove è arrivata la decodifica
-    Tempo tempo() const;        // dopo finisci()
+    Tempo tempo(const Traccia& t) const;  // dopo finisci(), con la traccia completa (griglia sui kick)
 
 private:
     void chiudiColonna();

@@ -44,7 +44,7 @@ class ControlloreTest {
         assertTrue(stato.deck[0].sincro)
         assertTrue(!stato.deck[1].sincro)
         assertEquals(0f, ponte.deck[1 to ParDeck.SINCRO])
-        assertEquals((102.0 / 98.0 - 1.0).toFloat(), ponte.deck[1 to ParDeck.PITCH]!!, 1e-6f)  // B resta al tempo che aveva
+        assertEquals(0.031f, ponte.deck[1 to ParDeck.PITCH]!!, 1e-6f)  // B resta al tempo a cui suonava davvero (dal motore)
         // muovere il pitch a mano stacca il SYNC
         c.impostaPitch(0, 0.01f)
         assertTrue(!stato.deck[0].sincro)

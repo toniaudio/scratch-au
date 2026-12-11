@@ -978,6 +978,27 @@ static void testBpm() {
         verifica(g.variabile() && peggiore < 0.015, testo);
         delete t;
     }
+    {
+        // griglia di partenza sbagliata (0,03 BPM e 9 ms: su 4 minuti ~60 ms di scivolamento): rimessa sui kick veri
+        std::vector<double> battute;
+        for (double t = 0.33; t < 241.0; t += 60.0 / 125.0) battute.push_back(t);
+        Traccia* t = house(battute, 240.0, 44100.0, 3);
+        Tempo tempo;
+        tempo.bpm = 125.03;
+        tempo.primoBattito = 0.33 + 0.009;
+        affinaSuiKick(tempo, *t);
+        double peggiore = 0.0;
+        const double T = 60.0 / tempo.bpm;
+        for (double v : battute) {
+            if (v > 239.0) continue;
+            peggiore = std::max(peggiore, std::fabs(tempo.primoBattito + std::round((v - tempo.primoBattito) / T) * T - v));
+        }
+        char testo[140];
+        std::snprintf(testo, sizeof testo, "griglia sui kick: da 125,03 BPM e +9 ms a %.4f BPM, kick entro %.2f ms per 4 minuti",
+                      tempo.bpm, peggiore * 1000.0);
+        verifica(vicino(tempo.bpm, 125.0, 0.0005) && peggiore < 0.0015, testo);
+        delete t;
+    }
     Traccia* tono = sinusoide(440.0, 20.0);
     verifica(analizzaTempo(*tono).bpm == 0.0, "BPM: un tono continuo non ha tempo (0)");
     delete tono;
@@ -1202,6 +1223,62 @@ static void testSincroGuidaMossa() {
     std::snprintf(testo, sizeof testo, "SYNC: la guida parte in cuffia, chi segue in onda non salta e non piega il pitch (salti %d, %.4f…%.4f)",
                   salti, vMin, vMax);
     verifica(salti == 0 && vMax - vMin < 0.0005, testo);
+}
+
+// SYNC spostato da un deck all'altro (come fa l'app: chi seguiva resta al pitch che aveva, l'altro diventa chi segue):
+// le battute restano insieme, nessuno dei due salta o cambia velocità
+static void testSincroScambiato() {
+    Motore m;
+    m.prepara(48000.0);
+    m.deck[0].carica(batteria(124.0, 90.0, 0.1, 48000.0));
+    m.deck[1].carica(batteria(118.0, 90.0, 0.37, 48000.0));
+    auto* ga = new Griglia();
+    ga->periodo = 60.0 / 124.0;
+    ga->primo = 0.1;
+    auto* gb = new Griglia();
+    gb->periodo = 60.0 / 118.0;
+    gb->primo = 0.37;
+    const Griglia a = *ga, b = *gb;
+    m.deck[0].impostaGriglia(ga);
+    m.deck[1].impostaGriglia(gb);
+    m.deck[0].pitch = 0.02f;
+    m.deck[1].sincro = true;
+    m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    m.deck[1].invia(cmd(ComandoDeck::Vai, 7.7));
+    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    gira(m, 5.0);
+    // l'app: pitch di B = BPM mostrati di A / BPM di B − 1, SYNC spento su B, acceso su A
+    m.deck[1].pitch = static_cast<float>(124.0 * 1.02 / 118.0 - 1.0);
+    m.deck[1].sincro = false;
+    m.deck[0].sincro = true;
+    const int blocco = 192;
+    std::vector<float> out(blocco * 2);
+    double peggiore = 0.0, prima[2], vPrima[2];
+    float vMin[2] = {9, 9}, vMax[2] = {0, 0};
+    int salti = 0;
+    for (int d = 0; d < 2; ++d) {
+        prima[d] = m.deck[d].posizioneSecondi();
+        vPrima[d] = m.deck[d].velocita();
+    }
+    for (int i = 0; i < 48000 * 30 / blocco; ++i) {
+        m.render(out.data(), blocco);
+        for (int d = 0; d < 2; ++d) {
+            const double v = m.deck[d].velocita(), pos = m.deck[d].posizioneSecondi();
+            if (std::fabs(pos - prima[d] - 0.5 * (v + vPrima[d]) * blocco / 48000.0) > 0.001) ++salti;
+            prima[d] = pos;
+            vPrima[d] = v;
+            if (i > 10) {
+                vMin[d] = std::min(vMin[d], static_cast<float>(v));
+                vMax[d] = std::max(vMax[d], static_cast<float>(v));
+            }
+        }
+        double x = a.battutaA(m.deck[0].posizioneSecondi()) - b.battutaA(m.deck[1].posizioneSecondi());
+        peggiore = std::max(peggiore, std::fabs(x - std::round(x)) * 60.0 / 124.0);
+    }
+    char testo[180];
+    std::snprintf(testo, sizeof testo, "SYNC spostato da B ad A: battute insieme (peggiore %.2f ms), salti %d, velocità A ±%.3f%%, B ±%.3f%%",
+                  peggiore * 1000.0, salti, (vMax[0] - vMin[0]) * 50.0, (vMax[1] - vMin[1]) * 50.0);
+    verifica(peggiore < 0.001 && salti == 0 && vMax[0] - vMin[0] < 0.001f && vMax[1] - vMin[1] < 2e-5f, testo);
 }
 
 // Loop agganciato ai colpi veri: la griglia chiesta è 12 ms in ritardo, il loop va sui colpi (un attimo prima)
@@ -2150,6 +2227,7 @@ int main() {
     testSincro();
     testSincroStabile();
     testSincroGuidaMossa();
+    testSincroScambiato();
     testLoopAgganciato();
     testKeylock();
     testCacheWaveform();

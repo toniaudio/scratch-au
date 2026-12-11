@@ -40,7 +40,7 @@ void costruisciLivelli(Waveform& w) {
 }
 
 const char kFirma[4] = {'D', 'V', 'S', 'W'};
-constexpr uint32_t kVersioneFile = 7;  // 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti · 7: break senza cassa
+constexpr uint32_t kVersioneFile = 8;  // 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti · 7: break senza cassa · 8: griglia fissa sui kick
 
 }  // namespace
 
@@ -656,10 +656,117 @@ std::vector<double> grigliaATratti(const std::vector<float>& c, const std::vecto
 
 }  // namespace
 
+// Colpo vero vicino a `pos` (frame del brano): solo il corpo di kick e snare (sotto ~250 Hz: charleston e piatti non
+// contano), energia a finestre di 1 ms; l'attacco è dove l'energia salta rispetto ai 6 ms prima (almeno 4 volte),
+// preferendo i salti più grandi e più vicini a `pos` (±15 ms). Si torna un po' prima dell'attacco (~1 ms).
+double attaccoKick(const Traccia& t, double pos) {
+    const int finestra = std::max(8, static_cast<int>(0.001 * t.sampleRate));
+    constexpr int kRaggio = 15, kPrima = 6, kAssesta = 20;  // ±15 ms; 20 ms per far assestare il filtro
+    constexpr int kTotale = 2 * kRaggio + kPrima + 1;
+    double e[kTotale];
+    const auto base = static_cast<int64_t>(pos) - static_cast<int64_t>(kRaggio + kPrima) * finestra;
+    // passa-basso a due poli (~250 Hz)
+    const float k = 1.0f - std::exp(-2.0f * 3.14159265f * 250.0f / static_cast<float>(t.sampleRate));
+    float p1 = 0.0f, p2 = 0.0f;
+    for (int64_t j = base - static_cast<int64_t>(kAssesta) * finestra; j < base; ++j) {
+        p1 += k * (0.5f * (t.campione(j, 0) + t.campione(j, 1)) - p1);
+        p2 += k * (p1 - p2);
+    }
+    double massimo = 0.0;
+    for (int f = 0; f < kTotale; ++f) {
+        double somma = 0.0;
+        for (int i = 0; i < finestra; ++i) {
+            const int64_t j = base + static_cast<int64_t>(f) * finestra + i;
+            p1 += k * (0.5f * (t.campione(j, 0) + t.campione(j, 1)) - p1);
+            p2 += k * (p1 - p2);
+            somma += static_cast<double>(p2) * p2;
+        }
+        e[f] = somma / finestra;
+        massimo = std::max(massimo, e[f]);
+    }
+    if (massimo < 1e-7) return -1.0;  // niente kick né snare qui
+    double meglio = 0.0;
+    int scelto = -1;
+    for (int f = kPrima; f < kTotale; ++f) {
+        double prima = 0.0;
+        for (int j = f - kPrima; j < f; ++j) prima += e[j];
+        prima /= kPrima;
+        const double salto = e[f] / (prima + 1e-4 * massimo);
+        if (salto < 4.0 || e[f] < 0.05 * massimo) continue;
+        const double distanza = std::fabs(static_cast<double>(f - kPrima - kRaggio)) / kRaggio;
+        const double punti = salto * (1.0 - 0.5 * distanza);
+        if (punti > meglio) {
+            meglio = punti;
+            scelto = f;
+        }
+    }
+    if (scelto < 0) return -1.0;
+    // il salto più netto può arrivare un paio di ms dopo l'inizio del colpo (il corpo del kick cresce, il passa-basso
+    // ritarda): si torna indietro finché l'energia sale ancora (sopra il 5% del salto), poi una finestra in più
+    int inizio = scelto;
+    while (inizio > 1 && e[inizio - 1] < e[inizio] && e[inizio - 1] > 0.05 * e[scelto]) --inizio;
+    return static_cast<double>(base) + static_cast<double>(inizio - 1) * finestra;
+}
+
+
+// Griglia fissa sui kick: dalla griglia trovata sugli attacchi (precisa a qualche ms) si cerca l'inizio vero del kick
+// vicino a ogni battuta di tutto il brano e si calcola la retta (minimi quadrati, scartando i colpi fuori posto) che
+// passa per tutti: BPM esatto (non al centesimo: su 6 minuti 0,01 BPM sono ~30 ms di scivolamento) e fase
+// sull'attacco del kick, la stessa usata dai loop.
+// Se il BPM di partenza è un po' sbagliato, lontano dall'inizio la griglia è già fuori dai ±15 ms in cui si cerca il
+// kick: si parte dal primo minuto e mezzo e si allarga (3 minuti, poi tutto il brano), ogni volta con la retta nuova.
+void affinaSuiKick(Tempo& tempo, const Traccia& t) {
+    if (tempo.bpm <= 0.0 || t.sampleRate <= 0.0 || !tempo.battiti.empty()) return;
+    double periodo = 60.0 / tempo.bpm, primo = tempo.primoBattito;
+    const double durata = t.secondi() - 0.05;
+    for (int giro = 0; giro < 5; ++giro) {
+        const double fine = std::min(durata, giro == 0 ? 90.0 : giro == 1 ? 180.0 : durata);
+        std::vector<double> ks, ts;
+        for (int64_t k = static_cast<int64_t>(std::ceil((0.05 - primo) / periodo)); primo + static_cast<double>(k) * periodo < fine; ++k) {
+            const double x = attaccoKick(t, (primo + static_cast<double>(k) * periodo) * t.sampleRate);
+            if (x < 0.0) continue;
+            ks.push_back(static_cast<double>(k));
+            ts.push_back(x / t.sampleRate);
+        }
+        // retta t = a + b·k, poi via i colpi a più di 3 ms (o 3 volte lo scarto tipico) e di nuovo
+        double a = primo, b = periodo;
+        std::vector<char> tieni(ks.size(), 1);
+        size_t quanti = 0;
+        for (int passo = 0; passo < 3; ++passo) {
+            double n = 0, sk = 0, st = 0, skk = 0, skt = 0;
+            for (size_t i = 0; i < ks.size(); ++i) {
+                if (!tieni[i]) continue;
+                n += 1;
+                sk += ks[i];
+                st += ts[i];
+                skk += ks[i] * ks[i];
+                skt += ks[i] * ts[i];
+            }
+            const double den = n * skk - sk * sk;
+            if (n < 32 || den <= 0.0) return;  // troppo pochi kick chiari: resta la griglia degli attacchi
+            b = (n * skt - sk * st) / den;
+            a = (st - b * sk) / n;
+            std::vector<double> r;
+            for (size_t i = 0; i < ks.size(); ++i) r.push_back(std::fabs(ts[i] - (a + b * ks[i])));
+            std::vector<double> ordinati = r;
+            std::nth_element(ordinati.begin(), ordinati.begin() + static_cast<long>(ordinati.size() / 2), ordinati.end());
+            const double soglia = std::min(0.003, std::max(0.001, 3.0 * ordinati[ordinati.size() / 2]));
+            quanti = 0;
+            for (size_t i = 0; i < ks.size(); ++i) quanti += (tieni[i] = r[i] <= soglia) ? 1 : 0;
+        }
+        // il kick deve esserci su una buona parte delle battute, e il tempo non può cambiare di molto
+        if (quanti < 32 || static_cast<double>(quanti) < 0.25 * (fine / periodo) || std::fabs(b * tempo.bpm / 60.0 - 1.0) > 0.003) return;
+        periodo = b;
+        primo = a;
+    }
+    tempo.bpm = 60.0 / periodo;
+    tempo.primoBattito = primo - std::floor(primo / periodo) * periodo;
+}
+
 // finestre di ~5,8 ms
 static int passoAttacchi(double sampleRate) { return std::max(32, static_cast<int>(std::lround(sampleRate * 0.0058))); }
 
-static Tempo tempoDaCurva(const std::vector<float>& grezza, double finestreAlSecondo) {
+static Tempo tempoDaCurva(const std::vector<float>& grezza, double finestreAlSecondo, const Traccia& traccia) {
     Tempo tempo;
     std::vector<float> c = pulisci(grezza, finestreAlSecondo);
     const std::vector<float> intera = c;  // per la griglia variabile serve tutto il brano
@@ -737,6 +844,8 @@ static Tempo tempoDaCurva(const std::vector<float>& grezza, double finestreAlSec
     }
     tempo.bpm = bpm;
     tempo.primoBattito = (fase + kCorrezioneFase) / finestreAlSecondo;
+    affinaSuiKick(tempo, traccia);
+    bpm = tempo.bpm;
 
     // 3) il tempo cambia lungo il brano? Si cercano le battute vere: se per almeno 16 battute di fila si allontanano
     // dalla griglia fissa più di 20 ms (una deriva vera, non qualche colpo storto), la griglia diventa quella delle
@@ -889,7 +998,7 @@ Waveform AnalisiProgressiva::waveform() const {
     return w;
 }
 
-Tempo AnalisiProgressiva::tempo() const { return tempoDaCurva(attacchi_, sr_ / passo_); }
+Tempo AnalisiProgressiva::tempo(const Traccia& t) const { return tempoDaCurva(attacchi_, sr_ / passo_, t); }
 
 Waveform analizzaWaveform(const Traccia& t) {
     AnalisiProgressiva a(t.sampleRate);
@@ -900,7 +1009,7 @@ Waveform analizzaWaveform(const Traccia& t) {
 Tempo analizzaTempo(const Traccia& t) {
     AnalisiProgressiva a(t.sampleRate);
     a.finisci(t);
-    return a.tempo();
+    return a.tempo(t);
 }
 
 }  // namespace djaaay

@@ -1,5 +1,7 @@
 #include "Deck.h"
 
+#include "Analisi.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -124,59 +126,8 @@ void Deck::spostaDiBattute(double battute) {
     salta(griglia_->tempoDi(qui + battute) * sr);
 }
 
-// Colpo vero vicino: solo il corpo di kick e snare (sotto ~250 Hz: charleston e piatti non contano), energia a
-// finestre di 1 ms; l'attacco è dove l'energia salta rispetto ai 6 ms prima (almeno 4 volte), preferendo i salti più
-// grandi e più vicini alla griglia. Si torna un po' prima dell'attacco (~1 ms): il loop riparte con tutto il colpo.
-double Deck::attaccoVicino(double pos) const {
-    if (traccia_ == nullptr) return -1.0;
-    const Traccia& t = *traccia_;
-    const int finestra = std::max(8, static_cast<int>(0.001 * t.sampleRate));
-    constexpr int kRaggio = 15, kPrima = 6, kAssesta = 20;  // ±15 ms; 20 ms per far assestare il filtro
-    constexpr int kTotale = 2 * kRaggio + kPrima + 1;
-    double e[kTotale];
-    const auto base = static_cast<int64_t>(pos) - static_cast<int64_t>(kRaggio + kPrima) * finestra;
-    // passa-basso a due poli (~250 Hz)
-    const float k = 1.0f - std::exp(-2.0f * 3.14159265f * 250.0f / static_cast<float>(t.sampleRate));
-    float p1 = 0.0f, p2 = 0.0f;
-    for (int64_t j = base - static_cast<int64_t>(kAssesta) * finestra; j < base; ++j) {
-        p1 += k * (0.5f * (t.campione(j, 0) + t.campione(j, 1)) - p1);
-        p2 += k * (p1 - p2);
-    }
-    double massimo = 0.0;
-    for (int f = 0; f < kTotale; ++f) {
-        double somma = 0.0;
-        for (int i = 0; i < finestra; ++i) {
-            const int64_t j = base + static_cast<int64_t>(f) * finestra + i;
-            p1 += k * (0.5f * (t.campione(j, 0) + t.campione(j, 1)) - p1);
-            p2 += k * (p1 - p2);
-            somma += static_cast<double>(p2) * p2;
-        }
-        e[f] = somma / finestra;
-        massimo = std::max(massimo, e[f]);
-    }
-    if (massimo < 1e-7) return -1.0;  // niente kick né snare qui
-    double meglio = 0.0;
-    int scelto = -1;
-    for (int f = kPrima; f < kTotale; ++f) {
-        double prima = 0.0;
-        for (int j = f - kPrima; j < f; ++j) prima += e[j];
-        prima /= kPrima;
-        const double salto = e[f] / (prima + 1e-4 * massimo);
-        if (salto < 4.0 || e[f] < 0.05 * massimo) continue;
-        const double distanza = std::fabs(static_cast<double>(f - kPrima - kRaggio)) / kRaggio;
-        const double punti = salto * (1.0 - 0.5 * distanza);
-        if (punti > meglio) {
-            meglio = punti;
-            scelto = f;
-        }
-    }
-    if (scelto < 0) return -1.0;
-    // il salto più netto può arrivare un paio di ms dopo l'inizio del colpo (il corpo del kick cresce, il passa-basso
-    // ritarda): si torna indietro finché l'energia sale ancora (sopra il 5% del salto), poi una finestra in più
-    int inizio = scelto;
-    while (inizio > 1 && e[inizio - 1] < e[inizio] && e[inizio - 1] > 0.05 * e[scelto]) --inizio;
-    return static_cast<double>(base) + static_cast<double>(inizio - 1) * finestra;
-}
+// Colpo vero vicino (vedi attaccoKick, Analisi.cpp): il loop riparte con tutto il colpo
+double Deck::attaccoVicino(double pos) const { return traccia_ ? attaccoKick(*traccia_, pos) : -1.0; }
 
 void Deck::salta(double nuovaPos, bool perKeylock) {
     if (nuovaPos == pos_) return;

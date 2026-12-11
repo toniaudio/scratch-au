@@ -197,6 +197,10 @@ class Controllore(
     private fun sincroSpento(d: Int) {
         val deck = stato.deck[d]
         deck.sincro = false
+        // il tempo a cui suonava davvero (lo decideva il motore): sul fader si vede quello "nominale", che con una
+        // griglia variabile è un po' diverso, e passando a quello il deck comincerebbe subito a scivolare
+        val vero = istantanea[d * 8 + 7].toFloat()
+        if (vero.isFinite() && vero > -0.95f) deck.pitch = vero
         ponte.impostaDeck(d, ParDeck.PITCH, deck.pitch)
         ponte.impostaDeck(d, ParDeck.SINCRO, 0f)
     }

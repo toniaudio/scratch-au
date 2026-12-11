@@ -451,7 +451,7 @@ JNIEXPORT jdoubleArray JNICALL Java_com_toniaudio_djaaay_Motore_concludi(JNIEnv*
         if (!c->analisi) c->analisi = std::make_unique<djaaay::AnalisiProgressiva>(t.sampleRate);
         c->analisi->finisci(t);
         c->waveform = c->analisi->waveform();
-        c->tempo = c->analisi->tempo();
+        c->tempo = c->analisi->tempo(t);
         c->analisi.reset();
         const char* percorso = cache ? env->GetStringUTFChars(cache, nullptr) : nullptr;
         if (percorso != nullptr) {
