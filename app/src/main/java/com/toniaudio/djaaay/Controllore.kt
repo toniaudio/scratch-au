@@ -222,17 +222,17 @@ class Controllore(
         ponte.impostaDeck(d, ParDeck.PITCH, v)
     }
 
-    private val faderPitch = arrayOfNulls<Float>(2)  // dove sta il fader del pitch del controller (ultimo valore)
+    private val faderPitch = mutableMapOf<SorgenteMidi, Float>()  // dove sta ogni fader del pitch (ultimo valore)
 
     /**
      * Fader del pitch del controller. Col SYNC acceso non conta (né il suo tremolio, che prima staccava il SYNC e
      * faceva scivolare il deck): il tempo lo decide la guida. Senza SYNC "aggancia" il pitch solo quando ci arriva
      * vicino o lo attraversa, così non salta al punto in cui è rimasto il fader fisico (come sui programmi da DJ).
      */
-    private fun pitchDalController(d: Int, valore: Float) {
+    private fun pitchDalController(d: Int, fader: SorgenteMidi, valore: Float) {
         val deck = stato.deck[d]
-        val prima = faderPitch[d]
-        faderPitch[d] = valore
+        val prima = faderPitch[fader]
+        faderPitch[fader] = valore
         if (deck.sincro) return
         val passo = 1.5f * 2f * stato.opzioni.escursione / 100f / 127f
         val aggancia = abs(valore - deck.pitch) <= passo || (prima != null && (prima - deck.pitch) * (valore - deck.pitch) <= 0f)
@@ -827,7 +827,7 @@ class Controllore(
             AzioneMidi.MEDI -> mixer(ParMixer.MEDI, d, v)
             AzioneMidi.BASSI -> mixer(ParMixer.BASSI, d, v)
             AzioneMidi.FILTRO -> mixer(ParMixer.FILTRO, d, centro)
-            AzioneMidi.PITCH -> pitchDalController(d, centro * stato.opzioni.escursione / 100f)
+            AzioneMidi.PITCH -> pitchDalController(d, a.sorgente, centro * stato.opzioni.escursione / 100f)
             AzioneMidi.FX_DRY_WET -> fxManopola(d, 0, v)
             AzioneMidi.FX_PARAM1 -> fxManopola(d, 1, v)
             AzioneMidi.FX_PARAM2 -> fxManopola(d, 2, v)
@@ -1476,6 +1476,7 @@ class Controllore(
 
     fun escursione(percento: Int) {
         stato.opzioni.escursione = percento
+        faderPitch.clear()  // con la scala nuova i fader del controller devono riagganciare
         for (d in stato.deck) impostaPitch(d.indice, d.pitch)  // riporta il pitch entro la nuova escursione
         salvaOpzioni()
     }
