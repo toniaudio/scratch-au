@@ -66,8 +66,8 @@ public:
     std::atomic<bool> keylock{false};        // KEY: cambiando il pitch il tono resta quello originale
     std::atomic<bool> dvs{false};            // segue il vinile timecode (velocità da render, posizione da dvsPosizione)
     std::atomic<bool> sincro{false};         // SYNC: tempo e battute seguono l'altro deck (lo fa il Motore)
-    // SLIP: scratch e loop non spostano il brano, che intanto scorre "sotto"; lasciati, si riparte da dove sarebbe
-    // arrivato (solo senza DVS)
+    // SLIP: lo scratch non sposta il brano, che intanto scorre "sotto" (anche dentro il loop acceso); lasciato il
+    // disco si riparte da dove sarebbe arrivato (solo in play, senza DVS). Il loop si spegne come sempre.
     std::atomic<bool> slip{false};
 
     // Letture per l'interfaccia (aggiornate a ogni blocco)
@@ -120,7 +120,7 @@ private:
     // Sposta la puntina: breve dissolvenza dalla posizione vecchia (niente click) e il dito resta "agganciato".
     // `perKeylock`: il keylock, che legge in anticipo, deve ripartire (non serve per il giro del loop, che prevede).
     void salta(double nuovaPos, bool perKeylock = true);
-    void tornaDallOmbra();  // SLIP: fine di scratch/loop, la puntina va dove sarebbe arrivato il brano
+    void tornaDallOmbra();  // SLIP: fine dello scratch, la puntina va dove sarebbe arrivato il brano
     // Il colpo vero (attacco) più vicino a `pos` (frame), entro ~20 ms; -1 se lì non ce n'è uno netto
     double attaccoVicino(double pos) const;
 
@@ -154,7 +154,7 @@ private:
     double intervalloTocco_ = 0.0;
     bool loop_ = false;
     double loopInizio_ = 0.0, loopFine_ = 0.0;
-    bool inOmbra_ = false;      // SLIP: scratch o loop in corso, il brano "vero" scorre in ombra_
+    bool inOmbra_ = false;      // SLIP: scratch in corso, il brano "vero" scorre in ombra_
     double ombra_ = 0.0;
     double velDvs_ = 0.0;       // velocità del vinile lisciata (~50 ms): il keylock in DVS la usa come riferimento
     double coeffDvs_ = 0.0;

@@ -1697,7 +1697,7 @@ static void testSlipEKeylockDvs() {
                       d.posizioneSecondi(), atteso);
         verifica(vicino(d.posizioneSecondi(), atteso, 0.05), testo);
     }
-    // loop di mezzo secondo tenuto 2 s: con SLIP, spento il loop si riparte da dove sarebbe arrivato
+    // loop di mezzo secondo tenuto 2 s: spento il loop si continua da lì, con o senza SLIP (come un loop normale)
     for (bool slip : {false, true}) {
         Motore m;
         nuovo(m, slip);
@@ -1707,10 +1707,25 @@ static void testSlipEKeylockDvs() {
         verifica(d.posizioneSecondi() >= 0.99 && d.posizioneSecondi() <= 1.51, "slip: durante il loop si resta nel loop");
         d.invia(cmd(ComandoDeck::Loop, 0.0, 0.0));
         gira(m, 0.1);
-        const double atteso = slip ? 3.1 : -1.0;
         char testo[96];
         std::snprintf(testo, sizeof testo, "slip %s: spento il loop il brano è a %.2f s", slip ? "acceso" : "spento", d.posizioneSecondi());
-        verifica(slip ? vicino(d.posizioneSecondi(), atteso, 0.02) : d.posizioneSecondi() < 1.7, testo);
+        verifica(d.posizioneSecondi() < 1.7, testo);
+    }
+    // scratch dentro il loop acceso: con SLIP, lasciato il disco si è dove il loop sarebbe arrivato
+    for (bool slip : {false, true}) {
+        Motore m;
+        nuovo(m, slip);
+        Deck& d = m.deck[0];
+        d.invia(cmd(ComandoDeck::Loop, 1.0, 2.0));
+        gira(m, 0.2);
+        d.invia(cmd(ComandoDeck::ToccoInizio));
+        gira(m, 1.3);  // l'ombra arriva a 2,5 s → nel loop 1,5 s
+        d.invia(cmd(ComandoDeck::ToccoFine));
+        gira(m, 0.05);
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "slip %s: scratch nel loop, lasciato il disco il brano è a %.2f s", slip ? "acceso" : "spento",
+                      d.posizioneSecondi());
+        verifica(slip ? vicino(d.posizioneSecondi(), 1.55, 0.02) : d.posizioneSecondi() < 1.35, testo);
     }
     // SLIP spento durante lo scratch: si resta dove si è lasciato il disco
     {

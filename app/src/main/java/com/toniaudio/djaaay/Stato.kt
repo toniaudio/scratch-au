@@ -135,7 +135,7 @@ class StatoDeck(val indice: Int) {
     var pitch by mutableFloatStateOf(0f)  // −0,5…+0,5
     var keylock by mutableStateOf(false)
     var sincro by mutableStateOf(false)  // SYNC acceso: segue tempo e battute dell'altro deck
-    var slip by mutableStateOf(false)    // scratch e loop non spostano il brano (si riparte da dove sarebbe arrivato)
+    var slip by mutableStateOf(false)    // lo scratch non sposta il brano (anche nel loop: si riparte da dove sarebbe arrivato)
     var quantize by mutableStateOf(false)  // hot cue sulle battute
     val hotCue = mutableStateListOf<Double?>(null, null, null, null)
     var loopAttivo by mutableStateOf(false)

@@ -301,7 +301,7 @@ void Deck::applica(const ComandoDeck& c) {
             if (tocco_) {
                 tocco_ = false;
                 scivola_ = true;
-                if (inOmbra_ && !loop_) tornaDallOmbra();
+                if (inOmbra_) tornaDallOmbra();  // col loop acceso l'ombra ha girato nel loop: si resta nel loop
             }
             break;
         case ComandoDeck::ImpostaCue:
@@ -310,11 +310,6 @@ void Deck::applica(const ComandoDeck& c) {
         case ComandoDeck::Loop:
             // il keylock ha già letto in anticipo oltre la fine del loop nuovo: riparte
             attesaKey_ = keylock_.riscaldamento();
-            if (c.b > c.a && !inOmbra_ && motore_ && !anteprimaCue_ && slip.load(std::memory_order_relaxed) &&
-                !dvs.load(std::memory_order_relaxed)) {
-                inOmbra_ = true;
-                ombra_ = pos_;
-            }
             loop_ = c.b > c.a;
             loopInizio_ = c.a * sr;
             loopFine_ = c.b * sr;
@@ -330,12 +325,13 @@ void Deck::applica(const ComandoDeck& c) {
             }
             loopInizioLetto_.store(loop_ ? loopInizio_ / sr : 0.0, std::memory_order_relaxed);
             loopFineLetto_.store(loop_ ? loopFine_ / sr : 0.0, std::memory_order_relaxed);
-            if (!loop_ && inOmbra_ && !tocco_) tornaDallOmbra();
             // loop accorciato (frecce) mentre si è già oltre la nuova fine: si rientra nel loop allo stesso punto della battuta
             if (loop_ && pos_ >= loopFine_ && pos_ >= loopInizio_) {
                 const double lunghezza = loopFine_ - loopInizio_;
                 salta(loopInizio_ + std::fmod(pos_ - loopInizio_, lunghezza));
             }
+            if (loop_ && inOmbra_ && ombra_ >= loopFine_ && ombra_ >= loopInizio_)
+                ombra_ = loopInizio_ + std::fmod(ombra_ - loopInizio_, loopFine_ - loopInizio_);
             break;
         case ComandoDeck::Griglia:
             if (griglia_ && !grigliaDaLiberare_.inviaSenzaLock(griglia_)) {
@@ -484,10 +480,13 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
 
         // --- avanzamento; il loop vale nei due sensi, solo per chi ci sta dentro
         const double prima = pos_;
+        const double primaOmbra = ombra_;
         pos_ += vel_;
         if (inOmbra_) ombra_ += velMotore;
         if (loop_) {
             const double lunghezza = loopFine_ - loopInizio_;
+            // SLIP: anche il brano "sotto" gira nel loop (la velocità di motore non è mai all'indietro)
+            if (inOmbra_ && primaOmbra >= loopInizio_ && primaOmbra < loopFine_ && ombra_ >= loopFine_) ombra_ -= lunghezza;
             if (vel_ > 0.0 && prima < loopFine_ && pos_ >= loopFine_ && prima >= loopInizio_) {
                 salta(pos_ - lunghezza, false);  // anche scratchando il dito resta agganciato
             } else if (vel_ < 0.0 && prima >= loopInizio_ && pos_ < loopInizio_ && prima <= loopFine_) {

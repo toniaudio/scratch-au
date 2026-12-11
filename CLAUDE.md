@@ -249,8 +249,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   - Scheda GRIGLIA nei pad del deck: ◀ ▶ = ±5 ms, QUI = la battuta più vicina va sulla puntina e diventa la 1 della
     misura (griglia variabile: si tolgono le prime battute), ÷2 ×2, QUI tenuto = torna quella dell'analisi.
     Salvata per brano (preferenza `griglia:<chiave>` = `bpm;primo;battiti,…`, "" = nessuna) e usata al caricamento.
-  - SLIP (`Deck::slip`, ParDeck 7): con scratch o loop il brano scorre in `ombra_` (velocità di motore); lasciato il
-    disco / spento il loop si salta lì (`tornaDallOmbra`); solo in play (a deck fermo il dito cerca il punto). Niente slip col DVS. Q (QUANTIZE, solo app): hot cue nuovi
+  - SLIP (`Deck::slip`, ParDeck 7): durante lo scratch il brano scorre in `ombra_` (velocità di motore; col loop acceso
+    gira dentro il loop); lasciato il disco si salta lì (`tornaDallOmbra`); solo in play (a deck fermo il dito cerca il
+    punto). Il loop si spegne come un loop normale (si continua da lì: richiesta dell'utente 11/12); loop spento col dito
+    giù → l'ombra corre libera. Niente slip col DVS. Q (QUANTIZE, solo app): hot cue nuovi
     sulla battuta più vicina; in play il salto tiene la fase (Vai con b = 1: lo scarto lo calcola il motore nel blocco del salto).
     Tasti SLIP e Q sotto KEY (stessa grafica, solo scritta); MIDI SLIP/QUANTIZE con LED.
   - Keylock col DVS: riferimento = velocità del vinile lisciata 50 ms (`velDvs_`), in uso se il vinile gira in avanti
