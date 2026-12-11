@@ -8,9 +8,10 @@ Il 27/10/2026 l'utente ha scelto di passare ad Android: su iPad la firma gratuit
 
 ## Metodo di lavoro (richiesta dell'utente, 11/12)
 
-Per ogni funzione nuova o modifica non banale: (1) prima un **piano** con l'agente Plan (file da toccare, rischi, test);
-(2) scrivo il codice e i test; (3) prima del push un **secondo agente** (general-purpose) rilegge la modifica a mente
-fresca cercando errori (logica, thread audio, casi limite, test mancanti); correggo quello che trova di vero.
+Per ogni funzione nuova o modifica non banale: scrivo codice e test, poi prima del push un **secondo agente**
+(general-purpose) rilegge la modifica a mente fresca cercando errori (logica, thread audio, casi limite, test mancanti,
+errori di compilazione Kotlin); correggo quello che trova di vero. Il piano con l'agente Plan solo per le funzioni
+grandi (11/12: l'utente ha scelto così per consumare meno, ~110–150 mila token per agente).
 Per le correzioni piccole (una riga, un testo) niente agenti. Nella risposta all'utente dire cosa ha trovato la revisione.
 
 ## Obiettivo
