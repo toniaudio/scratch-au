@@ -210,6 +210,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   0,4%), più decise se si resta indietro (> 8 ms, fino al 3%). Loop: la fine si sposta come l'inizio (lunghezza
   esatta). Risultati (A a 3:00, B dentro un brano): fase entro 1–1,4 ms per 60 s, pitch fermo; B a 9:00: entro
   3,8 ms fino al passaggio al brano dopo. Strumenti nello scratchpad `brano/` (prova_fase, prova_loop, controlla).
+- **Controller completi + LED** (11/12, richiesta: Zomo MC-1000 al 100% con LED): manuale Zomo NON raggiungibile
+  (rete; l'utente non ha voluto cambiare l'ambiente), quindi niente numeri fissi: Opzioni › MIDI › "Configurazione
+  completa" (`PROCEDURA_COMPLETA`, tutti i comandi dei 2 deck, si salta quello che manca). Nuovi comandi JOG (relativo,
+  codifica 1…63/127…65 o centrata su 64 decisa dal primo valore; 128 passi/giro presunti × sensibilità piatto),
+  JOG_TOCCO (tocco = scratch; senza tasto tocco scratch solo a deck fermo, in play = spinta ±10%), PITCH_MENO/PIU
+  (±4% finché premuti). LED: `MidiUsb.invia` sulla porta verso il controller; `Controllore.aggiornaMidi` a ogni
+  fotogramma manda lo stesso messaggio del tasto con 127/0 (play, cue, sync, key, dvs, hot cue, loop, FX, cuffia)
+  solo quando cambia. Da verificare col controller vero (convenzione LED e passi del jog).
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia

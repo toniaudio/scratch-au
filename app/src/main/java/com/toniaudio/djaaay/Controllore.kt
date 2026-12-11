@@ -1,5 +1,6 @@
 package com.toniaudio.djaaay
 
+import com.toniaudio.djaaay.ui.SECONDI_PER_GIRO
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -122,6 +123,7 @@ class Controllore(
         }
         aggiornaBattitoFx()
         aggiornaDvs()
+        aggiornaMidi()
     }
 
     fun mostra(testo: String) {
@@ -532,9 +534,97 @@ class Controllore(
     private val ultimoValore = HashMap<SorgenteMidi, Int>()
     private val assegnatiProcedura = HashSet<SorgenteMidi>()
 
+    /** Verso il controller (LED); lo imposta l'activity che ha aperto il MIDI. */
+    var inviaMidi: ((ByteArray) -> Unit)? = null
+    private val ledInviati = HashMap<SorgenteMidi, Boolean>()
+
+    // jog: valori relativi; tocco sopra (o deck fermo senza tasto tocco) = scratch, in play = spinta (nudge)
+    private val jogCentrato = HashMap<SorgenteMidi, Boolean>()
+    private val jogToccato = BooleanArray(2)
+    private val jogScratch = BooleanArray(2)
+    private val jogSecondi = DoubleArray(2)
+    private val jogUltimo = LongArray(2)
+    private val spinta = FloatArray(2)  // pitch in più del jog o dei tasti pitch bend (0 = nessuna)
+
     fun midiCollegato(nome: String?) {
         if (nome != null && nome != stato.midi.dispositivo) mostra("Controller MIDI collegato: $nome")
         stato.midi.dispositivo = nome
+        ledInviati.clear()  // controller nuovo: i LED si rimandano tutti
+    }
+
+    private fun jog(d: Int, a: Assegnazione, valore: Int) {
+        val passi = passiJog(valore, jogCentrato.getOrPut(a.sorgente) { valore in 56..72 })
+        if (passi == 0) return
+        jogUltimo[d] = System.nanoTime()
+        val deck = stato.deck[d]
+        val haTocco = stato.midi.assegnazioni.any { it.azione == AzioneMidi.JOG_TOCCO && it.deck == d }
+        if (jogToccato[d] || (!haTocco && !deck.inPlay)) {
+            if (!jogScratch[d]) {
+                jogScratch[d] = true
+                jogSecondi[d] = 0.0
+                toccoInizio(d)
+            }
+            // shortcut: 128 passi per giro presunti (il manuale non è raggiungibile); si regola con "sensibilità piatto"
+            jogSecondi[d] += passi * SECONDI_PER_GIRO * stato.opzioni.sensibilita / 128.0
+            toccoSposta(d, jogSecondi[d])
+        } else if (deck.inPlay) {
+            spingi(d, (passi * 0.01f).coerceIn(-0.1f, 0.1f))
+        }
+    }
+
+    /** Spinta temporanea del pitch (nudge): `quanto` = 0 la toglie. Il fader del pitch non si muove. */
+    private fun spingi(d: Int, quanto: Float) {
+        spinta[d] = quanto
+        ponte.impostaDeck(d, ParDeck.PITCH, stato.deck[d].pitch + quanto)
+    }
+
+    /** A ogni fotogramma: fine dello scratch/spinta del jog quando si ferma, LED dei tasti. */
+    private fun aggiornaMidi() {
+        val ora = System.nanoTime()
+        for (d in 0..1) {
+            val fermo = ora - jogUltimo[d]
+            if (jogScratch[d] && !jogToccato[d] && fermo > 150_000_000L) {
+                jogScratch[d] = false
+                toccoFine(d)
+            }
+            if (spinta[d] != 0f && fermo > 80_000_000L && !pitchBendPremuto(d)) spingi(d, 0f)
+        }
+        val invia = inviaMidi ?: return
+        if (stato.midi.dispositivo == null) return
+        for (a in stato.midi.assegnazioni) {
+            val acceso = ledAcceso(a) ?: continue
+            if (ledInviati[a.sorgente] == acceso) continue
+            ledInviati[a.sorgente] = acceso
+            invia(messaggioLed(a.sorgente, acceso))
+        }
+    }
+
+    private fun pitchBendPremuto(d: Int) = stato.midi.assegnazioni.any {
+        it.deck == d && (it.azione == AzioneMidi.PITCH_MENO || it.azione == AzioneMidi.PITCH_PIU) &&
+            (ultimoValore[it.sorgente] ?: 0) > 0
+    }
+
+    /** LED del tasto: acceso, spento, o null = il comando non ha una luce. */
+    private fun ledAcceso(a: Assegnazione): Boolean? {
+        val deck = stato.deck[a.deck]
+        return when (a.azione) {
+            AzioneMidi.PLAY -> deck.inPlay
+            AzioneMidi.CUE -> deck.brano != null && !deck.inPlay && abs(deck.posizione - deck.cue) < 0.02
+            AzioneMidi.SYNC -> deck.sincro
+            AzioneMidi.KEY -> deck.keylock
+            AzioneMidi.DVS -> deck.dvs
+            AzioneMidi.HOT_CUE_1 -> deck.hotCue[0] != null
+            AzioneMidi.HOT_CUE_2 -> deck.hotCue[1] != null
+            AzioneMidi.HOT_CUE_3 -> deck.hotCue[2] != null
+            AzioneMidi.HOT_CUE_4 -> deck.hotCue[3] != null
+            AzioneMidi.LOOP -> deck.loopAttivo
+            AzioneMidi.FX_ON -> deck.fx.acceso
+            AzioneMidi.FX_HOLD -> deck.fx.hold
+            in AZIONI_PAD_FX -> deck.fx.accesi[AZIONI_PAD_FX.indexOf(a.azione)]
+            AzioneMidi.CUFFIA -> stato.mixer.canale[a.deck].cuffia
+            AzioneMidi.LIB_APRI -> deck.libreriaAperta
+            else -> null
+        }
     }
 
     /** Un messaggio dal controller (sul thread dell'interfaccia). */
@@ -605,6 +695,17 @@ class Controllore(
             }
             AzioneMidi.LIB_SCORRI -> if (prima != null && valore != prima) libreriaSposta(d, if (valore > prima) 1 else -1)
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
+            AzioneMidi.JOG -> jog(d, a, valore)
+            AzioneMidi.JOG_TOCCO -> {
+                jogToccato[d] = premuto
+                if (!premuto && jogScratch[d]) {
+                    jogScratch[d] = false
+                    toccoFine(d)
+                }
+            }
+            AzioneMidi.PITCH_MENO, AzioneMidi.PITCH_PIU ->
+                if (pressione) spingi(d, if (a.azione == AzioneMidi.PITCH_PIU) 0.04f else -0.04f)
+                else if (!premuto && eraPremuto) spingi(d, 0f)
             else -> if (pressione) when (a.azione) {
                 AzioneMidi.CURVA -> curvaSuccessiva()
                 AzioneMidi.PLAY -> playPausa(d)
@@ -635,6 +736,8 @@ class Controllore(
         // un controllo fa una cosa sola, e ogni comando ha un controllo solo
         lista.removeAll { it.sorgente == s || (it.azione == azione && it.deck == deck) }
         lista += Assegnazione(s, azione, deck)
+        ledInviati.remove(s)
+        jogCentrato.remove(s)
         salvaMidi()
         mostra("${nomeComando(azione, deck)} ← ${s.testo}")
         if (stato.midi.procedura != null) {
@@ -672,14 +775,14 @@ class Controllore(
         salvaMidi()
     }
 
-    /** Configurazione guidata dell'X-Session Pro: un controllo alla volta. */
-    fun proceduraInizia() {
+    /** Configurazione guidata (X-Session Pro, o completa per controller come lo Zomo MC-1000): un controllo alla volta. */
+    fun proceduraInizia(procedura: List<Pair<AzioneMidi, Int>> = PROCEDURA_XSESSION) {
         stato.opzioniAperte = false
         stato.midi.learn = false
         assegnatiProcedura.clear()
-        stato.midi.procedura = PROCEDURA_XSESSION
+        stato.midi.procedura = procedura
         stato.midi.passo = 0
-        stato.midi.bersaglio = PROCEDURA_XSESSION[0]
+        stato.midi.bersaglio = procedura[0]
     }
 
     fun proceduraSalta() {

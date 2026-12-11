@@ -23,6 +23,10 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     KEY("Key", true, false),
     DVS("DVS", true, false),
     PITCH("Pitch", true, true),
+    PITCH_MENO("Pitch bend −", true, false),
+    PITCH_PIU("Pitch bend +", true, false),
+    JOG("Jog (gira)", true, true),
+    JOG_TOCCO("Jog (tocco sopra = scratch)", true, false),
     HOT_CUE_1("Hot cue 1", true, false),
     HOT_CUE_2("Hot cue 2", true, false),
     HOT_CUE_3("Hot cue 3", true, false),
@@ -158,6 +162,41 @@ val PROCEDURA_XSESSION: List<Pair<AzioneMidi, Int>> = buildList {
     }
     add(AzioneMidi.MASTER to 0)
 }
+
+/**
+ * Configurazione guidata completa (es. Zomo MC-1000): tutti i comandi dei due deck e del mixer, uno alla volta.
+ * Quello che il controller non ha si salta. I LED dei tasti si accendono mandando al controller lo stesso
+ * messaggio del tasto (127 acceso, 0 spento), come fa la maggior parte dei controller DJ.
+ */
+val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
+    for (d in 0..1) {
+        for (a in listOf(
+            AzioneMidi.PLAY, AzioneMidi.CUE, AzioneMidi.SYNC, AzioneMidi.KEY,
+            AzioneMidi.JOG, AzioneMidi.JOG_TOCCO, AzioneMidi.PITCH, AzioneMidi.PITCH_MENO, AzioneMidi.PITCH_PIU,
+            AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4,
+            AzioneMidi.LOOP, AzioneMidi.LOOP_MEZZO, AzioneMidi.LOOP_DOPPIO,
+            AzioneMidi.FX_ECHO, AzioneMidi.FX_DUB, AzioneMidi.FX_REVERB, AzioneMidi.FX_ROLL,
+            AzioneMidi.FX_ON, AzioneMidi.FX_SUCCESSIVO, AzioneMidi.FX_HOLD,
+            AzioneMidi.FX_DRY_WET, AzioneMidi.FX_PARAM1, AzioneMidi.FX_PARAM2,
+            AzioneMidi.VOLUME, AzioneMidi.GAIN, AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI,
+            AzioneMidi.FILTRO, AzioneMidi.CUFFIA,
+            AzioneMidi.LIB_APRI, AzioneMidi.LIB_SCORRI, AzioneMidi.LIB_SU, AzioneMidi.LIB_GIU, AzioneMidi.LIB_CARICA,
+        )) add(a to d)
+    }
+    for (a in listOf(AzioneMidi.CROSSFADER, AzioneMidi.CURVA, AzioneMidi.MASTER, AzioneMidi.MIX_CUFFIE, AzioneMidi.VOLUME_CUFFIE))
+        add(a to 0)
+}
+
+/** Messaggio per accendere (127) o spegnere (0) il LED di un tasto: lo stesso messaggio che il tasto manda. */
+fun messaggioLed(s: SorgenteMidi, acceso: Boolean): ByteArray =
+    byteArrayOf(((if (s.nota) 0x90 else 0xB0) or s.canale).toByte(), s.numero.toByte(), (if (acceso) 127 else 0).toByte())
+
+/**
+ * Passi di un jog (o encoder) che manda valori relativi. Due codifiche diffuse: 1…63 avanti / 127…65 indietro,
+ * oppure 65… avanti / 63… indietro (centro 64). `centrato` si decide dal primo valore ricevuto.
+ */
+fun passiJog(valore: Int, centrato: Boolean): Int =
+    if (centrato) valore - 64 else if (valore < 64) valore else valore - 128
 
 class StatoMidi {
     var dispositivo by mutableStateOf<String?>(null)  // nome del controller collegato

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.midi.MidiDevice
 import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiInputPort
 import android.media.midi.MidiManager
 import android.media.midi.MidiOutputPort
 import android.media.midi.MidiReceiver
@@ -29,6 +30,7 @@ class MidiUsb(
         }
     private var dispositivo: MidiDevice? = null
     private var porta: MidiOutputPort? = null
+    private var ingresso: MidiInputPort? = null  // verso il controller: accende i LED
     private var info: MidiDeviceInfo? = null
 
     private val callback = object : MidiManager.DeviceCallback() {
@@ -75,6 +77,7 @@ class MidiUsb(
             // la "porta di uscita" del controller è quella da cui arrivano i suoi messaggi
             val p = aperto.openOutputPort(0)
             porta = p
+            if (device.inputPortCount > 0) ingresso = aperto.openInputPort(0)
             val lettore = LettoreMidi()
             p?.connect(object : MidiReceiver() {
                 override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
@@ -86,13 +89,23 @@ class MidiUsb(
         }, principale)
     }
 
+    /** Manda un messaggio al controller (LED). Senza porta verso il controller non fa niente. */
+    fun invia(messaggio: ByteArray) {
+        try {
+            ingresso?.send(messaggio, 0, messaggio.size)
+        } catch (_: Exception) {
+        }
+    }
+
     private fun chiudi() {
         try {
+            ingresso?.close()
             porta?.close()
             dispositivo?.close()
         } catch (_: Exception) {
         }
         porta = null
+        ingresso = null
         dispositivo = null
         info = null
     }

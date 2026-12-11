@@ -369,6 +369,50 @@ class ControlloreTest {
     }
 
     @Test
+    fun jogScratchETastiConLed() {
+        val inviati = mutableListOf<List<Int>>()
+        c.inviaMidi = { m -> inviati += m.map { it.toInt() and 0xFF } }
+        c.midiCollegato("Zomo MC-1000")
+        c.proceduraInizia(PROCEDURA_COMPLETA)
+        nota(10, 127)  // PLAY A
+        nota(10, 0)
+        c.proceduraSalta()  // CUE
+        c.proceduraSalta()  // SYNC
+        c.proceduraSalta()  // KEY
+        cc(0, 20, 1)        // JOG A
+        nota(21, 127)       // JOG A tocco
+        nota(21, 0)
+        c.proceduraFine()
+        // LED: il tasto PLAY si accende quando il deck suona (stesso messaggio del tasto)
+        c.aggiornaDaMotore()
+        assertEquals(listOf(0x90, 10, 0), inviati.last())
+        ponte.istantanea[3] = 1.0
+        c.aggiornaDaMotore()
+        assertEquals(listOf(0x90, 10, 127), inviati.last())
+        val prima = inviati.size
+        c.aggiornaDaMotore()
+        assertEquals(prima, inviati.size)  // niente di nuovo da mandare
+        // jog toccato = scratch: avanti di 2 passi, indietro di 1 (codifica 1…63 / 127…65)
+        nota(21, 127)
+        cc(0, 20, 2)
+        cc(0, 20, 127)
+        val sposta = ponte.comandi.filter { it.tipo == Cmd.TOCCO_SPOSTA }.map { it.a }
+        assertEquals(2, sposta.size)
+        assertTrue(sposta[0] > 0.0 && sposta[1] > 0.0 && sposta[1] < sposta[0])
+        nota(21, 0)
+        assertEquals(Cmd.TOCCO_FINE, ponte.comandi.last().tipo)
+        assertEquals(1, ponte.comandi.count { it.tipo == Cmd.TOCCO_INIZIO })
+    }
+
+    @Test
+    fun jogCentratoSu64() {
+        assertEquals(1, passiJog(65, true))
+        assertEquals(-2, passiJog(62, true))
+        assertEquals(3, passiJog(3, false))
+        assertEquals(-1, passiJog(127, false))
+    }
+
+    @Test
     fun libreriaColController() {
         piattaforma.brani = (1..5).map { branoFinto(it.toLong(), "Brano $it", "", 200) }  // letti all'apertura
         c.libreriaSposta(1, 2)

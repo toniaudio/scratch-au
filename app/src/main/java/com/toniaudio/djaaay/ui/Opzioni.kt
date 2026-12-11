@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.toniaudio.djaaay.AzioneMidi
 import com.toniaudio.djaaay.Controllore
+import com.toniaudio.djaaay.PROCEDURA_COMPLETA
 import com.toniaudio.djaaay.nomeComando
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.StatoDvs
@@ -248,6 +249,9 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
             if (midi.ultimo.isNotEmpty()) Text("ultimo messaggio: ${midi.ultimo}", color = Colori.Spento, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
             Riga("Configurazione guidata", "X-Session Pro: muovi un controllo alla volta (2 minuti)") {
                 PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia() }
+            }
+            Riga("Configurazione completa", "Zomo MC-1000 o altri: tutti i comandi dei 2 deck, jog e LED (salta quello che non c'è)") {
+                PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia(PROCEDURA_COMPLETA) }
             }
             Riga("Assegna comandi", "LEARN: tocchi un comando dell'app e muovi quello del controller") {
                 PulsanteOpzioni("LEARN", acceso = true) { c.learnAttiva(true) }
