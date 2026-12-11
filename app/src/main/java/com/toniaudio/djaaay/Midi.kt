@@ -6,9 +6,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Comandi del mixer dell'app: col mixer esterno non servono (grigi sulla schermata). Il GAIN invece vale. */
+/** Comandi del mixer dell'app: col mixer esterno non servono (grigi sulla schermata), si usano quelli del mixer. */
 val AZIONI_MIXER_INTERNO = setOf(
-    AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI, AzioneMidi.FILTRO, AzioneMidi.VOLUME, AzioneMidi.CROSSFADER,
+    AzioneMidi.GAIN, AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI, AzioneMidi.FILTRO, AzioneMidi.VOLUME, AzioneMidi.CROSSFADER,
     AzioneMidi.CROSSFADER_MANOPOLA, AzioneMidi.CURVA, AzioneMidi.MASTER, AzioneMidi.CUFFIA, AzioneMidi.MIX_CUFFIE,
     AzioneMidi.VOLUME_CUFFIE,
 )

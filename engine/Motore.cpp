@@ -114,7 +114,7 @@ void Motore::render(float* uscita, int frame, int canali) {
         effetto[1].render(bL_, bR_, n);
         if (scheda && mixer.esterno.load(std::memory_order_relaxed)) {
             // mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4 (il mix lo fa il mixer vero, niente REC)
-            mixer.soloGain(aL_, aR_, bL_, bR_, n);
+            mixer.senzaMixer(aL_, aR_, bL_, bR_, n);
             for (int i = 0; i < n; ++i) {
                 float* f = uscita + static_cast<ptrdiff_t>(i) * canali;
                 f[0] = aL_[i];

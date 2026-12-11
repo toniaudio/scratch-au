@@ -473,7 +473,7 @@ fun Assegnabile(
             // mixer esterno: il comando non fa niente, un tocco spiega perché
             Box(
                 Modifier.matchParentSize().pointerInput(Unit) {
-                    detectTapGestures { c.mostra("Mixer esterno: EQ, filtri, volumi e crossfader si usano sul mixer") }
+                    detectTapGestures { c.mostra("Mixer esterno: gain, EQ, filtri, volumi e crossfader si usano sul mixer") }
                 },
             )
         }

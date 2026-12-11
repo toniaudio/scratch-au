@@ -1875,7 +1875,7 @@ static void testPreascolto() {
     verifica(tuttiFiniti(stereo), "pre-ascolto: uscita stereo normale");
 }
 
-// Mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4; vale solo il GAIN (volumi, EQ, filtri, crossfader no)
+// Mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4, così come sono (gain, volumi, EQ, filtri, crossfader no)
 static void testMixerEsterno() {
     const double sr = 48000.0;
     Motore m;
@@ -1911,10 +1911,10 @@ static void testMixerEsterno() {
     verifica(std::fabs(frequenza(a, sr) - 440.0) < 5.0 && std::fabs(frequenza(b, sr) - 1000.0) < 5.0 &&
                  vicino(piccoA, 0.5, 0.02) && vicino(piccoB, 0.5, 0.02), testo);
     verifica(m.mixer.canale[0].livello.load() > 0.4f && m.mixer.livelloL.load() == 0.0f, "mixer esterno: meter dei canali vivi, master a zero");
-    m.mixer.canale[0].gain = 0.25f;  // −6 dB
+    m.mixer.canale[0].gain = 0.0f;  // −12 dB nell'app: col mixer esterno non conta (il gain è sul mixer)
     m.render(out.data(), 24000, 4);
-    std::snprintf(testo, sizeof testo, "mixer esterno: il GAIN vale (picco A %.3f, atteso 0,25)", uscite(0).second);
-    verifica(vicino(uscite(0).second, 0.25, 0.01), testo);
+    std::snprintf(testo, sizeof testo, "mixer esterno: il GAIN dell'app non conta (picco A %.3f, atteso 0,5)", uscite(0).second);
+    verifica(vicino(uscite(0).second, 0.5, 0.02), testo);
     // solo 2 uscite aperte (scheda staccata): si torna al mixer interno, qui col master a zero = silenzio
     std::vector<float> stereo(24000 * 2);
     m.render(stereo.data(), 24000);

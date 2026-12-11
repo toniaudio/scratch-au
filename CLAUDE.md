@@ -259,8 +259,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     regolare (scarto < 2%, poi 5%); lettura anticipata e trasposizione dalla velocità lisciata. Test: vinile +8% → 1000 Hz.
 - **Mixer esterno** (11/12, richiesta dell'utente): Opzioni › Audio › MIXER interno/esterno (`Opzioni.mixerEsterno`,
   salvata in v[11]). Esterno = scheda a 4 uscite aperta come per il pre-ascolto (`attivaCuffie`, stesso fallback a
-  stereo; `opzioni.cuffie` = "4 uscite in uso"): `Mixer::esterno` (ParMixer 16) → `Motore::render` usa `soloGain`
-  (solo GAIN, limitato a ±1, meter dei canali vivi) e manda deck A (+FX) su 1-2, deck B (+FX, campionatore) su 3-4.
+  stereo; `opzioni.cuffie` = "4 uscite in uso"): `Mixer::esterno` (ParMixer 16) → `Motore::render` usa `senzaMixer`
+  (deck così come sono, limitati a ±1, meter dei canali vivi; anche il GAIN si fa sul mixer, richiesta dell'utente) e manda deck A (+FX) su 1-2, deck B (+FX, campionatore) su 3-4.
   Con 2 uscite si torna al mixer interno. REC bloccato (il mix lo fa il mixer vero). Comandi del mixer dell'app grigi
   e muti al tocco (`AZIONI_MIXER_INTERNO` in `Assegnabile`); il MIDI di quei comandi arriva al motore ma non si sente.
   Tornando a INTERNO si chiude l'uscita a 4 canali (anche il pre-ascolto).
