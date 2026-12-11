@@ -213,7 +213,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Controller completi + LED** (11/12, richiesta: Zomo MC-1000 al 100% con LED): manuale Zomo NON raggiungibile
   (rete; l'utente non ha voluto cambiare l'ambiente), quindi niente numeri fissi: Opzioni › MIDI › "Configurazione
   completa" (`PROCEDURA_COMPLETA`, tutti i comandi dei 2 deck, si salta quello che manca). Nuovi comandi JOG (relativo,
-  codifica 1…63/127…65 o centrata su 64 decisa dal primo valore; 128 passi/giro presunti × sensibilità piatto),
+  codifica 1…63/127…65 o centrata su 64 decisa dal primo valore; 128 passi/giro presunti × sensibilità piatto;
+  NB: lo Zomo MC-1000 NON ha jog, sta accanto a un mixer: play, cue, 3 hot cue, 4 FX + manopole, loop, filtro,
+  pitch bend, manopola infinita della libreria = encoder, riconosciuto alla prima ripetizione del valore),
   JOG_TOCCO (tocco = scratch; senza tasto tocco scratch solo a deck fermo, in play = spinta ±10%), PITCH_MENO/PIU
   (±4% finché premuti). LED: `MidiUsb.invia` sulla porta verso il controller; `Controllore.aggiornaMidi` a ogni
   fotogramma manda lo stesso messaggio del tasto con 127/0 (play, cue, sync, key, dvs, hot cue, loop, FX, cuffia)

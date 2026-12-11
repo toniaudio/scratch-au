@@ -405,6 +405,20 @@ class ControlloreTest {
     }
 
     @Test
+    fun manopolaInfinitaDellaLibreria() {
+        piattaforma.brani = (1..5).map { branoFinto(it.toLong(), "Brano $it", "", 200) }
+        c.learnScegli(AzioneMidi.LIB_SCORRI, 0)
+        cc(0, 30, 1)  // assegnata
+        c.apriLibreria(0)
+        val partenza = stato.deck[0].libSelezione
+        cc(0, 30, 1)  // stesso valore ripetuto: è un encoder, avanti di una riga
+        cc(0, 30, 1)
+        assertEquals(partenza + 2, stato.deck[0].libSelezione)
+        cc(0, 30, 127)  // indietro
+        assertEquals(partenza + 1, stato.deck[0].libSelezione)
+    }
+
+    @Test
     fun jogCentratoSu64() {
         assertEquals(1, passiJog(65, true))
         assertEquals(-2, passiJog(62, true))

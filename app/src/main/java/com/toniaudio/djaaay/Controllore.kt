@@ -544,6 +544,7 @@ class Controllore(
     private val jogScratch = BooleanArray(2)
     private val jogSecondi = DoubleArray(2)
     private val jogUltimo = LongArray(2)
+    private val encoder = HashSet<SorgenteMidi>()  // manopole infinite (valori relativi)
     private val spinta = FloatArray(2)  // pitch in più del jog o dei tasti pitch bend (0 = nessuna)
 
     fun midiCollegato(nome: String?) {
@@ -693,7 +694,13 @@ class Controllore(
                 val pad = AZIONI_CAMPIONE.indexOf(a.azione)
                 if (pressione) padCampione(pad) else if (!premuto && eraPremuto) padCampioneRilascia(pad)
             }
-            AzioneMidi.LIB_SCORRI -> if (prima != null && valore != prima) libreriaSposta(d, if (valore > prima) 1 else -1)
+            // manopola normale: verso dal valore che cresce o cala; manopola infinita (encoder, es. Zomo MC-1000):
+            // manda sempre lo stesso valore per lo stesso verso, si riconosce alla prima ripetizione
+            AzioneMidi.LIB_SCORRI -> if (prima != null) {
+                if (valore == prima) encoder += a.sorgente
+                val passi = if (a.sorgente in encoder) passiJog(valore, valore in 56..72) else valore - prima
+                if (passi != 0) libreriaSposta(d, if (passi > 0) 1 else -1)
+            }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
             AzioneMidi.JOG -> jog(d, a, valore)
             AzioneMidi.JOG_TOCCO -> {
