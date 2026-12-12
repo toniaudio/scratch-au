@@ -53,9 +53,10 @@ void Campionatore::liberaCoda(Voce& v) {
 
 void Campionatore::parti(Voce& v, double da) {
     if (v.traccia == nullptr) return;
-    liberaCoda(v);  // ripartenza subito dopo una sostituzione: la coda del suono vecchio lascia il posto
-    // il suono che stava andando sfuma mentre riparte dall'inizio
+    // il suono che stava andando sfuma mentre riparte dall'inizio (al posto di un'eventuale coda di un suono tolto;
+    // a pad fermo quella coda continua)
     if (v.attiva && v.guadagno > 0.0f) {
+        liberaCoda(v);
         v.posCoda = v.pos;
         v.guadagnoCoda = v.guadagno;
     }
@@ -141,7 +142,6 @@ void Campionatore::render(float* l, float* r, int frame) {
         }
         const bool loop = modo[p].load(std::memory_order_relaxed) == kLoopPad;
         const double passo = pronto ? t->sampleRate / srUscita_ : 1.0;
-        const double passoCoda = tc->sampleRate / srUscita_;
         double a = 0.0, n = 1.0;
         if (pronto) taglio(p, *t, a, n);
         // taglio scelto in EDIT: i giri e le fini sfumano (dopo la fine c'è altro suono, il giro non è quello del file)
@@ -187,9 +187,12 @@ void Campionatore::render(float* l, float* r, int frame) {
                 }
             }
             if (v.guadagnoCoda > 0.0f) {
+                // riletta qui: un giro del loop (parti) può aver appena lasciato la coda del suono sostituito
+                const Traccia* sc = v.tracciaCoda ? v.tracciaCoda : t;
+                const double passoCoda = sc->sampleRate / srUscita_;
                 const auto k = static_cast<int64_t>(v.posCoda);
-                l[i] += tc->campione(k, 0) * v.guadagnoCoda;
-                r[i] += tc->campione(k, 1) * v.guadagnoCoda;
+                l[i] += sc->campione(k, 0) * v.guadagnoCoda;
+                r[i] += sc->campione(k, 1) * v.guadagnoCoda;
                 v.posCoda += passoCoda;
                 v.guadagnoCoda -= passoUscita_;
             }

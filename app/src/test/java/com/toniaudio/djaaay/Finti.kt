@@ -69,11 +69,13 @@ class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
     override fun haPermessoLibreria() = true
     override fun chiediPermessoLibreria() {}
     override suspend fun leggiLibreria() = brani
+    var pausaInizio: kotlinx.coroutines.CompletableDeferred<Unit>? = null  // ferma il caricamento prima del primo pezzo
     var pausa: kotlinx.coroutines.CompletableDeferred<Unit>? = null  // ferma il caricamento dopo l'inizio
     /** Come quella vera: prima l'inizio (senza BPM), poi a metà, poi la fine. */
     override suspend fun carica(brano: Brano, aggiorna: (BranoCaricato) -> Unit) {
         val durata = brano.durataMs / 1000.0
         val wf = waveformFinta(durata, 98.0, 0.37, 0)
+        pausaInizio?.await()
         aggiorna(BranoCaricato(brano.id, 0.0, 0.0, durata, wf, 0.1f, false))
         pausa?.await()
         aggiorna(BranoCaricato(brano.id, 0.0, 0.0, durata, wf, 0.5f, false))

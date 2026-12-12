@@ -158,6 +158,11 @@ private:
     double loopInizio_ = 0.0, loopFine_ = 0.0;
     bool inOmbra_ = false;      // SLIP: scratch in corso, il brano "vero" scorre in ombra_
     double ombra_ = 0.0;
+    double anticipoKey_ = 0.0;  // di quanto si legge avanti per il keylock (frame del brano)
+    static constexpr int kStoriaKey = 256;
+    double velKey_[kStoriaKey] = {};  // velocità di lettura del keylock per ogni blocco recente
+    int frameKey_[kStoriaKey] = {};
+    int testaKey_ = 0;
     double rapportoDvs_ = 0.0;  // tempo del vinile (1 = normale), 0 = non in DVS
     double velDvs_ = 0.0;       // velocità del vinile lisciata (~50 ms): il keylock in DVS la usa come riferimento
     double coeffDvs_ = 0.0;

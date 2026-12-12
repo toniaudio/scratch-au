@@ -86,6 +86,7 @@ class Controllore(
     private val campioniSalvati = arrayOfNulls<Long>(8)
     private val tagliSalvati = arrayOfNulls<Pair<Float, Float>>(8)  // EDIT della volta prima, finché il suono non torna
     private val caricamenti = arrayOfNulls<Job>(2)
+    private val playInAttesa = arrayOfNulls<Boolean>(2)  // non null finché il brano nuovo non è nel deck
 
     init {
         caricaOpzioni()
@@ -120,8 +121,8 @@ class Controllore(
                 if (guida.bpm > 0 && d.bpm > 0) d.pitch = (guida.bpmMostrati / d.bpm - 1.0).toFloat()
             } else if (d.dvs) {
                 // in DVS il tempo lo dà il giradischi: sul fader, nei BPM, nel SYNC di chi segue e negli FX a tempo
-                val vinile = istantanea[o + 7].toFloat()
-                if (vinile.isFinite() && abs(vinile - d.pitch) > 0.001f) d.pitch = vinile.coerceIn(-0.5f, 0.5f)
+                val vinile = tempoDelVinile(d.indice)
+                if (abs(vinile - d.pitch) > 0.001f) d.pitch = vinile
             }
             d.durata = istantanea[o + 1]
             d.velocita = istantanea[o + 2]
@@ -194,6 +195,11 @@ class Controllore(
 
     // ------------------------------------------------------------------ trasporto
     fun playPausa(d: Int) {
+        // brano nuovo in arrivo (il primo secondo non è ancora decodificato): Play parte appena è nel deck
+        if (playInAttesa[d] != null) {
+            playInAttesa[d] = !playInAttesa[d]!!
+            return
+        }
         if (stato.deck[d].brano == null) return mostra("Carica prima un brano nel deck ${stato.deck[d].lettera}")
         ponte.comando(d, Cmd.PLAY_PAUSA)
     }
@@ -708,6 +714,7 @@ class Controllore(
         val deck = stato.deck[d]
         if (deck.inPlay) return mostra("Il deck ${deck.lettera} sta suonando: fermalo prima di caricare un altro brano")
         caricamenti[d]?.cancel()
+        playInAttesa[d] = false
         deck.libreriaAperta = false
         deck.caricamento = 0f
         caricamenti[d] = scope.launch {
@@ -718,10 +725,9 @@ class Controllore(
                     if (!nelDeck) {
                         // l'inizio è pronto: il brano va subito nel deck, il resto arriva mentre suona
                         nelDeck = true
-                        // Play premuto mentre arrivava il primo secondo: il caricamento non deve fermare il deck
-                        val suonava = deck.inPlay
                         piattaforma.mettiNelDeck(c, d)
-                        if (suonava) ponte.comando(d, Cmd.PLAY, 1.0)
+                        if (playInAttesa[d] == true) ponte.comando(d, Cmd.PLAY, 1.0)
+                        playInAttesa[d] = null
                         deck.brano = brano
                         deck.posizione = 0.0
                         deck.hotCue.indices.forEach { deck.hotCue[it] = null }
@@ -748,6 +754,7 @@ class Controllore(
                 throw e
             } catch (e: Exception) {
                 deck.caricamento = null
+                playInAttesa[d] = null
                 mostra("Non riesco a leggere \"${brano.titolo}\" (${e.message ?: "formato non supportato"})")
             }
         }
@@ -1197,6 +1204,7 @@ class Controllore(
         if (deck.dvs) {
             deck.dvs = false
             ponte.impostaDeck(d, ParDeck.DVS, 0f)
+            deck.pitch = tempoDelVinile(d)
             ponte.impostaDeck(d, ParDeck.PITCH, deck.pitch)  // il deck continua al tempo che gli dava il vinile
             return
         }
@@ -1276,12 +1284,20 @@ class Controllore(
         dvs.schede = if (piattaforma.haPermessoIngresso()) piattaforma.schedeIngresso() else emptyList()
     }
 
+    /** Il tempo del vinile (dal motore) come pitch, dentro l'escursione scelta (il fader deve poterlo mostrare). */
+    private fun tempoDelVinile(d: Int): Float {
+        val e = stato.opzioni.escursione / 100f
+        val v = istantanea[d * 8 + 7].toFloat()
+        return if (v.isFinite()) v.coerceIn(-e, e) else stato.deck[d].pitch
+    }
+
     private fun chiudiIngressoDvs() {
         piattaforma.chiudiIngresso()
         stato.dvs.aperto = false
         for (deck in stato.deck) if (deck.dvs) {
             deck.dvs = false
             ponte.impostaDeck(deck.indice, ParDeck.DVS, 0f)
+            deck.pitch = tempoDelVinile(deck.indice)
             ponte.impostaDeck(deck.indice, ParDeck.PITCH, deck.pitch)
         }
     }

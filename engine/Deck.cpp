@@ -133,7 +133,7 @@ double Deck::attaccoVicino(double pos) const { return traccia_ ? attaccoKick(*tr
 // La lettura anticipata del keylock (da qui a qui + ritardo) passa la fine del loop: è quella che fa il giro
 bool Deck::loopToccaAnticipo() const {
     if (!loop_ || !keylockAcceso_ || vel_ <= 0.0) return false;
-    return pos_ >= loopInizio_ && pos_ < loopFine_ && pos_ + ritardoKey_ * vel_ >= loopFine_;
+    return pos_ < loopFine_ && pos_ + ritardoKey_ * vel_ >= loopFine_;
 }
 
 void Deck::salta(double nuovaPos, bool perKeylock) {
@@ -361,9 +361,12 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         if (vuoleKey) {
             keylock_.azzera();
             caldoKey_ = 0;
+            anticipoKey_ = ritardoKey_ * vel_;
+            std::fill(std::begin(frameKey_), std::end(frameKey_), 0);
         }
     }
 
+    double sommaVelKey = 0.0;
     for (int i = 0; i < frame; ++i) {
         // --- velocità del disco (il motore può spegnersi a metà blocco, a fine brano)
         const double velMotore = motore_ ? velNormale : 0.0;
@@ -427,8 +430,16 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         if (keylockAcceso_) {
             // dove sarà la puntina tra "ritardo" campioni (anche facendo il giro del loop); col DVS dalla velocità
             // lisciata del vinile, altrimenti il tremolio del timecode farebbe ballare la lettura anticipata
-            double avanti = pos_ + ritardoKey_ * (timecode ? velDvs_ : vel_);
-            if (loop_ && vel_ > 0.0 && pos_ >= loopInizio_ && pos_ < loopFine_ && avanti >= loopFine_)
+            const double velLettura = timecode ? velDvs_ : vel_;
+            // l'anticipo segue la velocità piano (max 2%): se saltasse col pitch, il keylock leggerebbe di colpo più
+            // in fretta e il tono sbanderebbe. Quando il keylock non si sente segue subito (dopo scratch, avvii…)
+            const double primaAnticipo = anticipoKey_;
+            const double maxd = 0.02 * base_;
+            const double bersaglio = ritardoKey_ * velLettura;
+            anticipoKey_ = pesoKey_ < 0.01f ? bersaglio : anticipoKey_ + std::clamp(bersaglio - anticipoKey_, -maxd, maxd);
+            sommaVelKey += velLettura + std::clamp(anticipoKey_ - primaAnticipo, -maxd, maxd);  // a cui legge davvero
+            double avanti = pos_ + anticipoKey_;
+            if (loop_ && vel_ > 0.0 && pos_ < loopFine_ && avanti >= loopFine_)
                 avanti = loopInizio_ + std::fmod(avanti - loopInizio_, loopFine_ - loopInizio_);
             leggiFiltrato(t, avanti, passo, kInL_[i], kInR_[i]);
             // keylock solo a velocità di motore (col DVS: vinile che gira regolare, in avanti): durante scratch,
@@ -470,7 +481,27 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
     }
 
     if (keylockAcceso_) {
-        const double velRif = timecode ? velDvs_ : (vel_ > 0.0 ? vel_ : velNormale);
+        // il tono si corregge con la velocità a cui è stato letto il pezzo che esce ora (letto `ritardo` campioni fa):
+        // con quella di adesso, a ogni cambio di pitch il tono sbanderebbe per un attimo
+        velKey_[testaKey_] = sommaVelKey / frame;
+        frameKey_[testaKey_] = frame;
+        // media pesata sui blocchi letti tra `da` e `a` campioni fa (misurato: il tono più fermo ai cambi di pitch)
+        const int da = static_cast<int>(0.3 * ritardoKey_), a = static_cast<int>(0.8 * ritardoKey_);
+        double somma = 0.0, peso = 0.0;
+        for (int k = 0, fatti = 0; k < kStoriaKey && fatti < a; ++k) {
+            const int j = (testaKey_ - k + kStoriaKey) % kStoriaKey;
+            if (frameKey_[j] == 0) break;
+            const int fine = fatti + frameKey_[j];
+            const int dentro = std::min(fine, a) - std::max(fatti, da);
+            if (dentro > 0) {
+                somma += velKey_[j] * dentro;
+                peso += dentro;
+            }
+            fatti = fine;
+        }
+        double velRif = peso > 0.0 ? somma / peso : velKey_[testaKey_];
+        testaKey_ = (testaKey_ + 1) % kStoriaKey;
+        if (velRif <= 0.0) velRif = vel_ > 0.0 ? vel_ : velNormale;
         const float trasposizione = static_cast<float>(base_ / std::max(velRif, 0.05 * base_));
         keylock_.processa(kInL_.data(), kInR_.data(), kOutL_.data(), kOutR_.data(), frame, trasposizione);
         caldoKey_ += frame;

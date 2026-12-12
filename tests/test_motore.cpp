@@ -644,6 +644,35 @@ static void testKeylock() {
         }
         verifica(sempre, "keylock sempre in uso muovendo il pitch e col loop acceso/spento");
     }
+    // 1a-bis) a un salto di pitch il tono non sbanda (prima: da −6% a +17% per un attimo)
+    for (float salto : {0.08f, -0.08f}) {
+        Deck d;
+        d.prepara(48000.0);
+        d.avvioSecondi = 0.0f;
+        d.carica(sinusoide(1000.0, 30.0, 48000.0, 0.5f));
+        d.keylock = true;
+        d.invia(cmd(ComandoDeck::Play, 1.0));
+        std::vector<float> l(96), r(96), out;
+        for (int i = 0; i < 1000; ++i) d.render(l.data(), r.data(), 96, nullptr);
+        d.pitch = salto;
+        for (int i = 0; i < 300; ++i) {
+            d.render(l.data(), r.data(), 96, nullptr);
+            out.insert(out.end(), l.begin(), l.end());
+        }
+        double fmin = 1e9, fmax = 0.0;
+        for (size_t w = 0; w + 480 <= out.size(); w += 480) {  // frequenza a finestre di 10 ms
+            std::vector<double> zc;
+            for (size_t i = w + 1; i < w + 480; ++i)
+                if (out[i - 1] < 0.0f && out[i] >= 0.0f) zc.push_back(static_cast<double>(i - 1) + out[i - 1] / (out[i - 1] - out[i]));
+            if (zc.size() < 2) continue;
+            const double f = static_cast<double>(zc.size() - 1) / ((zc.back() - zc.front()) / 48000.0);
+            fmin = std::min(fmin, f);
+            fmax = std::max(fmax, f);
+        }
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "keylock: pitch %+.0f%% di colpo, tono %.0f…%.0f Hz (entro ±2,5%%)", salto * 100.0, fmin, fmax);
+        verifica(fmin > 975.0 && fmax < 1025.0, testo);
+    }
 
     // 1b) anche a escursioni grandi (±16%, ±50%) il tono resta quello originale
     for (float pitch : {0.16f, -0.16f, 0.5f, -0.5f}) {
@@ -2903,6 +2932,15 @@ static void testCampionatoreEdit() {
     y = gira(4800);
     verifica(salto(y) < 2.6f * pendenza && piccoTra(y, 0.05, 0.1, sr) == 0.0f, "campionatore: togliere un pad che suona sfuma");
     verifica(c.inSilenzio(), "campionatore: dopo la coda è in silenzio");
+    // sostituito e subito ripremuto: la coda del vecchio continua a sfumare, il nuovo entra (niente click)
+    c.carica(0, sinusoide(440.0, 1.0, sr, 0.5f));
+    gira(256);
+    premi(ComandoCampionatore::Premi);
+    gira(4800);
+    c.carica(0, sinusoide(880.0, 1.0, sr, 0.5f));
+    premi(ComandoCampionatore::Premi);
+    y = gira(4800);
+    verifica(salto(y) < 2.0f * 2.0f * pendenza && piccoTra(y, 0.05, 0.1, sr) > 0.4f, "campionatore: sostituito e ripremuto senza click");
     c.raccogliTracceVecchie();
 }
 

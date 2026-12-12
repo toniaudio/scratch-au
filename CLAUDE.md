@@ -471,10 +471,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   del pitch, anche le correzioni del SYNC, passava al suono diretto) → ora entro il 10%, trasposizione dalla velocità
   vera; il comando Loop riscalda il keylock (~120 ms di suono diretto) solo se la lettura anticipata attraversa la fine
   del loop (`loopToccaAnticipo`). Hot cue e salti continuano a riscaldarlo (inevitabile senza seek della libreria).
+  Revisione: a un salto di pitch il tono sbandava (+8% → da −6% a +17% per ~0,1 s: la lettura anticipata saltava
+  avanti). Ora l'anticipo (`anticipoKey_`) segue la velocità al max 2% (subito quando il keylock non si sente) e la
+  trasposizione usa la velocità di lettura vera, media dei blocchi letti tra 0,3 e 0,8 × il ritardo fa (misurato,
+  storia `velKey_`): ±8% di colpo → tono entro ±1,5%, ±16% entro ~10%. Play durante il primo secondo del caricamento:
+  l'app lo tiene (`playInAttesa`) e lo manda quando il brano è nel deck. Tempo del vinile dentro l'escursione del pitch.
   Punti chiusi: DVS → `Deck::rapportoBase` = tempo del vinile (`rapportoDvs_`, lisciato 0,5 s, tenuto da fermo):
   SYNC di chi segue, BPM, tempo FX e fader seguono il vinile; spegnendo il DVS il deck resta a quel tempo. Distacco
-  di un dispositivo audio: nei 3 s di attesa il motore gira muto (comandi non persi, brani a tempo). Play nel primo
-  secondo del caricamento rimandato dopo `mettiNelDeck`. Linee di ritardo azzerate a pezzi (`Linea::daPulire`, 4096
+  di un dispositivo audio: nei 3 s di attesa il motore gira muto (comandi non persi, brani a tempo). Linee di ritardo azzerate a pezzi (`Linea::daPulire`, 4096
   campioni a pezzo). Campionatore: sostituire/togliere un pad che suona = coda che sfuma (`Voce::tracciaCoda`).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.

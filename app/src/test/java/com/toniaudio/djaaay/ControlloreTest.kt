@@ -256,6 +256,20 @@ class ControlloreTest {
     }
 
     @Test
+    fun playPremutoMentreArrivaIlPrimoPezzo() {
+        val inizio = kotlinx.coroutines.CompletableDeferred<Unit>()
+        piattaforma.pausaInizio = inizio
+        c.caricaBrano(0, branoFinto(9, "Lungo", "", 400))
+        c.playPausa(0)  // deck ancora vuoto: Play aspetta il brano
+        assertTrue(ponte.comandi.none { it.deck == 0 && (it.tipo == Cmd.PLAY || it.tipo == Cmd.PLAY_PAUSA) })
+        inizio.complete(Unit)
+        assertEquals(listOf(9L to 0), piattaforma.caricati)
+        assertTrue(ponte.comandi.any { it.deck == 0 && it.tipo == Cmd.PLAY && it.a == 1.0 })
+        c.playPausa(0)  // ora è nel deck: Play/Pausa normale
+        assertEquals(Cmd.PLAY_PAUSA, ponte.comandi.last { it.deck == 0 }.tipo)
+    }
+
+    @Test
     fun opzioniSalvateERilette() {
         stato.opzioni.frizione = 0.8f
         c.curva(2)
