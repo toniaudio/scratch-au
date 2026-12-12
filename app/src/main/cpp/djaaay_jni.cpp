@@ -257,7 +257,12 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         if (condivisa_) return;
         condivisa_ = true;
-        if (stream_) apriSenzaLock();
+        if (!stream_ || stream_->getSharingMode() != oboe::SharingMode::Exclusive) return;
+        if (!apriSenzaLock()) {  // scheda sparita nel frattempo: stereo sull'uscita di Android
+            canali_ = 2;
+            deviceId_ = 0;
+            apriSenzaLock();
+        }
     }
 
     djaaay::Motore motore;
@@ -401,7 +406,7 @@ private:
                 continue;
             }
             registro().scrivi("INGRESSO aperto: %s (servono %d canali)", descrivi(stream_.get()).c_str(), servono);
-            if (deviceId > 0 && stream_->getDeviceId() != deviceId) {
+            if (deviceId > 0 && stream_->getDeviceId() > 0 && stream_->getDeviceId() != deviceId) {
                 // la scheda non c'è più e Android ha dato il microfono del telefono: no
                 chiudiSenzaLock();
                 return "la scheda non c'è più";
