@@ -225,7 +225,13 @@ class PiattaformaAndroid(
 
     override fun impostaBuffer(multiplo: Int) = Motore.impostaBuffer(multiplo)
 
-    override fun diagnostica(): String = Motore.diagnostica()
+    // in fondo TUTTI gli ingressi che Android dichiara, anche il microfono (numero = AudioDeviceInfo.TYPE_*)
+    override fun diagnostica(): String {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val tutti = audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .joinToString { "${it.productName} (tipo ${it.type}, n. ${it.id}, ${canaliDi(it)} canali)" }
+        return Motore.diagnostica() + "\n\nTUTTI GLI INGRESSI DI ANDROID\n" + tutti.ifEmpty { "nessuno" }
+    }
 
     override fun leggiPreferenza(chiave: String): String? = preferenze.getString(chiave, null)
 
