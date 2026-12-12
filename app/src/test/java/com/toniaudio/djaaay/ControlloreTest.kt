@@ -874,28 +874,19 @@ class ControlloreTest {
     }
 
     @Test
-    fun ingressoDvsCheSiStaccaSiRiapre() {
+    fun ingressoDvsCheSiStaccaSiSpegneSenzaRiprovare() {
         c.dvs(0)
         assertTrue(stato.deck[0].dvs)
         val prima = piattaforma.aperture
-        // la scheda si ripresenta con un altro numero: si riapre quella, il deck resta in DVS
+        // la scheda si ripresenta con un altro numero: l'app non riapre niente da sola
         piattaforma.schede = listOf(SchedaAudio(8, "Behringer UMC404HD", 4, true))
         c.dvsAggiornaSchede()
-        assertEquals(8 to 0, piattaforma.ingressoAperto)
-        assertTrue(stato.dvs.aperto)
-        assertTrue(stato.deck[0].dvs)
-        // l'ingresso si chiude da solo: l'app aspetta ~1 s, poi lo riapre e il deck resta in DVS
+        assertEquals(prima, piattaforma.aperture)
+        // l'ingresso si chiude da solo: si spegne subito e si dice il motivo
         ponte.istantaneaDvs[4] = 0f
         piattaforma.motivoChiusura = "ErrorDisconnected"
-        repeat(59) { c.aggiornaDaMotore() }
-        assertEquals(prima + 1, piattaforma.aperture)
-        assertTrue(stato.dvs.aperto)
         c.aggiornaDaMotore()
-        assertEquals(prima + 2, piattaforma.aperture)
-        assertTrue(stato.dvs.aperto)
-        assertTrue(stato.deck[0].dvs)
-        // si richiude subito: allora si spegne e si dice il motivo
-        repeat(60) { c.aggiornaDaMotore() }
+        assertEquals(prima, piattaforma.aperture)
         assertEquals(false, stato.dvs.aperto)
         assertEquals(false, stato.deck[0].dvs)
         assertTrue(stato.messaggio!!.contains("ErrorDisconnected"))

@@ -386,6 +386,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   TOLTO (uscita di nuovo esclusiva). Resta: l'ingresso aperto su un dispositivo diverso da quello chiesto si rifiuta.
   Conclusione: aprire la cattura sulla Flow 8 la fa scollegare (~0,8 s), esclusivo o condiviso. Test chiesto
   all'utente: registrare dalla Flow con un'altra app (Registratore del Pixel); se si stacca anche lì è Flow/Android.
+  Terza prova (12/12): telefono RIPARTITO durante il giro di distacchi, dopo non vede più la scheda per il DVS; click.
+  Ora: TOLTE tutte le riaperture automatiche dell'ingresso (nativo e app): se si chiude da solo il DVS si spegne e lo
+  dice ("Tocca DVS per riprovare"). Diagnostica + "SCHEDE VISTE" (uscite USB, ingressi, permesso). Uscita con
+  `setPerformanceHintEnabled` (ADPF: CPU pronta per il thread audio). Il Registratore del Pixel usa il microfono:
+  test non valido.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

@@ -67,7 +67,6 @@ std::string descrivi(oboe::AudioStream* s) {
     return t;
 }
 
-void riapriIngressoDvs();  // dopo la riapertura dell'uscita (definita sotto IngressoDvs)
 
 class Uscita : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
@@ -107,6 +106,7 @@ private:
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(canali_)
             ->setChannelConversionAllowed(canali_ == 2)  // a 4 canali servono proprio 4 uscite vere
+            ->setPerformanceHintEnabled(true)  // il sistema tiene la CPU pronta per il thread audio (meno click)
             ->setDataCallback(this)
             ->setErrorCallback(this);
         if (deviceId_ > 0) b.setDeviceId(deviceId_);
@@ -245,7 +245,6 @@ public:
             deviceId_ = 0;
         }
         apri();
-        riapriIngressoDvs();  // l'uscita può avere un'altra frequenza: l'ingresso del DVS va riaperto alla nuova
     }
 
     int canaliAperti() const { return canaliAperti_.load(); }
@@ -289,7 +288,6 @@ public:
     // 1 = 3-4, …), `giradischi2` = coppia del giradischi 2 (< 0 = nessuno). Restituisce "" se va, altrimenti il problema.
     std::string apri(int deviceId, int canali, int a, int giradischi2) {
         std::lock_guard<std::mutex> lock(mutex_);
-        riaperture_ = 0;
         errore_ = "";
         return apriSenzaLock(deviceId, canali, a, giradischi2);
     }
@@ -308,14 +306,6 @@ public:
         return s != oboe::StreamState::Closed && s != oboe::StreamState::Disconnected;
     }
 
-    // Riapre com'era (se era aperto): dopo che l'uscita si è riaperta, magari a un'altra frequenza.
-    void riapri() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!stream_) return;
-        const std::string e = apriSenzaLock(deviceId_, canali_, coppiaA_, coppiaB_);
-        if (!e.empty()) errore_ = "riapertura dopo il cambio dell'uscita: " + e;
-    }
-
     // perché l'ingresso si è chiuso da solo ("" = non si è chiuso da solo)
     std::string errore() {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -329,24 +319,15 @@ public:
         return oboe::DataCallbackResult::Continue;
     }
 
-    // L'ingresso si è chiuso da solo. Spesso la scheda USB si "stacca" solo per un attimo: Android la riconfigura
-    // quando si apre l'ingresso o cambia l'uscita. Allora si riapre uguale (al massimo 3 volte di fila; il conto
-    // riparte se è andato per 10 s); se non si riapre, l'app lo vede dallo stato e lo dice col motivo.
+    // L'ingresso si è chiuso da solo: niente riaperture automatiche (con la Flow 8 ogni riapertura la faceva
+    // scollegare di nuovo, in un giro continuo che ha fatto ripartire il telefono). L'app spegne il DVS e lo dice.
     void onErrorAfterClose(oboe::AudioStream* chiuso, oboe::Result r) override {
         // se l'app sta già chiudendo (mutex occupato) non serve fare niente: e si evita di aspettarsi a vicenda
         std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
         if (!lock.owns_lock() || stream_.get() != chiuso) return;
         stream_.reset();
         errore_ = oboe::convertToText(r);
-        registro().scrivi("INGRESSO chiuso da Android: %s (riaperture di fila %d)", errore_.c_str(), riaperture_);
-        const auto adesso = std::chrono::steady_clock::now();
-        if (adesso - ultimaRiapertura_ > std::chrono::seconds(10)) riaperture_ = 0;
-        if (r != oboe::Result::ErrorDisconnected || riaperture_ >= 3) return;
-        ++riaperture_;
-        ultimaRiapertura_ = adesso;
-        const std::string e = apriSenzaLock(deviceId_, canali_, coppiaA_, coppiaB_);
-        if (e.empty()) errore_ = "";
-        else errore_ += ", riapertura: " + e;
+        registro().scrivi("INGRESSO chiuso da Android: %s", errore_.c_str());
     }
 
 private:
@@ -424,8 +405,6 @@ private:
     std::mutex mutex_;
     int primo_ = 0, secondo_ = -1;  // primo canale del giradischi 1 e del 2 (-1 = nessuno)
     int deviceId_ = 0, canali_ = 0, coppiaA_ = 0, coppiaB_ = -1;  // ultima apertura (per riaprire uguale)
-    int riaperture_ = 0;
-    std::chrono::steady_clock::time_point ultimaRiapertura_{};
     std::string errore_;
 };
 
@@ -434,7 +413,6 @@ IngressoDvs* ingressoDvs() {
     return &i;
 }
 
-void riapriIngressoDvs() { ingressoDvs()->riapri(); }
 
 // Un brano in caricamento: si riempie a pezzi dal decodificatore Android e si può già mettere in un deck (che prende
 // un suo riferimento alla traccia). L'analisi (waveform e BPM) va in parallelo, su un altro thread: legge solo i frame
