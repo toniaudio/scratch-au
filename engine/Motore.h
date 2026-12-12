@@ -27,10 +27,12 @@ public:
     Mixer mixer;
     Registratore registratore;  // REC: riceve l'uscita del master
 
-    // DVS: l'ingresso della scheda audio arriva nell'anello (dal thread d'ingresso), il timecode lo decodifica
-    // e i deck con DVS acceso lo seguono.
-    AnelloStereo ingresso{16384};
-    Timecode timecode;
+    // DVS: l'ingresso della scheda audio arriva negli anelli (dal thread d'ingresso), i timecode lo decodificano
+    // e i deck con DVS acceso li seguono. Un giradischi (anello e timecode 0): lo seguono tutti i deck in DVS.
+    // Due giradischi (`dueGiradischi`: ingressi 1-2 nello 0, 3-4 nell'1): il deck A segue lo 0, il B l'1.
+    AnelloStereo ingresso[2] = {AnelloStereo{16384}, AnelloStereo{16384}};
+    Timecode timecode[2];
+    std::atomic<bool> dueGiradischi{false};
     std::atomic<bool> dvsAssoluta{false};
     std::atomic<bool> dvsProtezione{true};
 
@@ -41,11 +43,11 @@ public:
 
 private:
     double sr_ = 48000.0;
-    void leggiTimecode(int n);
+    void leggiTimecode(int t, int n);
     void sincronizza(int n);
     void instradaCampionatore(int n);
     float aL_[kBlocco], aR_[kBlocco], bL_[kBlocco], bR_[kBlocco];
-    float inL_[2 * kBlocco], inR_[2 * kBlocco], velIn_[2 * kBlocco], velTc_[kBlocco];
+    float inL_[2 * kBlocco], inR_[2 * kBlocco], velIn_[2 * kBlocco], velTc_[2][kBlocco];
     float master_[2 * kBlocco], cuffie_[2 * kBlocco];
     float sL_[kBlocco], sR_[kBlocco];  // campionatore fuori da One Deck
     float volC_ = 1.0f, kVolC_ = 0.0f;
@@ -55,8 +57,8 @@ private:
     int64_t attivo_[2] = {0, 0}, scratch_[2] = {0, 0};
     int inOnda_ = -1;  // deck che suona da più tempo (-1 = nessuno)
     float velMedia_[2] = {0.0f, 0.0f};
-    float ultimaVel_ = 0.0f;
-    int64_t senzaIngresso_ = 0;  // campioni di uscita senza audio dalla scheda
+    float ultimaVel_[2] = {0.0f, 0.0f};
+    int64_t senzaIngresso_[2] = {0, 0};  // campioni di uscita senza audio dalla scheda
     // SYNC, per ogni deck che segue: rapporto tra le griglie lisciato (0 = appena agganciato), salti della guida già
     // visti; per ogni deck: suonava "libero" al blocco prima
     double griglie_[2] = {0.0, 0.0};

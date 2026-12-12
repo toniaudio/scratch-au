@@ -47,7 +47,11 @@ class PonteFinto : Ponte {
         dvs[parametro] = valore
     }
 
-    override fun statoDvs(dest: FloatArray) { istantaneaDvs.copyInto(dest) }
+    var giradischiLetto = -1
+    override fun statoDvs(dest: FloatArray, giradischi: Int) {
+        giradischiLetto = giradischi
+        istantaneaDvs.copyInto(dest)
+    }
 
     override fun stato(dest: DoubleArray) { istantanea.copyInto(dest) }
 }

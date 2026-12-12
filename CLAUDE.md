@@ -351,6 +351,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   sull'altro); col mixer esterno nessun limitatore sulla somma (taglio a ±1: si abbassa VOL); niente pre-ascolto in
   cuffia del campionatore (col mixer interno si sente in cuffia solo dal lato MASTER). La strada (B / master) cambia
   solo a campionatore muto (`Campionatore::inSilenzio`; cambiando One Deck l'app manda FERMA).
+- **Due giradischi DVS** (12/12, richiesta dell'utente): Opzioni › DVS › Ingresso **1–2 · 3–4 · DUE** (`StatoDvs.coppia` 2).
+  DUE = un flusso d'ingresso a 4 canali: 1-2 → `Motore::ingresso[0]`/`timecode[0]` → deck A, 3-4 → `[1]` → deck B
+  (`Motore::dueGiradischi`); con un giradischi tutti i deck in DVS seguono lo 0 (scelta A / B / tutti e due come prima).
+  Tipo, giri, sensibilità e livello d'ingresso valgono per tutti e due; scope, letture, Calibra/Azzera per il giradischi
+  scelto in alto nella taratura (`StatoDvs.giradischi`, `statoDvs(dest, giradischi)`). Test con segnale sintetico.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

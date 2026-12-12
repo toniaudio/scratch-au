@@ -46,7 +46,7 @@ interface Piattaforma {
     fun haPermessoIngresso(): Boolean
     fun chiediPermessoIngresso()
     fun schedeIngresso(): List<SchedaAudio>
-    /** "" se l'ingresso è aperto, altrimenti il problema. `coppia` 0 = ingressi 1-2, 1 = 3-4. */
+    /** "" se l'ingresso è aperto, altrimenti il problema. `coppia` 0 = ingressi 1-2, 1 = 3-4, 2 = tutti e due (due giradischi). */
     fun apriIngresso(id: Int, coppia: Int): String
     fun chiudiIngresso()
 
@@ -1138,7 +1138,7 @@ class Controllore(
         if (!apriIngressoDvs(d)) return
         deck.dvs = true
         ponte.impostaDeck(d, ParDeck.DVS, 1f)
-        mostra("DVS acceso sul deck ${deck.lettera}: ora segue il vinile")
+        mostra("DVS acceso sul deck ${deck.lettera}: ora segue " + if (stato.dvs.coppia == 2) "il giradischi ${d + 1} (ingressi ${if (d == 0) "1-2" else "3-4"})" else "il vinile")
     }
 
     /** Apre l'ingresso della scheda se non è già aperto; false = non si può (e lo dice). */
@@ -1211,7 +1211,8 @@ class Controllore(
     }
 
     fun dvsCoppia(coppia: Int) {
-        stato.dvs.coppia = coppia.coerceIn(0, 1)
+        stato.dvs.coppia = coppia.coerceIn(0, 2)
+        if (coppia != 2) stato.dvs.giradischi = 0
         riapriIngressoDvs()
         salvaDvs()
     }
@@ -1254,16 +1255,23 @@ class Controllore(
 
     fun dvsCalibra() {
         if (!stato.dvs.aperto) return mostra("DVS: prima attiva l'ingresso della scheda")
-        ponte.impostaDvs(ParDvs.CALIBRA, 1f)
+        ponte.impostaDvs(ParDvs.CALIBRA, giradischiMostrato().toFloat())
         mostra("Calibrazione: lascia girare il disco a velocità normale per un secondo")
     }
 
-    fun dvsAzzera() = ponte.impostaDvs(ParDvs.AZZERA, 1f)
+    fun dvsAzzera() = ponte.impostaDvs(ParDvs.AZZERA, giradischiMostrato().toFloat())
+
+    /** Con due giradischi: quale si vede (e si calibra) nella taratura. */
+    fun dvsGiradischi(g: Int) {
+        stato.dvs.giradischi = if (stato.dvs.coppia == 2) g.coerceIn(0, 1) else 0
+    }
+
+    private fun giradischiMostrato() = if (stato.dvs.coppia == 2) stato.dvs.giradischi else 0
 
     private fun aggiornaDvs() {
         val dvs = stato.dvs
         if (!dvs.aperto) return
-        ponte.statoDvs(istantaneaDvs)
+        ponte.statoDvs(istantaneaDvs, giradischiMostrato())
         if (istantaneaDvs[4] < 0.5f) {
             // l'ingresso si è chiuso da solo (scheda scollegata)
             chiudiIngressoDvs()
@@ -1304,7 +1312,7 @@ class Controllore(
         piattaforma.leggiPreferenza("dvsScheda")?.let { d.scheda = SchedaAudio(-1, it, 2, true) }
         val v = piattaforma.leggiPreferenza("dvs")?.split(',')?.mapNotNull { it.toFloatOrNull() } ?: return
         if (v.size < 7) return
-        d.coppia = v[0].toInt().coerceIn(0, 1)
+        d.coppia = v[0].toInt().coerceIn(0, 2)
         d.guadagnoDb = v[1]
         d.tipo = v[2].toInt().coerceIn(0, TIPI_TIMECODE.size - 1)
         d.giri45 = v[3] > 0.5f

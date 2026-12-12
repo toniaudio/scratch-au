@@ -298,7 +298,8 @@ class StatoDvs {
     var schede by mutableStateOf<List<SchedaAudio>>(emptyList())
     var scheda by mutableStateOf<SchedaAudio?>(null)  // quella aperta (o da aprire)
     var aperto by mutableStateOf(false)
-    var coppia by mutableIntStateOf(0)  // 0 ingressi 1-2, 1 ingressi 3-4
+    var coppia by mutableIntStateOf(0)  // 0 ingressi 1-2, 1 ingressi 3-4, 2 due giradischi (1-2 → deck A, 3-4 → deck B)
+    var giradischi by mutableIntStateOf(0)  // con due giradischi: quello mostrato nella taratura (e che si calibra)
     var guadagnoDb by mutableFloatStateOf(0f)
     var tipo by mutableIntStateOf(0)
     var giri45 by mutableStateOf(false)

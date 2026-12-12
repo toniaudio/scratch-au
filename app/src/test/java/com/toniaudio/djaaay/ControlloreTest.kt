@@ -743,6 +743,13 @@ class ControlloreTest {
         assertTrue(stato.deck[1].dvs)  // un solo timecode, due deck
         c.dvsCoppia(1)  // ingressi 3-4: si riapre la scheda
         assertEquals(7 to 1, piattaforma.ingressoAperto)
+        c.dvsCoppia(2)  // due giradischi: si apre 1-2 e 3-4, la taratura sceglie quale si vede e si calibra
+        assertEquals(7 to 2, piattaforma.ingressoAperto)
+        c.dvsGiradischi(1)
+        c.dvsCalibra()
+        assertEquals(1f, ponte.dvs[ParDvs.CALIBRA])
+        c.dvsCoppia(0)  // tornando a un giradischi si mostra di nuovo quello
+        assertEquals(0, stato.dvs.giradischi)
         c.dvs(0)
         assertEquals(false, stato.deck[0].dvs)
         assertEquals(0f, ponte.deck[0 to ParDeck.DVS])

@@ -2122,7 +2122,7 @@ static void testTimecode() {
                     inter[static_cast<size_t>(2 * j)] = i + j < l.size() ? l[i + j] : 0.0f;
                     inter[static_cast<size_t>(2 * j + 1)] = i + j < r.size() ? r[i + j] : 0.0f;
                 }
-                m.ingresso.scrivi(inter.data(), k, 2, 0);
+                m.ingresso[0].scrivi(inter.data(), k, 2, 0);
                 m.render(out.data(), k);
             }
         };
@@ -2141,6 +2141,73 @@ static void testTimecode() {
         spingi(1.0);
         verifica(vicino(m.deck[0].posizioneSecondi(), 31.0, 0.03), "dvs assoluta: il deck va dove è la puntina");
         if (!vicino(m.deck[0].posizioneSecondi(), 31.0, 0.03)) std::printf("     posizione deck %.3f\n", m.deck[0].posizioneSecondi());
+    }
+    {  // due giradischi: ingressi 1-2 → deck A, 3-4 → deck B, ognuno alla sua velocità e posizione
+        for (bool due : {false, true}) {
+            Motore m;
+            m.prepara(sr);
+            m.dueGiradischi = due;
+            m.deck[0].carica(sinusoide(440.0, 300.0, 44100.0));
+            m.deck[1].carica(sinusoide(440.0, 300.0, 44100.0));
+            m.deck[0].dvs = true;
+            m.deck[1].dvs = true;
+            std::vector<float> l1, r1, l2, r2, inter(4 * 256), out(512);
+            timecodeSintetico(serato, sr, 2.0, 30000.0, [](double) { return 1.0; }, l1, r1);
+            timecodeSintetico(serato, sr, 2.0, 60000.0, [](double) { return 0.5; }, l2, r2);
+            const size_t n = l1.size();
+            for (size_t i = 0; i < n; i += 256) {
+                const int k = static_cast<int>(std::min<size_t>(256, n - i));
+                for (int j = 0; j < k; ++j) {
+                    const size_t q = i + static_cast<size_t>(j);
+                    inter[static_cast<size_t>(4 * j)] = l1[q];
+                    inter[static_cast<size_t>(4 * j + 1)] = r1[q];
+                    inter[static_cast<size_t>(4 * j + 2)] = q < l2.size() ? l2[q] : 0.0f;
+                    inter[static_cast<size_t>(4 * j + 3)] = q < r2.size() ? r2[q] : 0.0f;
+                }
+                // come IngressoDvs: un flusso a 4 canali, 1-2 sempre nell'anello 0, 3-4 nell'1 solo con due giradischi
+                m.ingresso[0].scrivi(inter.data(), k, 4, 0);
+                if (due) m.ingresso[1].scrivi(inter.data(), k, 4, 2);
+                m.render(out.data(), k);
+            }
+            const double a = m.deck[0].posizioneSecondi(), b = m.deck[1].posizioneSecondi();
+            if (due) {
+                verifica(vicino(a, 2.0, 0.02) && vicino(b, 1.0, 0.02), "dvs due giradischi: A segue l'1 (2 s), B il 2 (1 s)");
+                verifica(m.timecode[1].qualita() > 0.7f, "dvs due giradischi: segnale buono sul secondo");
+            } else {
+                verifica(vicino(a, 2.0, 0.02) && vicino(b, 2.0, 0.02), "dvs un giradischi: A e B seguono lo stesso vinile");
+            }
+            if (!vicino(a, 2.0, 0.02) || !vicino(b, due ? 1.0 : 2.0, 0.02)) std::printf("     A %.3f B %.3f\n", a, b);
+        }
+        // assoluta con due giradischi: ognuno salta alla posizione del suo vinile
+        Motore m;
+        m.prepara(sr);
+        m.dueGiradischi = true;
+        m.dvsAssoluta = true;
+        for (auto& d : m.deck) {
+            d.carica(sinusoide(440.0, 300.0, 44100.0));
+            d.dvs = true;
+        }
+        std::vector<float> l1, r1, l2, r2, inter(4 * 256), out(512);
+        timecodeSintetico(serato, sr, 1.0, 30000.0, [](double) { return 1.0; }, l1, r1);
+        timecodeSintetico(serato, sr, 1.0, 60000.0, [](double) { return 1.0; }, l2, r2);
+        const size_t z = static_cast<size_t>(0.5 * sr);  // prima mezzo secondo di silenzio: puntine appoggiate dopo
+        for (size_t i = 0; i < z + l1.size(); i += 256) {
+            const int k = static_cast<int>(std::min<size_t>(256, z + l1.size() - i));
+            for (int j = 0; j < k; ++j) {
+                const size_t q = i + static_cast<size_t>(j);
+                const bool s = q >= z && q - z < l1.size();
+                inter[static_cast<size_t>(4 * j)] = s ? l1[q - z] : 0.0f;
+                inter[static_cast<size_t>(4 * j + 1)] = s ? r1[q - z] : 0.0f;
+                inter[static_cast<size_t>(4 * j + 2)] = s && q - z < l2.size() ? l2[q - z] : 0.0f;
+                inter[static_cast<size_t>(4 * j + 3)] = s && q - z < r2.size() ? r2[q - z] : 0.0f;
+            }
+            m.ingresso[0].scrivi(inter.data(), k, 4, 0);
+            m.ingresso[1].scrivi(inter.data(), k, 4, 2);
+            m.render(out.data(), k);
+        }
+        const double a = m.deck[0].posizioneSecondi(), b = m.deck[1].posizioneSecondi();
+        verifica(vicino(a, 31.0, 0.03) && vicino(b, 61.0, 0.03), "dvs due giradischi assoluta: A al 31 s, B al 61 s");
+        if (!vicino(a, 31.0, 0.03) || !vicino(b, 61.0, 0.03)) std::printf("     A %.3f B %.3f\n", a, b);
     }
 }
 
@@ -2293,7 +2360,7 @@ static void testSlipEKeylockDvs() {
                 inter[static_cast<size_t>(2 * j)] = l[i + static_cast<size_t>(j)];
                 inter[static_cast<size_t>(2 * j + 1)] = r[i + static_cast<size_t>(j)];
             }
-            m.ingresso.scrivi(inter.data(), k, 2, 0);
+            m.ingresso[0].scrivi(inter.data(), k, 2, 0);
             out.resize(static_cast<size_t>(k) * 2);
             m.render(out.data(), k);
             if (i >= static_cast<size_t>(2.0 * sr)) uscita.insert(uscita.end(), out.begin(), out.end());

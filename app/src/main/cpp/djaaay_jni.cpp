@@ -227,13 +227,16 @@ Uscita* uscita() {
 // vanno nell'anello del motore, che li decodifica nel thread di uscita.
 class IngressoDvs : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
-    // `primo` = primo canale (0 = ingressi 1-2, 2 = ingressi 3-4). Restituisce "" se va, altrimenti il problema.
-    std::string apri(int deviceId, int primo) {
+    // `primo` = primo canale (0 = ingressi 1-2, 2 = ingressi 3-4); `due` = due giradischi (1-2 e 3-4, `primo` = 2).
+    // Restituisce "" se va, altrimenti il problema.
+    std::string apri(int deviceId, int primo, bool due) {
         std::lock_guard<std::mutex> lock(mutex_);
         chiudiSenzaLock();
         const int sr = uscita()->sampleRate();
         if (sr <= 0) return "l'audio di uscita non è attivo";
-        primo_ = primo;
+        primo_ = due ? 0 : primo;
+        due_ = due;
+        uscita()->motore.dueGiradischi.store(due);
         for (int tentativo = 0; tentativo < 2; ++tentativo) {
             oboe::AudioStreamBuilder b;
             b.setDirection(oboe::Direction::Input)
@@ -280,7 +283,9 @@ public:
     }
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* dati, int32_t frame) override {
-        uscita()->motore.ingresso.scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), primo_);
+        djaaay::Motore& m = uscita()->motore;
+        m.ingresso[0].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), primo_);
+        if (due_) m.ingresso[1].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), 2);
         return oboe::DataCallbackResult::Continue;
     }
 
@@ -303,6 +308,7 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
     int primo_ = 0;
+    bool due_ = false;
 };
 
 IngressoDvs* ingressoDvs() {
@@ -603,34 +609,40 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaMixer(JNIEnv*, jo
 
 // --- DVS
 JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsApri(JNIEnv* env, jobject, jint deviceId, jint coppia) {
-    return env->NewStringUTF(ingressoDvs()->apri(deviceId, coppia == 1 ? 2 : 0).c_str());
+    return env->NewStringUTF(ingressoDvs()->apri(deviceId, coppia >= 1 ? 2 : 0, coppia == 2).c_str());
 }
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_dvsChiudi(JNIEnv*, jobject) { ingressoDvs()->chiudi(); }
 
 // 0 tipo di timecode, 1 45 giri, 2 assoluta, 3 sensibilità a disco fermo, 4 protezione salto puntina,
-// 5 livello d'ingresso (dB), 6 calibra, 7 azzera
+// 5 livello d'ingresso (dB), 6 calibra, 7 azzera (6 e 7: v = giradischi 0/1). Il resto vale per tutti e due.
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDvs(JNIEnv*, jobject, jint parametro, jfloat v) {
     djaaay::Motore& m = uscita()->motore;
+    djaaay::Timecode& scelto = m.timecode[v >= 0.5f ? 1 : 0];
+    for (djaaay::Timecode& t : m.timecode) {
+        switch (parametro) {
+            case 0: t.impostaTipo(static_cast<int>(v)); break;  // la prima volta costruisce la tabella
+            case 1: t.giri45.store(v >= 0.5f); break;
+            case 3: t.sensibilita.store(std::clamp(v, 0.0f, 1.0f)); break;
+            case 5: t.guadagnoDb.store(std::clamp(v, -12.0f, 24.0f)); break;
+            default: break;
+        }
+    }
     switch (parametro) {
-        case 0: m.timecode.impostaTipo(static_cast<int>(v)); break;  // la prima volta costruisce la tabella
-        case 1: m.timecode.giri45.store(v >= 0.5f); break;
         case 2: m.dvsAssoluta.store(v >= 0.5f); break;
-        case 3: m.timecode.sensibilita.store(std::clamp(v, 0.0f, 1.0f)); break;
         case 4: m.dvsProtezione.store(v >= 0.5f); break;
-        case 5: m.timecode.guadagnoDb.store(std::clamp(v, -12.0f, 24.0f)); break;
-        case 6: m.timecode.chiediCalibra.store(true); break;
-        case 7: m.timecode.chiediAzzera.store(true); break;
+        case 6: scelto.chiediCalibra.store(true); break;
+        case 7: scelto.chiediAzzera.store(true); break;
         default: break;
     }
 }
 
 // [0 qualità, 1 velocità, 2 posizione (< 0 = non nota), 3 livello d'ingresso, 4 ingresso aperto, 5 calibrato,
 //  6 canali invertiti, 7 —] poi lo scope: 256 punti (x, y)
-JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_statoDvs(JNIEnv* env, jobject, jfloatArray dest) {
+JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_statoDvs(JNIEnv* env, jobject, jfloatArray dest, jint giradischi) {
     constexpr int kPunti = djaaay::Timecode::kPuntiScope;
     if (env->GetArrayLength(dest) < 8 + 2 * kPunti) return;
-    const djaaay::Timecode& t = uscita()->motore.timecode;
+    const djaaay::Timecode& t = uscita()->motore.timecode[giradischi == 1 ? 1 : 0];
     jfloat v[8 + 2 * kPunti];
     v[0] = t.qualita();
     v[1] = t.velocitaLetta();

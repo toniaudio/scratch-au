@@ -15,7 +15,7 @@ void Motore::prepara(double sampleRate) {
     for (auto& e : effetto) e.prepara(sampleRate);
     campionatore.prepara(sampleRate);
     mixer.prepara(sampleRate);
-    timecode.prepara(sampleRate);
+    for (auto& t : timecode) t.prepara(sampleRate);
     kVolC_ = coeffSmooth(0.01f, static_cast<float>(sampleRate));
     kInstrada_ = coeffSmooth(0.08f, static_cast<float>(sampleRate));  // passaggio da un canale all'altro in ~¼ s
 }
@@ -56,26 +56,31 @@ void Motore::instradaCampionatore(int n) {
     }
 }
 
-void Motore::leggiTimecode(int n) {
+void Motore::leggiTimecode(int t, int n) {
     // Di solito arriva tanto audio quanto se ne suona; se l'ingresso è indietro se ne legge di più (fino al
     // doppio) per recuperare, e la velocità si distribuisce sui campioni di uscita.
-    const int disponibili = ingresso.disponibili();
-    const int k = ingresso.leggi(inL_, inR_, std::min(disponibili, disponibili > 2 * n ? 2 * n : n));
+    const int disponibili = ingresso[t].disponibili();
+    const int k = ingresso[t].leggi(inL_, inR_, std::min(disponibili, disponibili > 2 * n ? 2 * n : n));
+    float* vel = velTc_[t];
     if (k > 0) {
-        timecode.processa(inL_, inR_, k, velIn_);
-        for (int i = 0; i < n; ++i) velTc_[i] = velIn_[std::min(k - 1, i * k / n)];
-        ultimaVel_ = velIn_[k - 1];
-        senzaIngresso_ = 0;
+        timecode[t].processa(inL_, inR_, k, velIn_);
+        for (int i = 0; i < n; ++i) vel[i] = velIn_[std::min(k - 1, i * k / n)];
+        ultimaVel_[t] = velIn_[k - 1];
+        senzaIngresso_[t] = 0;
     } else {
         // niente audio dalla scheda: per un attimo si tiene l'ultima velocità, poi il disco si ferma
-        senzaIngresso_ += n;
-        if (senzaIngresso_ > static_cast<int64_t>(0.05 * sr_)) ultimaVel_ = 0.0f;
-        std::fill(velTc_, velTc_ + n, ultimaVel_);
+        senzaIngresso_[t] += n;
+        if (senzaIngresso_[t] > static_cast<int64_t>(0.05 * sr_)) ultimaVel_[t] = 0.0f;
+        std::fill(vel, vel + n, ultimaVel_[t]);
     }
-    if (k > 0 && dvsAssoluta.load(std::memory_order_relaxed) && timecode.posizioneValida()) {
-        for (auto& d : deck)
-            d.dvsPosizione(timecode.posizioneSecondi(), timecode.appenaRiacquisito(), timecode.dopoSilenzio(),
-                           dvsProtezione.load(std::memory_order_relaxed));
+    const Timecode& tc = timecode[t];
+    if (k > 0 && dvsAssoluta.load(std::memory_order_relaxed) && tc.posizioneValida()) {
+        const bool due = dueGiradischi.load(std::memory_order_relaxed);
+        for (int d = 0; d < 2; ++d) {
+            if (due && d != t) continue;  // con due giradischi ognuno comanda solo il suo deck
+            deck[d].dvsPosizione(tc.posizioneSecondi(), tc.appenaRiacquisito(), tc.dopoSilenzio(),
+                                 dvsProtezione.load(std::memory_order_relaxed));
+        }
     }
 }
 
@@ -152,12 +157,14 @@ void Motore::render(float* uscita, int frame, int canali) {
     const bool scheda = canali >= 4;
     while (frame > 0) {
         const int n = std::min(frame, kBlocco);
-        const bool dvs = deck[0].dvs.load(std::memory_order_relaxed) || deck[1].dvs.load(std::memory_order_relaxed);
+        const bool dvsA = deck[0].dvs.load(std::memory_order_relaxed), dvsB = deck[1].dvs.load(std::memory_order_relaxed);
+        const bool due = dueGiradischi.load(std::memory_order_relaxed);
         // il timecode si legge anche senza deck in DVS: serve alla taratura (scope, qualità) nelle opzioni
-        if (dvs || ingresso.disponibili() > 0) leggiTimecode(n);
+        if ((due ? dvsA : dvsA || dvsB) || ingresso[0].disponibili() > 0) leggiTimecode(0, n);
+        if (due && (dvsB || ingresso[1].disponibili() > 0)) leggiTimecode(1, n);
         sincronizza(n);
-        deck[0].render(aL_, aR_, n, dvs ? velTc_ : nullptr);
-        deck[1].render(bL_, bR_, n, dvs ? velTc_ : nullptr);
+        deck[0].render(aL_, aR_, n, dvsA ? velTc_[0] : nullptr);
+        deck[1].render(bL_, bR_, n, dvsB ? velTc_[due ? 1 : 0] : nullptr);
         if (suB_ != mixer.campionatoreSuB.load(std::memory_order_relaxed) && campionatore.inSilenzio()) suB_ = !suB_;
         const bool suB = suB_;
         if (suB) campionatore.render(bL_, bR_, n);  // One Deck: si somma al deck B (che è fermo), con gli FX di B

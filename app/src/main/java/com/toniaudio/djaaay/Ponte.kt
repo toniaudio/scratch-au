@@ -13,8 +13,8 @@ interface Ponte {
     fun impostaFx(deck: Int, parametro: Int, tipo: Int, valore: Float)
     fun campionatore(tipo: Int, pad: Int, valore: Int = 0)
     fun impostaDvs(parametro: Int, valore: Float)
-    /** 8 valori (vedi djaaay_jni.cpp) e poi lo scope: 256 punti (x, y). */
-    fun statoDvs(dest: FloatArray)
+    /** 8 valori (vedi djaaay_jni.cpp) e poi lo scope: 256 punti (x, y), del giradischi 0 o 1. */
+    fun statoDvs(dest: FloatArray, giradischi: Int)
     fun stato(dest: DoubleArray)
 }
 
@@ -105,6 +105,6 @@ object PonteNativo : Ponte {
     override fun impostaFx(deck: Int, parametro: Int, tipo: Int, valore: Float) = Motore.impostaFx(deck, parametro, tipo, valore)
     override fun campionatore(tipo: Int, pad: Int, valore: Int) = Motore.campionatore(tipo, pad, valore)
     override fun impostaDvs(parametro: Int, valore: Float) = Motore.impostaDvs(parametro, valore)
-    override fun statoDvs(dest: FloatArray) = Motore.statoDvs(dest)
+    override fun statoDvs(dest: FloatArray, giradischi: Int) = Motore.statoDvs(dest, giradischi)
     override fun stato(dest: DoubleArray) = Motore.stato(dest)
 }
