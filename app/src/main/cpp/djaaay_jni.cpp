@@ -68,6 +68,8 @@ std::string descrivi(oboe::AudioStream* s) {
 }
 
 
+void chiudiIngressoDvs();  // definita sotto IngressoDvs
+
 class Uscita : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
     bool apri() {
@@ -244,7 +246,10 @@ public:
             canali_ = 2;
             deviceId_ = 0;
         }
+        const int prima = chiuso->getSampleRate();
         apri();
+        // a un'altra frequenza il timecode si leggerebbe sbagliato: si chiude l'ingresso, l'app spegne il DVS e lo dice
+        if (sampleRate() != prima) chiudiIngressoDvs();
     }
 
     int canaliAperti() const { return canaliAperti_.load(); }
@@ -404,7 +409,7 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
     int primo_ = 0, secondo_ = -1;  // primo canale del giradischi 1 e del 2 (-1 = nessuno)
-    int deviceId_ = 0, canali_ = 0, coppiaA_ = 0, coppiaB_ = -1;  // ultima apertura (per riaprire uguale)
+    int deviceId_ = 0, canali_ = 0, coppiaA_ = 0, coppiaB_ = -1;  // ultima apertura
     std::string errore_;
 };
 
@@ -412,6 +417,8 @@ IngressoDvs* ingressoDvs() {
     static IngressoDvs i;
     return &i;
 }
+
+void chiudiIngressoDvs() { ingressoDvs()->chiudi(); }
 
 
 // Un brano in caricamento: si riempie a pezzi dal decodificatore Android e si può già mettere in un deck (che prende
