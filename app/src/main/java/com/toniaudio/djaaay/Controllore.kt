@@ -46,8 +46,9 @@ interface Piattaforma {
     fun haPermessoIngresso(): Boolean
     fun chiediPermessoIngresso()
     fun schedeIngresso(): List<SchedaAudio>
-    /** "" se l'ingresso è aperto, altrimenti il problema. `coppia` 0 = ingressi 1-2, 1 = 3-4, 2 = tutti e due (due giradischi). */
-    fun apriIngresso(id: Int, coppia: Int): String
+    /** "" se l'ingresso è aperto, altrimenti il problema. `canali` = ingressi della scheda (0 = non dichiarati),
+     *  `a` / `b` = coppie dei giradischi 1 e 2 (0 = ingressi 1-2, 1 = 3-4, …; b < 0 = nessun giradischi 2). */
+    fun apriIngresso(id: Int, canali: Int, a: Int, b: Int): String
     fun chiudiIngresso()
 
     // Pre-ascolto: schede con almeno 4 uscite; "" = uscita aperta a 4 canali (o tornata stereo)
@@ -1139,7 +1140,9 @@ class Controllore(
         if (!apriIngressoDvs(d)) return
         deck.dvs = true
         ponte.impostaDeck(d, ParDeck.DVS, 1f)
-        mostra("DVS acceso sul deck ${deck.lettera}: ora segue " + if (stato.dvs.dueInUso) "il giradischi ${d + 1} (ingressi ${if (d == 0) "1-2" else "3-4"})" else "il vinile")
+        val dvs = stato.dvs
+        val coppia = if (dvs.dueInUso && d == 1) dvs.inUsoB else dvs.inUso
+        mostra("DVS acceso sul deck ${deck.lettera}: ora segue il giradischi ${if (dvs.dueInUso) d + 1 else 1} (ingressi ${testoCoppia(coppia)})")
     }
 
     /** Apre l'ingresso della scheda se non è già aperto; false = non si può (e lo dice). */
@@ -1159,22 +1162,34 @@ class Controllore(
             mostra("DVS: collega la scheda audio USB con il giradischi, poi tocca di nuovo DVS")
             return false
         }
-        // DUE con una scheda a 2 ingressi (o che non apre il 3-4): si usa un giradischi solo sull'1-2, senza errori
-        val provaDue = dvs.coppia == 2 && (scheda.canali == 0 || scheda.canali >= 4)
-        var errore = piattaforma.apriIngresso(scheda.id, if (dvs.coppia == 2 && !provaDue) 0 else dvs.coppia)
-        val dueInUso = provaDue && errore.isEmpty()
-        if (dvs.coppia == 2 && !dueInUso) {
-            if (provaDue) errore = piattaforma.apriIngresso(scheda.id, 0)
-            if (errore.isEmpty()) mostra("DVS: la scheda ha 2 ingressi, va un giradischi solo (ingressi 1-2)")
+        // Si usano gli ingressi che la scheda ha davvero: quelli scelti che non ci sono (o non si aprono) si lasciano
+        // perdere, senza errori: prima il giradischi 2, poi il giradischi 1 torna sugli ingressi 1-2.
+        val n = coppieDi(scheda.canali)
+        var a = if (dvs.coppia < n) dvs.coppia else 0
+        var b = if (dvs.coppiaB in 0 until n && dvs.coppiaB != a) dvs.coppiaB else -1
+        var errore = piattaforma.apriIngresso(scheda.id, scheda.canali, a, b)
+        if (errore.isNotEmpty() && b >= 0) {
+            b = -1
+            errore = piattaforma.apriIngresso(scheda.id, scheda.canali, a, b)
+        }
+        if (errore.isNotEmpty() && a != 0) {
+            a = 0
+            errore = piattaforma.apriIngresso(scheda.id, scheda.canali, a, b)
         }
         if (errore.isNotEmpty()) {
             mostra("DVS: $errore")
             return false
         }
+        if (a != dvs.coppia || (dvs.coppiaB >= 0 && b < 0)) {
+            val ingressi = if (scheda.canali > 0) "ha ${scheda.canali} ingressi" else "non apre quegli ingressi"
+            mostra("DVS: ${scheda.nome} $ingressi, va un giradischi solo (ingressi ${testoCoppia(a)})")
+        }
         dvs.scheda = scheda
         dvs.aperto = true
-        dvs.dueInUso = dueInUso
-        if (!dueInUso) dvs.giradischi = 0
+        dvs.inUso = a
+        dvs.inUsoB = b
+        dvs.dueInUso = b >= 0
+        if (b < 0) dvs.giradischi = 0
         return true
     }
 
@@ -1221,9 +1236,20 @@ class Controllore(
         salvaDvs()
     }
 
+    /** Ingressi del giradischi 1 (deck A; con un giradischi solo, di tutti i deck in DVS). */
     fun dvsCoppia(coppia: Int) {
-        stato.dvs.coppia = coppia.coerceIn(0, 2)
-        if (coppia != 2) stato.dvs.giradischi = 0
+        val d = stato.dvs
+        d.coppia = coppia.coerceAtLeast(0)
+        if (d.coppiaB == d.coppia) d.coppiaB = -1
+        riapriIngressoDvs()
+        salvaDvs()
+    }
+
+    /** Ingressi del giradischi 2 (deck B), -1 = nessuno. */
+    fun dvsCoppiaB(coppia: Int) {
+        val d = stato.dvs
+        d.coppiaB = if (coppia < 0 || coppia == d.coppia) -1 else coppia
+        if (d.coppiaB < 0) d.giradischi = 0
         riapriIngressoDvs()
         salvaDvs()
     }
@@ -1313,7 +1339,7 @@ class Controllore(
         piattaforma.salvaPreferenza(
             "dvs",
             listOf(d.coppia.toFloat(), d.guadagnoDb, d.tipo.toFloat(), if (d.giri45) 1f else 0f, if (d.assoluta) 1f else 0f,
-                d.sensibilita, if (d.protezione) 1f else 0f).joinToString(","),
+                d.sensibilita, if (d.protezione) 1f else 0f, d.coppiaB.toFloat()).joinToString(","),
         )
         d.scheda?.let { piattaforma.salvaPreferenza("dvsScheda", it.nome) }
     }
@@ -1323,7 +1349,15 @@ class Controllore(
         piattaforma.leggiPreferenza("dvsScheda")?.let { d.scheda = SchedaAudio(-1, it, 2, true) }
         val v = piattaforma.leggiPreferenza("dvs")?.split(',')?.mapNotNull { it.toFloatOrNull() } ?: return
         if (v.size < 7) return
-        d.coppia = v[0].toInt().coerceIn(0, 2)
+        if (v.size >= 8) {
+            d.coppia = v[0].toInt().coerceAtLeast(0)
+            d.coppiaB = v[7].toInt().coerceAtLeast(-1)
+        } else if (v[0].toInt() == 2) {  // salvataggio di prima: "DUE" = 1-2 al deck A, 3-4 al deck B
+            d.coppia = 0
+            d.coppiaB = 1
+        } else {
+            d.coppia = v[0].toInt().coerceIn(0, 1)
+        }
         d.guadagnoDb = v[1]
         d.tipo = v[2].toInt().coerceIn(0, TIPI_TIMECODE.size - 1)
         d.giri45 = v[3] > 0.5f
@@ -1387,11 +1421,16 @@ class Controllore(
         }
         stato.opzioni.cuffie = true
         salvaOpzioni()
-        val schede = piattaforma.schedeUscita()
+        val tutte = piattaforma.schedeUscita()
+        val schede = tutte.filter { it.canali >= 4 || it.canali == 0 }  // 0 = non dichiarate: si prova
         // quella scelta nelle opzioni (es. il mixer, non il controller); se non c'è, la prima
         val scheda = schede.firstOrNull { it.nome == stato.opzioni.schedaUscita } ?: schede.firstOrNull()
         if (scheda == null) {
-            if (!silenzioso) mostra("${nomeScheda()}: collega una scheda audio USB con 4 uscite")
+            val poche = tutte.firstOrNull()
+            if (!silenzioso) mostra(
+                if (poche != null) "${nomeScheda()}: ${poche.nome} ha ${poche.canali} uscite, ne servono 4"
+                else "${nomeScheda()}: collega una scheda audio USB con 4 uscite",
+            )
             return
         }
         val errore = piattaforma.apriCuffie(true, scheda.id)

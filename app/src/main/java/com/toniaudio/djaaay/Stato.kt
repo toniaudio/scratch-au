@@ -292,7 +292,13 @@ class StatoCampionatore {
 }
 
 /** Una scheda audio con ingressi (per il DVS). */
+/** `canali`: quanti ne dichiara Android (0 = non dichiarati). */
 data class SchedaAudio(val id: Int, val nome: String, val canali: Int, val usb: Boolean)
+
+fun coppieDi(canali: Int) = if (canali <= 0) 4 else maxOf(1, canali / 2)
+
+/** "1-2", "3-4", … per la coppia di canali `i`. */
+fun testoCoppia(i: Int) = "${2 * i + 1}-${2 * i + 2}"
 
 val TIPI_TIMECODE = listOf("Serato CV02", "Traktor", "MixVibes")
 
@@ -300,8 +306,11 @@ class StatoDvs {
     var schede by mutableStateOf<List<SchedaAudio>>(emptyList())
     var scheda by mutableStateOf<SchedaAudio?>(null)  // quella aperta (o da aprire)
     var aperto by mutableStateOf(false)
-    var coppia by mutableIntStateOf(0)  // 0 ingressi 1-2, 1 ingressi 3-4, 2 due giradischi (1-2 → deck A, 3-4 → deck B)
-    var dueInUso by mutableStateOf(false)  // DUE scelto e la scheda ha davvero aperto 4 ingressi
+    var coppia by mutableIntStateOf(0)    // giradischi 1 (deck A, o tutti i deck con un giradischi): 0 = ingressi 1-2, 1 = 3-4, …
+    var coppiaB by mutableIntStateOf(-1)  // giradischi 2 (deck B): coppia di ingressi, -1 = nessuno
+    var dueInUso by mutableStateOf(false)  // giradischi 2 scelto e la scheda l'ha davvero aperto
+    var inUso by mutableIntStateOf(0)      // coppie aperte davvero (la scheda può averne meno di quelle scelte)
+    var inUsoB by mutableIntStateOf(-1)
     var giradischi by mutableIntStateOf(0)  // con due giradischi: quello mostrato nella taratura (e che si calibra)
     var guadagnoDb by mutableFloatStateOf(0f)
     var tipo by mutableIntStateOf(0)
@@ -317,6 +326,13 @@ class StatoDvs {
     var calibrato by mutableStateOf(false)
     var invertiti by mutableStateOf(false)
     val scope = FloatArray(2 * PUNTI_SCOPE)
+
+    /** Ingressi della scheda scelta (o della prima USB), come li dichiara Android: 0 = non dichiarati. */
+    val ingressiScheda: Int
+        get() = (schede.firstOrNull { s -> scheda?.let { it.id == s.id || it.nome == s.nome } == true } ?: schede.firstOrNull { it.usb })?.canali ?: 0
+
+    /** Coppie stereo di ingressi tra cui scegliere (scheda che non li dichiara: se ne propongono 4). */
+    val coppie: Int get() = coppieDi(ingressiScheda)
     var versioneScope by mutableIntStateOf(0)  // cambia a ogni lettura: lo scope si ridisegna
 
     companion object {

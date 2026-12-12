@@ -79,15 +79,19 @@ class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
     }
     var permessoIngresso = true
     var schede = listOf(SchedaAudio(7, "Behringer UMC404HD", 4, true))
-    var ingressoAperto: Pair<Int, Int>? = null
+    var ingressoAperto: Pair<Int, Int>? = null  // scheda e coppia del giradischi 1
+    var coppiaB = -1                             // coppia del giradischi 2 aperta
     var erroreIngresso = ""
     override fun haPermessoIngresso() = permessoIngresso
     override fun chiediPermessoIngresso() {}
     override fun schedeIngresso() = schede
-    var erroreDue = ""  // errore solo aprendo 4 ingressi (scheda a 2 ingressi)
-    override fun apriIngresso(id: Int, coppia: Int): String {
-        val e = if (coppia == 2 && erroreDue.isNotEmpty()) erroreDue else erroreIngresso
-        if (e.isEmpty()) ingressoAperto = id to coppia
+    var erroreDue = ""  // errore solo aprendo anche il giradischi 2 (la scheda non apre quegli ingressi)
+    override fun apriIngresso(id: Int, canali: Int, a: Int, b: Int): String {
+        val e = if (b >= 0 && erroreDue.isNotEmpty()) erroreDue else erroreIngresso
+        if (e.isEmpty()) {
+            ingressoAperto = id to a
+            coppiaB = b
+        }
         return e
     }
     override fun chiudiIngresso() {

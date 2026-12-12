@@ -227,23 +227,28 @@ Uscita* uscita() {
 // vanno nell'anello del motore, che li decodifica nel thread di uscita.
 class IngressoDvs : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
-    // `primo` = primo canale (0 = ingressi 1-2, 2 = ingressi 3-4); `due` = due giradischi (1-2 e 3-4, `primo` = 2).
-    // Restituisce "" se va, altrimenti il problema.
-    std::string apri(int deviceId, int primo, bool due) {
+    // `canali` = ingressi della scheda (0 = non dichiarati); `a` = coppia del giradischi 1 (0 = ingressi 1-2,
+    // 1 = 3-4, …), `giradischi2` = coppia del giradischi 2 (< 0 = nessuno). Restituisce "" se va, altrimenti il problema.
+    std::string apri(int deviceId, int canali, int a, int giradischi2) {
         std::lock_guard<std::mutex> lock(mutex_);
         chiudiSenzaLock();
         const int sr = uscita()->sampleRate();
         if (sr <= 0) return "l'audio di uscita non è attivo";
-        primo_ = due ? 0 : primo;
-        due_ = due;
-        uscita()->motore.dueGiradischi.store(due);
-        for (int tentativo = 0; tentativo < 2; ++tentativo) {
+        a = std::max(0, a);
+        primo_ = 2 * a;
+        secondo_ = giradischi2 >= 0 ? 2 * giradischi2 : -1;
+        uscita()->motore.dueGiradischi.store(giradischi2 >= 0);
+        // si aprono tutti gli ingressi della scheda (niente conversione dei canali), almeno quelli che servono
+        const int servono = std::max(primo_, secondo_) + 2;
+        // tentativi: esclusivo con tutti gli ingressi, condiviso con tutti, condiviso con quelli che servono
+        constexpr int kTentativi = 3;
+        for (int tentativo = 0; tentativo < kTentativi; ++tentativo) {
             oboe::AudioStreamBuilder b;
             b.setDirection(oboe::Direction::Input)
                 ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
                 ->setSharingMode(tentativo == 0 ? oboe::SharingMode::Exclusive : oboe::SharingMode::Shared)
                 ->setFormat(oboe::AudioFormat::Float)
-                ->setChannelCount(primo + 2)
+                ->setChannelCount(tentativo < 2 ? std::max(servono, canali) : servono)
                 ->setSampleRate(sr)  // stessa frequenza dell'uscita: il timecode si legge a quella
                 ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
                 ->setInputPreset(oboe::InputPreset::Unprocessed)  // niente filtri "voce": il segnale deve arrivare intatto
@@ -253,16 +258,16 @@ public:
             const oboe::Result r = b.openStream(stream_);
             if (r != oboe::Result::OK) {
                 stream_.reset();
-                if (tentativo == 1) return std::string("la scheda non si apre (") + oboe::convertToText(r) + ")";
+                if (tentativo == kTentativi - 1) return std::string("la scheda non si apre (") + oboe::convertToText(r) + ")";
                 continue;
             }
-            if (stream_->getChannelCount() < primo + 2) {
+            if (stream_->getChannelCount() < servono) {
                 chiudiSenzaLock();
-                return "la scheda non ha gli ingressi 3-4";
+                return "la scheda non ha gli ingressi " + std::to_string(servono - 1) + "-" + std::to_string(servono);
             }
             if (stream_->requestStart() != oboe::Result::OK) {
                 chiudiSenzaLock();
-                if (tentativo == 1) return "la scheda non parte";
+                if (tentativo == kTentativi - 1) return "la scheda non parte";
                 continue;
             }
             __android_log_print(ANDROID_LOG_INFO, kTag, "ingresso DVS %d Hz, %d canali", stream_->getSampleRate(),
@@ -285,7 +290,7 @@ public:
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* dati, int32_t frame) override {
         djaaay::Motore& m = uscita()->motore;
         m.ingresso[0].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), primo_);
-        if (due_) m.ingresso[1].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), 2);
+        if (secondo_ >= 0) m.ingresso[1].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), secondo_);
         return oboe::DataCallbackResult::Continue;
     }
 
@@ -307,8 +312,7 @@ private:
 
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
-    int primo_ = 0;
-    bool due_ = false;
+    int primo_ = 0, secondo_ = -1;  // primo canale del giradischi 1 e del 2 (-1 = nessuno)
 };
 
 IngressoDvs* ingressoDvs() {
@@ -608,8 +612,9 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaMixer(JNIEnv*, jo
 }
 
 // --- DVS
-JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsApri(JNIEnv* env, jobject, jint deviceId, jint coppia) {
-    return env->NewStringUTF(ingressoDvs()->apri(deviceId, coppia >= 1 ? 2 : 0, coppia == 2).c_str());
+JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsApri(JNIEnv* env, jobject, jint deviceId, jint canali,
+                                                                  jint a, jint b) {
+    return env->NewStringUTF(ingressoDvs()->apri(deviceId, canali, a, b).c_str());
 }
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_dvsChiudi(JNIEnv*, jobject) { ingressoDvs()->chiudi(); }

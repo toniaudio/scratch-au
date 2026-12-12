@@ -743,28 +743,44 @@ class ControlloreTest {
         assertTrue(stato.deck[1].dvs)  // un solo timecode, due deck
         c.dvsCoppia(1)  // ingressi 3-4: si riapre la scheda
         assertEquals(7 to 1, piattaforma.ingressoAperto)
-        c.dvsCoppia(2)  // due giradischi: si apre 1-2 e 3-4, la taratura sceglie quale si vede e si calibra
-        assertEquals(7 to 2, piattaforma.ingressoAperto)
+        c.dvsCoppia(0)
+        c.dvsCoppiaB(1)  // due giradischi: 1-2 al deck A, 3-4 al deck B; la taratura sceglie quale si vede e si calibra
+        assertEquals(7 to 0, piattaforma.ingressoAperto)
+        assertEquals(1, piattaforma.coppiaB)
+        assertTrue(stato.dvs.dueInUso)
         c.dvsGiradischi(1)
         c.dvsCalibra()
         assertEquals(1f, ponte.dvs[ParDvs.CALIBRA])
         ponte.istantaneaDvs[4] = 1f  // ingresso ancora aperto
         c.aggiornaDaMotore()
         assertEquals(1, ponte.giradischiLetto)  // le letture della taratura sono del giradischi scelto
-        // DUE con una scheda che non apre i 4 ingressi: va lo stesso, un giradischi solo sull'1-2
+        // la scheda non apre gli ingressi del giradischi 2: va lo stesso, un giradischi solo
         piattaforma.erroreDue = "la scheda non ha gli ingressi 3-4"
-        c.dvsCoppia(2)
+        c.dvsCoppiaB(1)
         assertEquals(7 to 0, piattaforma.ingressoAperto)
+        assertEquals(-1, piattaforma.coppiaB)
         assertTrue(stato.dvs.aperto)
         assertEquals(false, stato.dvs.dueInUso)
         assertEquals(0, stato.dvs.giradischi)
         assertTrue(stato.deck[1].dvs)
-        // scheda che dichiara 2 ingressi: non si prova nemmeno il 3-4
+        // scheda che dichiara 2 ingressi: si offre solo 1-2 e il 3-4 non si prova nemmeno
         piattaforma.erroreDue = ""
         piattaforma.schede = listOf(SchedaAudio(7, "Scheda 2 in", 2, true))
-        c.dvsCoppia(0)
-        c.dvsCoppia(2)
+        c.dvsAggiornaSchede()
+        assertEquals(1, stato.dvs.coppie)
+        c.dvsCoppia(1)  // scelta che la scheda non ha: si usa l'1-2
         assertEquals(7 to 0, piattaforma.ingressoAperto)
+        assertEquals(-1, piattaforma.coppiaB)
+        // scheda a 10 ingressi (es. un mixer): coppie fino a 9-10, giradischi sui 5-6 e 7-8
+        piattaforma.schede = listOf(SchedaAudio(7, "Flow 8", 10, true))
+        c.dvsAggiornaSchede()
+        assertEquals(5, stato.dvs.coppie)
+        c.dvsCoppia(2)
+        c.dvsCoppiaB(3)
+        assertEquals(7 to 2, piattaforma.ingressoAperto)
+        assertEquals(3, piattaforma.coppiaB)
+        c.dvsCoppiaB(2)  // la stessa coppia del giradischi 1: niente giradischi 2
+        assertEquals(-1, stato.dvs.coppiaB)
         piattaforma.schede = listOf(SchedaAudio(7, "Behringer UMC404HD", 4, true))
         c.dvsCoppia(0)  // tornando a un giradischi si mostra di nuovo quello
         assertEquals(0, stato.dvs.giradischi)

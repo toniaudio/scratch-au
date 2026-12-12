@@ -51,6 +51,7 @@ import com.toniaudio.djaaay.nomeComando
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.StatoDvs
 import com.toniaudio.djaaay.TIPI_TIMECODE
+import com.toniaudio.djaaay.testoCoppia
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -159,11 +160,19 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
             )
             Titolo("MIXER")
             RigaScelta("Mixer", listOf("INTERNO", "ESTERNO"), if (app.opzioni.mixerEsterno) 1 else 0) { c.mixerEsterno(it == 1) }
-            val schede = app.opzioni.schedeUscita
+            val tutte = app.opzioni.schedeUscita
+            val schede = tutte.filter { it.canali >= 4 || it.canali == 0 }
             if (schede.size > 1) {
                 // più schede a 4 uscite (es. mixer e controller): si sceglie quale usare
                 val scelta = schede.indexOfFirst { it.nome == app.opzioni.schedaUscita }.coerceAtLeast(0)
                 RigaScelta("Scheda", schede.map { it.nome.take(12) }, scelta, larghezzaVoce = 90.dp) { c.scegliSchedaUscita(schede[it]) }
+            }
+            // le schede collegate con le uscite che hanno (lette da Android)
+            if (tutte.isNotEmpty()) {
+                Text(
+                    tutte.joinToString(" · ") { "${it.nome}: ${if (it.canali > 0) "${it.canali} uscite" else "uscite non dichiarate"}" },
+                    color = Colori.Testo, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp),
+                )
             }
             Text(
                 if (app.mixerEsternoAttivo) "Attivo: deck A sulle uscite 1–2, deck B sulle 3–4. Mixa sul tuo mixer."
@@ -425,7 +434,8 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
             Riga(
                 "Scheda audio",
                 when {
-                    dvs.aperto && scheda != null -> "${scheda.nome} · ${if (scheda.usb) "USB" else "linea"}"
+                    dvs.aperto && scheda != null ->
+                        "${scheda.nome} · ${if (scheda.usb) "USB" else "linea"}" + if (dvs.ingressiScheda > 0) " · ${dvs.ingressiScheda} ingressi" else ""
                     dvs.schede.isEmpty() -> "collega una scheda audio USB (es. con ingressi phono)"
                     else -> dvs.schede.joinToString(" · ") { it.nome }
                 },
@@ -448,7 +458,10 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
                     c.dvsScegliScheda(dvs.schede[it])
                 }
             }
-            RigaScelta("Ingresso", listOf("1–2", "3–4", "DUE"), dvs.coppia) { c.dvsCoppia(it) }
+            // le coppie di ingressi che la scheda ha davvero (1–2, 3–4, 5–6, …)
+            val coppie = (0 until dvs.coppie).map { testoCoppia(it).replace('-', '–') }
+            RigaScelta("Giradischi 1 · deck A", coppie, dvs.coppia, larghezzaVoce = 46.dp) { c.dvsCoppia(it) }
+            RigaScelta("Giradischi 2 · deck B", listOf("—") + coppie, dvs.coppiaB + 1, larghezzaVoce = 46.dp) { c.dvsCoppiaB(it - 1) }
             Riga("Livello ingresso", "porta il segnale nel verde") {
                 MeterOrizzontale(dvs.livello, Modifier.width(90.dp).height(6.dp))
                 Spacer(Modifier.width(10.dp))
@@ -472,9 +485,9 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
                 )
             }
             Text(
-                if (dvs.coppia == 2 && dvs.aperto && !dvs.dueInUso) "La scheda ha 2 ingressi: va un giradischi solo (1-2), segue i deck con DVS acceso."
-                else if (dvs.coppia == 2) "Due giradischi: il deck A segue quello sugli ingressi 1-2, il deck B quello sui 3-4 (tocca DVS sul deck)."
-                else "Poi tocca DVS sul deck A, sul B o su tutti e due: quei deck seguono il giradischi.",
+                if (dvs.coppiaB >= 0 && dvs.aperto && !dvs.dueInUso) "La scheda non apre gli ingressi del giradischi 2: va il giradischi 1, segue i deck con DVS acceso."
+                else if (dvs.coppiaB >= 0) "Due giradischi: il deck A segue il giradischi 1, il deck B il 2 (tocca DVS sul deck)."
+                else "Un giradischi: tocca DVS sul deck A, sul B o su tutti e due: quei deck lo seguono.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )
         }

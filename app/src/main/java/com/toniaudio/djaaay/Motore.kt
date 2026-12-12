@@ -48,8 +48,9 @@ object Motore {
     external fun impostaMixer(parametro: Int, canale: Int, valore: Float)
     external fun impostaFx(deck: Int, parametro: Int, tipo: Int, valore: Float)
 
-    // --- DVS: ingresso della scheda audio (coppia 0 = ingressi 1-2, 1 = 3-4, 2 = due giradischi: 1-2 → A, 3-4 → B); "" = aperto, altrimenti il problema
-    external fun dvsApri(deviceId: Int, coppia: Int): String
+    // --- DVS: ingresso della scheda audio con `canali` ingressi (0 = non dichiarati); giradischi 1 sulla coppia `a`
+    // (0 = ingressi 1-2, 1 = 3-4, …), giradischi 2 (deck B) sulla coppia `b` (< 0 = nessuno); "" = aperto, altrimenti il problema
+    external fun dvsApri(deviceId: Int, canali: Int, a: Int, b: Int): String
     external fun dvsChiudi()
     external fun impostaDvs(parametro: Int, valore: Float)
     external fun statoDvs(dest: FloatArray, giradischi: Int)

@@ -245,14 +245,16 @@ class PiattaformaAndroid(
         return audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
             .filter { it.type in usb || it.type == AudioDeviceInfo.TYPE_LINE_ANALOG || it.type == AudioDeviceInfo.TYPE_LINE_DIGITAL }
             .map { d ->
-                // canali: il massimo dichiarato (0 = non dichiarato, qualsiasi numero)
-                val canali = d.channelCounts.maxOrNull() ?: 0
-                SchedaAudio(d.id, d.productName?.toString()?.ifBlank { null } ?: "Scheda audio", canali, d.type in usb)
+                SchedaAudio(d.id, d.productName?.toString()?.ifBlank { null } ?: "Scheda audio", canaliDi(d), d.type in usb)
             }
             .distinctBy { it.id }
     }
 
-    override fun apriIngresso(id: Int, coppia: Int): String = Motore.dvsApri(id, coppia)
+    override fun apriIngresso(id: Int, canali: Int, a: Int, b: Int): String = Motore.dvsApri(id, canali, a, b)
+
+    /** Canali della scheda come li dichiara Android (conteggi o maschere a indice); 0 = non dichiarati. */
+    private fun canaliDi(d: AudioDeviceInfo) =
+        maxOf(d.channelCounts.maxOrNull() ?: 0, d.channelIndexMasks.maxOfOrNull { Integer.bitCount(it) } ?: 0)
 
     // ------------------------------------------------------------------ pre-ascolto e campionatore
     override fun schedeUscita(): List<SchedaAudio> {
@@ -260,9 +262,8 @@ class PiattaformaAndroid(
         val usb = setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)
         return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             .filter { it.type in usb }
-            .map { d -> SchedaAudio(d.id, d.productName?.toString()?.ifBlank { null } ?: "Scheda audio", d.channelCounts.maxOrNull() ?: 2, true) }
-            // lista dei canali vuota = qualsiasi numero: si prova
-            .filter { it.canali >= 4 || audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).first { d -> d.id == it.id }.channelCounts.isEmpty() }
+            .map { d -> SchedaAudio(d.id, d.productName?.toString()?.ifBlank { null } ?: "Scheda audio", canaliDi(d), true) }
+            .distinctBy { it.id }
     }
 
     override fun apriCuffie(attiva: Boolean, id: Int): String = Motore.uscitaCuffie(attiva, id)

@@ -358,8 +358,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (`Motore::dueGiradischi`); con un giradischi tutti i deck in DVS seguono lo 0 (scelta A / B / tutti e due come prima).
   Tipo, giri, sensibilità e livello d'ingresso valgono per tutti e due; scope, letture, Calibra/Azzera per il giradischi
   scelto in alto nella taratura (`StatoDvs.giradischi`, `statoDvs(dest, giradischi)`). Test con segnale sintetico.
-  DUE con una scheda a 2 ingressi (dichiarati, o 4 che non si aprono): nessun errore, un giradischi solo sull'1-2
-  (`StatoDvs.dueInUso` = false, avviso una volta); con scheda a 4 ingressi e un solo giradischi collegato va solo il suo deck.
+  POI (12/12, "capisca da solo quanti ingressi e uscite ha la scheda"): niente più 1–2 · 3–4 · DUE. Android dichiara
+  i canali (`canaliDi`: channelCounts o maschere a indice; 0 = non dichiarati → si propongono 4 coppie) e Opzioni › DVS
+  mostra "N ingressi" e due righe: **Giradischi 1 · deck A** (coppie 1–2, 3–4, 5–6… che la scheda ha) e **Giradischi 2 ·
+  deck B** (— = nessuno; `StatoDvs.coppia`/`coppiaB`, salvate in v[0]/v[7]; il vecchio "DUE" diventa 1–2 + 3–4).
+  `dvsApri(id, canali, a, b)` apre TUTTI gli ingressi della scheda (niente conversione), poi condiviso, poi solo quelli
+  che servono. Coppie che la scheda non ha o non apre: prima si toglie il giradischi 2, poi il giradischi 1 va sull'1-2,
+  con un avviso (`inUso`/`inUsoB` = coppie aperte davvero). Opzioni › Audio elenca le schede con le loro uscite; per
+  pre-ascolto e mixer esterno valgono quelle con 4+ uscite (o non dichiarate); con solo 2: "X ha 2 uscite, ne servono 4".
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
