@@ -412,6 +412,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (o se la scheda è in denylist: solo Sony); le app non c'entrano. Il MIDI 1.0 passa da ALSA (nessun claimInterface),
   quindi aprire il MIDI della Flow non stacca l'audio. Diagnostica "COSA DICHIARANO LE SCHEDE USB" (UsbManager:
   interfacce audio streaming, endpoint dati IN/OUT). Da guardare: USB-MODE della Flow (Recording/Streaming).
+  Anche la Focusrite 4i4 3ª gen senza ingressi → probabile BUG NOSTRO: alla comparsa della scheda (onAudioDevicesAdded,
+  che arriva dopo la registrazione delle uscite e PRIMA di quella degli ingressi) l'app apriva subito l'uscita
+  esclusiva MMAP sulla scheda (`apriStereo`, aggiunto il 12/12) e così anche il nativo (`onErrorAfterClose` riapriva
+  subito sull'uscita di Android = la scheda nuova); con le schede a "implicit feedback" la registrazione dell'ingresso
+  di Android fallirebbe. Ora: `dvsAggiornaSchede` aggiorna solo gli elenchi, `uscitaSullaScheda()` (pre-ascolto +
+  stereo sulla scheda + rilettura elenchi) parte da `aggiornaDaMotore` 3 s dopo l'ultimo cambio; il nativo aspetta 3 s
+  prima di riaprire. Da confermare sul telefono.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

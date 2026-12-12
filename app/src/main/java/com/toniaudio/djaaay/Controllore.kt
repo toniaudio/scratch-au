@@ -136,6 +136,7 @@ class Controllore(
         aggiornaBattitoFx()
         aggiornaDvs()
         aggiornaMidi()
+        schedeCambiate?.let { if (orologio() - it > 3_000_000_000L) uscitaSullaScheda() }
     }
 
     fun mostra(testo: String) {
@@ -1207,10 +1208,9 @@ class Controllore(
 
     /** Schede collegate o scollegate (e all'apertura della scheda DVS delle opzioni). */
     fun dvsAggiornaSchede() {
-        // pre-ascolto scelto ma senza scheda: appena ne arriva una si riprova
-        if (stato.opzioni.cuffie && !stato.cuffieAttive) attivaCuffie(true, silenzioso = true)
-        // uscita stereo (mixer interno) sulla scheda USB scelta, non dove la manda Android; si riapre solo se cambia
-        if (!stato.cuffieAttive) apriStereo()
+        // l'uscita sulla scheda nuova si apre DOPO (uscitaSullaScheda): Android registra prima le uscite e poi gli
+        // ingressi, e un'uscita già aperta in esclusiva sulla scheda gli faceva fallire la registrazione degli ingressi
+        schedeCambiate = orologio()
         stato.opzioni.schedeUscita = piattaforma.schedeUscita()
         val dvs = stato.dvs
         dvs.schede = if (piattaforma.haPermessoIngresso()) piattaforma.schedeIngresso() else emptyList()
@@ -1413,6 +1413,19 @@ class Controllore(
             stato.cuffieAttive = false
             attivaCuffie(true)
         } else apriStereo()
+    }
+
+    private var schedeCambiate: Long? = null  // quando è cambiato l'elenco delle schede (orologio), null = fatto
+
+    /** Schede ferme da 3 s: pre-ascolto da riattivare, uscita stereo sulla scheda USB scelta (si riapre solo se cambia). */
+    fun uscitaSullaScheda() {
+        schedeCambiate = null
+        // pre-ascolto scelto ma senza scheda: appena ne arriva una si riprova
+        if (stato.opzioni.cuffie && !stato.cuffieAttive) attivaCuffie(true, silenzioso = true)
+        // mixer interno: sulla scheda USB scelta, non dove la manda Android
+        if (!stato.cuffieAttive) apriStereo()
+        stato.opzioni.schedeUscita = piattaforma.schedeUscita()
+        if (piattaforma.haPermessoIngresso()) stato.dvs.schede = piattaforma.schedeIngresso()  // ingressi arrivati dopo
     }
 
     private var uscitaStereo = 0  // scheda su cui è aperta l'uscita stereo (0 = quella di Android)

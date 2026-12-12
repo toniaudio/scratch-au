@@ -301,6 +301,9 @@ public:
             deviceId_ = 0;
         }
         const int prima = chiuso->getSampleRate();
+        // scheda appena collegata: Android sta ancora registrando i suoi ingressi, e un'uscita esclusiva aperta
+        // subito su di lei glieli faceva perdere. Si aspetta (siamo nel thread degli errori di Oboe, non nell'audio)
+        std::this_thread::sleep_for(std::chrono::seconds(3));
         apri();
         // a un'altra frequenza il timecode si leggerebbe sbagliato: si chiude l'ingresso, l'app spegne il DVS e lo dice
         if (sampleRate() != prima) chiudiIngressoDvs();

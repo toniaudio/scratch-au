@@ -865,6 +865,8 @@ class ControlloreTest {
         assertEquals(false, stato.cuffieAttive)
         assertTrue(stato.opzioni.cuffie)  // la scelta resta: alla prossima scheda si riattiva
         c.dvsAggiornaSchede()
+        assertEquals(false, stato.cuffieAttive)  // non subito: Android sta ancora registrando gli ingressi
+        c.uscitaSullaScheda()
         assertTrue(stato.cuffieAttive)
         // senza schede a 4 uscite non si attiva
         c.attivaCuffie(false)
@@ -929,14 +931,22 @@ class ControlloreTest {
         assertEquals(0f, ponte.mixer[ParMixer.ESTERNO to 0])
         assertEquals(false to 9, piattaforma.cuffie)  // stereo sulla scheda USB, non dove decide Android
         // scheda staccata e riattaccata: l'uscita stereo torna sulla scheda
+        var ora = 0L
+        c.orologio = { ora }
         piattaforma.schedeUscita = emptyList()
         c.dvsAggiornaSchede()
+        c.uscitaSullaScheda()
         piattaforma.cuffie = null
         piattaforma.schedeUscita = listOf(SchedaAudio(9, "Behringer UMC404HD", 4, true))
         c.dvsAggiornaSchede()
-        assertEquals(false to 9, piattaforma.cuffie)
+        c.aggiornaDaMotore()
+        assertEquals(null, piattaforma.cuffie)  // appena collegata non si tocca (Android registra gli ingressi)
+        ora = 3_100_000_000L
+        c.aggiornaDaMotore()
+        assertEquals(false to 9, piattaforma.cuffie)  // dopo 3 s l'uscita va sulla scheda
         piattaforma.cuffie = null
         c.dvsAggiornaSchede()  // niente di cambiato: non si riapre
+        c.uscitaSullaScheda()
         assertEquals(null, piattaforma.cuffie)
         // scheda scollegata: si torna al mixer interno
         c.mixerEsterno(true)
