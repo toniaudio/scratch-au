@@ -236,6 +236,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   LIB_CARICA_APERTA (libreria aperta), CROSSFADER_MANOPOLA. LED solo per lo strato senza shift. Da verificare col
   controller vero: LED (127/0 sullo stesso messaggio), paletta del pitch (se è un CC solo, il passo "−" va saltato),
   codifica degli encoder. Deck select (5/6) non usati; niente master sullo Zomo.
+  Manopole EFFECT PARAMETER 1-4 (12/12, richiesta dell'utente: niente EQ dallo Zomo): 1-2 = BEAT ECHO knob 1-2,
+  3-4 = TAPE; con SHIFT 1-2 = REVERB, 3-4 = ROLL (`AZIONI_KNOB_FX`), per ogni deck.
 - **Mappature MIDI** (11/12): Opzioni › MIDI › MAPPATURE: salva con nome (preferenza "mappature", righe
   `nome\tassegnazioni`), carica (sostituisce le attuali), ✕, ESPORTA (file .txt scelto col sistema, CreateDocument:
   `# DVS mappatura MIDI`, `# nome: …`, una assegnazione per riga `N0.36=HOT_CUE_1,0[,S]`) e IMPORTA (OpenDocument,

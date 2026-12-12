@@ -529,6 +529,14 @@ class ControlloreTest {
         nota(32, 127); nota(32, 0)  // SYNC A
         nota(36, 127); nota(36, 0)  // CUE 1 A: anche "cancella hot cue 1" con SHIFT
         assertEquals(AzioneMidi.HOT_CUE_2 to 0, stato.midi.bersaglio)
+        // manopole EFFECT PARAMETER 1-4: echo e tape, con SHIFT reverb e roll
+        assertEquals(
+            listOf(
+                AzioneMidi.FX_ECHO_1 to AzioneMidi.FX_REVERB_1, AzioneMidi.FX_ECHO_2 to AzioneMidi.FX_REVERB_2,
+                AzioneMidi.FX_TAPE_1 to AzioneMidi.FX_ROLL_1, AzioneMidi.FX_TAPE_2 to AzioneMidi.FX_ROLL_2,
+            ),
+            PASSI_ZOMO.filter { it.deck == 1 && "EFFECT PARAMETER" in it.dove }.map { it.azione to it.conShift },
+        )
         repeat(PASSI_ZOMO.size - 4) { c.proceduraSalta() }
         assertEquals(AzioneMidi.SHIFT to 0, stato.midi.bersaglio)
         nota(39, 127); nota(39, 0)

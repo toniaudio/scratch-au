@@ -253,8 +253,10 @@ val PASSI_ZOMO: List<PassoZomo> = buildList {
         add(PassoZomo("premi SYNC $lato (${n[1]})", AzioneMidi.SYNC, d))
         for (i in 0..2) add(PassoZomo("premi CUE ${i + 1} $lato (${n[2 + i]})", AZIONI_HOT_CUE[i], d, AZIONI_CANCELLA_CUE[i]))
         for (i in 0..3) add(PassoZomo("premi FX BUTTON ${i + 1} $lato (${n[5 + i]})", AZIONI_PAD_FX[i], d, AZIONI_CAMPIONE[campioni + i], 0))
-        val manopole = listOf(AzioneMidi.FX_DRY_WET, AzioneMidi.FX_PARAM1, AzioneMidi.FX_PARAM2, AzioneMidi.VOLUME)
-        val manopoleShift = listOf(AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI, AzioneMidi.GAIN)
+        // lo Zomo non ha EQ (sta accanto a un mixer vero): manopole 1-2 = BEAT ECHO, 3-4 = TAPE,
+        // con SHIFT 1-2 = REVERB, 3-4 = ROLL (richiesta dell'utente)
+        val manopole = AZIONI_KNOB_FX.subList(0, 4)
+        val manopoleShift = AZIONI_KNOB_FX.subList(4, 8)
         for (i in 0..3) add(PassoZomo("gira la manopola EFFECT PARAMETER ${i + 1} $lato (${n[9 + i]})", manopole[i], d, manopoleShift[i]))
         add(PassoZomo("spingi la PITCH PADDLE $lato verso + (${n[13]})", AzioneMidi.PITCH_PIU, d, AzioneMidi.PITCH_SU))
         add(PassoZomo("spingi la PITCH PADDLE $lato verso − (${n[13]})", AzioneMidi.PITCH_MENO, d, AzioneMidi.PITCH_GIU))
