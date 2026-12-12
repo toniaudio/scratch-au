@@ -413,24 +413,72 @@ class Controllore(
         ponte.impostaFx(d, ParFx.TIPO, fx.tipo, fx.tipo.toFloat())
     }
 
-    /** Valori dell'effetto scelto (trackpad e MIDI): `quale` 0 = DRY/WET, 1 e 2 = parametri. */
-    fun fxManopola(d: Int, quale: Int, valore: Float, t: Int = stato.deck[d].fx.tipo) {
+    /**
+     * Knob `k` (0 = knob 1, 1 = knob 2) dell'effetto `t` (trackpad: X = knob 1, Y = knob 2; MIDI). Cosa comanda:
+     * BEAT ECHO dry/wet · tempo a scatti, TAPE tempo 10…1000 ms · feedback+filtro, REVERB dry/wet · stanza,
+     * ROLL lunghezza a scatti · passa-alto.
+     */
+    fun fxKnob(d: Int, t: Int, k: Int, valore: Float) {
         val fx = stato.deck[d].fx
         val v = valore.coerceIn(0f, 1f)
-        when (quale) {
-            0 -> { fx.dryWet[t] = v; ponte.impostaFx(d, ParFx.DRY_WET, t, v) }
-            1 -> { fx.param1[t] = v; ponte.impostaFx(d, ParFx.PARAM1, t, v) }
-            else -> { fx.param2[t] = v; ponte.impostaFx(d, ParFx.PARAM2, t, v) }
+        if (k == 0) fx.knob1[t] = v else fx.knob2[t] = v
+        when (t * 2 + k) {
+            0, 4 -> { fx.dryWet[t] = v; ponte.impostaFx(d, ParFx.DRY_WET, t, v) }
+            1 -> sceltaFx(d, t, scatto(v, BATTUTE_ECHO.size))
+            6 -> sceltaFx(d, t, scatto(v, LUNGHEZZE_ROLL.size))
+            3 -> { fx.param2[t] = v; ponte.impostaFx(d, ParFx.PARAM2, t, v) }
+            else -> { fx.param1[t] = v; ponte.impostaFx(d, ParFx.PARAM1, t, v) }
         }
     }
 
-    /** Riga in basso (tempo, coda, verso): `voce` = posizione nella riga. */
+    /** Manopole MIDI dell'effetto scelto: `quale` 0 = knob 1, 1 = knob 2, 2 = damp (solo reverb). */
+    fun fxManopola(d: Int, quale: Int, valore: Float, t: Int = stato.deck[d].fx.tipo) {
+        if (quale < 2) return fxKnob(d, t, quale, valore)
+        if (t != 2) return
+        val v = valore.coerceIn(0f, 1f)
+        stato.deck[d].fx.param2[t] = v
+        ponte.impostaFx(d, ParFx.PARAM2, t, v)
+    }
+
+    private fun sceltaFx(d: Int, t: Int, indice: Int) {
+        if (stato.deck[d].fx.scelta[t] == indice) return
+        stato.deck[d].fx.scelta[t] = indice
+        ponte.impostaFx(d, ParFx.SCELTA, t, indice.toFloat())
+    }
+
+    /** Barra in basso (solo la coda del reverb): `voce` = posizione nella barra. */
     fun fxScelta(d: Int, voce: Int) {
+        val t = stato.deck[d].fx.tipo
+        val indici = EFFETTI[t].indici
+        if (indici.isEmpty()) return
+        sceltaFx(d, t, indici[voce.coerceIn(0, indici.size - 1)])
+    }
+
+    /** Orologio dei tasti FX (si cambia nei test). */
+    var orologio: () -> Long = System::nanoTime
+    private val fxPremutoDa = Array(2) { LongArray(EFFETTI.size) }
+
+    /**
+     * Tasto MIDI di un effetto: tocco breve = acceso/spento (resta acceso, punto HOLD; spento svanisce con la coda),
+     * tenuto più di 0,4 s = suona solo finché è premuto.
+     */
+    fun fxTasto(d: Int, t: Int, giu: Boolean) {
         val fx = stato.deck[d].fx
-        val indici = EFFETTI[fx.tipo].indici
-        val indice = indici[voce.coerceIn(0, indici.size - 1)]
-        fx.scelta[fx.tipo] = indice
-        ponte.impostaFx(d, ParFx.SCELTA, fx.tipo, indice.toFloat())
+        if (giu) {
+            fxTipo(d, t)
+            if (fx.accesi[t]) {
+                fxAcceso(d, false, t)
+                fx.spegniAlRilascio[t] = false
+            } else {
+                fxAcceso(d, true, t)
+                fx.spegniAlRilascio[t] = true
+                fxPremutoDa[d][t] = orologio()
+            }
+        } else if (fx.spegniAlRilascio[t]) {
+            fx.spegniAlRilascio[t] = false
+            // bloccato col tasto HOLD mentre era premuto: resta acceso
+            if (!fx.tenuti[t] && orologio() - fxPremutoDa[d][t] >= 400_000_000L) fxAcceso(d, false, t) else fx.tenuti[t] = true
+        }
     }
 
     /**
@@ -470,8 +518,7 @@ class Controllore(
     }
 
     /**
-     * Trackpad dell'effetto `t` (ogni effetto ha il suo, si possono usare insieme): X = dry/wet, Y = il parametro
-     * principale. Dito giù = suona (e la riga in basso mostra le sue regolazioni), su = svanisce.
+     * Trackpad dell'effetto `t` (ogni effetto ha il suo, si possono usare insieme): X = knob 1, Y = knob 2. Dito giù = suona (e la riga in basso mostra le sue regolazioni), su = svanisce.
      */
     fun fxTrackpadGiu(d: Int, t: Int, x: Float, y: Float) {
         stato.deck[d].fx.toccati[t] = true
@@ -481,8 +528,8 @@ class Controllore(
     }
 
     fun fxTrackpadSposta(d: Int, t: Int, x: Float, y: Float) {
-        fxManopola(d, 0, x, t)
-        fxManopola(d, EFFETTI[t].asseY, y, t)
+        fxKnob(d, t, 0, x)
+        fxKnob(d, t, 1, y)
     }
 
     /** Un secondo dito sullo stesso trackpad: HOLD di quell'effetto. */
@@ -831,26 +878,22 @@ class Controllore(
             AzioneMidi.FX_DRY_WET -> fxManopola(d, 0, v)
             AzioneMidi.FX_PARAM1 -> fxManopola(d, 1, v)
             AzioneMidi.FX_PARAM2 -> fxManopola(d, 2, v)
-            // potenziometro: la corsa divisa in parti uguali, una per voce della riga (come la barra)
+            in AZIONI_KNOB_FX -> AZIONI_KNOB_FX.indexOf(a.azione).let { fxKnob(d, it / 2, it % 2, v) }
+            // potenziometro: la corsa divisa in parti uguali, una per voce della barra (solo la coda del reverb)
             AzioneMidi.FX_TEMPO -> fxScelta(d, (v * EFFETTI[stato.deck[d].fx.tipo].voci.size).toInt())
             AzioneMidi.MIX_CUFFIE -> mixCuffie(v)
             AzioneMidi.VOLUME_CUFFIE -> volumeCuffie(v)
-            // FX: suona finché il tasto è premuto (come il trackpad); i tasti degli effetti scelgono anche l'effetto
+            // FX: tocco = acceso/spento, tenuto = finché premuto; i tasti degli effetti scelgono anche l'effetto
             AzioneMidi.FX_ON -> if (pressione) {
                 stato.deck[d].fx.tipoMidi = stato.deck[d].fx.tipo
-                fxPremi(d)
+                fxTasto(d, stato.deck[d].fx.tipoMidi, true)
             } else if (!premuto && eraPremuto) {
-                fxLascia(d, stato.deck[d].fx.tipoMidi)
+                fxTasto(d, stato.deck[d].fx.tipoMidi, false)
             }
-            // un tasto per effetto: si possono tenere premuti più effetti insieme
+            // un tasto per effetto: si possono usare più effetti insieme
             in AZIONI_PAD_FX -> {
                 val t = AZIONI_PAD_FX.indexOf(a.azione)
-                if (pressione) {
-                    fxTipo(d, t)
-                    fxPremi(d, t)
-                } else if (!premuto && eraPremuto) {
-                    fxLascia(d, t)
-                }
+                if (pressione) fxTasto(d, t, true) else if (!premuto && eraPremuto) fxTasto(d, t, false)
             }
             in AZIONI_CAMPIONE -> {
                 val pad = AZIONI_CAMPIONE.indexOf(a.azione)

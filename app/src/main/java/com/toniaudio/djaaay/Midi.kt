@@ -44,18 +44,28 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     LOOP_MEZZO("Loop ◀ (dimezza)", true, false),
     LOOP_DOPPIO("Loop ▶ (raddoppia)", true, false),
     LOOP_MANOPOLA("Loop lunghezza (manopola infinita)", true, true),
-    FX_ON("FX (suona finché premuto)", true, false),
+    FX_ON("FX scelto (tocco = acceso/spento, tenuto = finché premuto)", true, false),
     FX_HOLD("FX hold", true, false),
     FX_SUCCESSIVO("FX: effetto successivo", true, false),
     FX_SCELTA("FX: scegli effetto (manopola infinita)", true, true),
-    FX_ECHO("FX Echo (finché premuto)", true, false),
-    FX_DUB("FX Dub (finché premuto)", true, false),
-    FX_REVERB("FX Reverb (finché premuto)", true, false),
-    FX_ROLL("FX Roll (finché premuto)", true, false),
-    FX_DRY_WET("FX dry/wet (asse X)", true, true),
-    FX_PARAM1("FX parametro 1", true, true),
-    FX_PARAM2("FX parametro 2", true, true),
-    FX_TEMPO("FX tempo / coda / lunghezza (barra)", true, true),
+    // tasti degli effetti: tocco = acceso/spento (con la coda), tenuto = suona finché premuto.
+    // I nomi delle voci restano (FX_DUB = TAPE): le assegnazioni salvate usano il nome.
+    FX_ECHO("Beat Echo (tocco = acceso/spento, tenuto = finché premuto)", true, false),
+    FX_DUB("Tape (tocco = acceso/spento, tenuto = finché premuto)", true, false),
+    FX_REVERB("Reverb (tocco = acceso/spento, tenuto = finché premuto)", true, false),
+    FX_ROLL("Roll (tocco = acceso/spento, tenuto = finché premuto)", true, false),
+    FX_ECHO_1("Beat Echo · knob 1 (dry/wet)", true, true),
+    FX_ECHO_2("Beat Echo · knob 2 (tempo 1/8…1/1)", true, true),
+    FX_TAPE_1("Tape · knob 1 (tempo 10…1000 ms)", true, true),
+    FX_TAPE_2("Tape · knob 2 (feedback + filtro)", true, true),
+    FX_REVERB_1("Reverb · knob 1 (dry/wet)", true, true),
+    FX_REVERB_2("Reverb · knob 2 (stanza)", true, true),
+    FX_ROLL_1("Roll · knob 1 (lunghezza 1/32…1/1)", true, true),
+    FX_ROLL_2("Roll · knob 2 (filtro passa-alto)", true, true),
+    FX_DRY_WET("FX scelto · knob 1", true, true),
+    FX_PARAM1("FX scelto · knob 2", true, true),
+    FX_PARAM2("FX scelto · damp (solo reverb)", true, true),
+    FX_TEMPO("FX scelto · coda (solo reverb)", true, true),
     LIB_APRI("Libreria apri/chiudi", true, false),
     LIB_SU("Libreria su", true, false),
     LIB_GIU("Libreria giù", true, false),
@@ -84,6 +94,12 @@ val AZIONI_CAMPIONE = listOf(
 val AZIONI_HOT_CUE = listOf(AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4)
 val AZIONI_CANCELLA_CUE = listOf(AzioneMidi.CANCELLA_CUE_1, AzioneMidi.CANCELLA_CUE_2, AzioneMidi.CANCELLA_CUE_3)
 val AZIONI_PAD_FX = listOf(AzioneMidi.FX_ECHO, AzioneMidi.FX_DUB, AzioneMidi.FX_REVERB, AzioneMidi.FX_ROLL)
+
+/** I due knob di ogni effetto: indice = effetto × 2 + knob. */
+val AZIONI_KNOB_FX = listOf(
+    AzioneMidi.FX_ECHO_1, AzioneMidi.FX_ECHO_2, AzioneMidi.FX_TAPE_1, AzioneMidi.FX_TAPE_2,
+    AzioneMidi.FX_REVERB_1, AzioneMidi.FX_REVERB_2, AzioneMidi.FX_ROLL_1, AzioneMidi.FX_ROLL_2,
+)
 
 /**
  * Un controllo del controller: CC o nota, su un canale (0…15), di un controller (nome; "" = qualsiasi, le
@@ -205,9 +221,12 @@ val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
             AzioneMidi.JOG, AzioneMidi.JOG_TOCCO, AzioneMidi.PITCH, AzioneMidi.PITCH_MENO, AzioneMidi.PITCH_PIU,
             AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4,
             AzioneMidi.LOOP, AzioneMidi.LOOP_MEZZO, AzioneMidi.LOOP_DOPPIO,
-            AzioneMidi.FX_ECHO, AzioneMidi.FX_DUB, AzioneMidi.FX_REVERB, AzioneMidi.FX_ROLL,
-            AzioneMidi.FX_ON, AzioneMidi.FX_SUCCESSIVO, AzioneMidi.FX_HOLD,
-            AzioneMidi.FX_DRY_WET, AzioneMidi.FX_PARAM1, AzioneMidi.FX_PARAM2, AzioneMidi.FX_TEMPO,
+            // ogni effetto: tasto, knob 1, knob 2
+            AzioneMidi.FX_ECHO, AzioneMidi.FX_ECHO_1, AzioneMidi.FX_ECHO_2,
+            AzioneMidi.FX_DUB, AzioneMidi.FX_TAPE_1, AzioneMidi.FX_TAPE_2,
+            AzioneMidi.FX_REVERB, AzioneMidi.FX_REVERB_1, AzioneMidi.FX_REVERB_2,
+            AzioneMidi.FX_ROLL, AzioneMidi.FX_ROLL_1, AzioneMidi.FX_ROLL_2,
+            AzioneMidi.FX_HOLD,
             AzioneMidi.VOLUME, AzioneMidi.GAIN, AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI,
             AzioneMidi.FILTRO, AzioneMidi.CUFFIA,
             AzioneMidi.LIB_APRI, AzioneMidi.LIB_SCORRI, AzioneMidi.LIB_SU, AzioneMidi.LIB_GIU, AzioneMidi.LIB_CARICA,

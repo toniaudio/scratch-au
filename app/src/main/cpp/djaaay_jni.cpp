@@ -642,7 +642,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_statoDvs(JNIEnv* env, jo
     env->SetFloatArrayRegion(dest, 0, 8 + 2 * kPunti, v);
 }
 
-// Effetti del deck (t: 0 echo, 1 dub, 2 reverb, 3 roll): 0 acceso (0/1), 1 nulla, 6 secondi per battito;
+// Effetti del deck (t: 0 beat echo, 1 tape, 2 reverb, 3 roll): 0 acceso (0/1), 1 nulla, 6 secondi per battito;
 // per tipo `t`: 2 dry/wet, 3 parametro 1, 4 parametro 2, 5 scelta della riga in basso (indice)
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaFx(JNIEnv*, jobject, jint deck, jint parametro, jint t, jfloat v) {
     if (deck < 0 || deck > 1 || t < 0 || t > 3) return;

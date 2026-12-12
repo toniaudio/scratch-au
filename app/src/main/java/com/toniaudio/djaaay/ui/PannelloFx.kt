@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.toniaudio.djaaay.AzioneMidi
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.AZIONI_PAD_FX
+import com.toniaudio.djaaay.testoFx
 import com.toniaudio.djaaay.EFFETTI
 import com.toniaudio.djaaay.StatoApp
 
@@ -90,15 +91,22 @@ private fun UnitaFx(app: StatoApp, d: Int, c: Controllore, modifier: Modifier, g
                 }
             }
         }
-        Etichetta("${descr.nome} · ${descr.titoloRiga}", Colori.Spento, if (grande) 10.sp else 6.5.sp)
-        Assegnabile(app, c, AzioneMidi.FX_TEMPO, d, Modifier.fillMaxWidth()) {
-            BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(d, it) }
+        // valori dei due knob dell'effetto scelto; la barra solo dove serve (coda del reverb)
+        Etichetta(
+            "${if (grande) descr.nome else descr.corto} · ${descr.knob[0]} ${testoFx(t, 0, fx.knob1[t])} · ${descr.knob[1]} ${testoFx(t, 1, fx.knob2[t])}" +
+                if (descr.voci.isEmpty()) "" else " · ${descr.titoloRiga}",
+            Colori.Spento, if (grande) 10.sp else 6.5.sp,
+        )
+        if (descr.voci.isNotEmpty()) {
+            Assegnabile(app, c, AzioneMidi.FX_TEMPO, d, Modifier.fillMaxWidth()) {
+                BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(d, it) }
+            }
         }
     }
 }
 
 /**
- * Barra lineare della riga in basso (tempo, coda, lunghezza): una tacca per voce con la scritta sopra; si tocca o si
+ * Barra lineare della riga in basso (ora solo la coda del reverb): una tacca per voce con la scritta sopra; si tocca o si
  * trascina e il pomello va alla voce più vicina (come un potenziometro a scatti, comandabile dal MIDI con FX_TEMPO).
  */
 @Composable
@@ -176,15 +184,14 @@ private fun NomeFx(fx: com.toniaudio.djaaay.StatoFx, i: Int, scelto: Boolean, al
 }
 
 /**
- * Trackpad dell'effetto (senza scritte): X = dry/wet, Y = il parametro principale. Un dito appoggiato suona l'effetto finché resta
+ * Trackpad dell'effetto (senza scritte): X = knob 1, Y = knob 2. Un dito appoggiato suona l'effetto finché resta
  * giù (staccandolo svanisce con la sua coda); un secondo dito lo blocca (HOLD); il tocco dopo lo fa svanire.
  */
 @Composable
 private fun TrackpadFx(app: StatoApp, d: Int, t: Int, c: Controllore, modifier: Modifier, grande: Boolean) {
     val fx = app.deck[d].fx
-    val descr = EFFETTI[t]
-    val x = fx.dryWet[t]
-    val y = if (descr.asseY == 1) fx.param1[t] else fx.param2[t]
+    val x = fx.knob1[t]
+    val y = fx.knob2[t]
     val ctrl by rememberUpdatedState(c)
     val forma = RoundedCornerShape(if (grande) 10.dp else 7.dp)
     Box(
@@ -228,11 +235,7 @@ private fun TrackpadFx(app: StatoApp, d: Int, t: Int, c: Controllore, modifier: 
         Canvas(Modifier.fillMaxSize()) {
             val griglia = Colori.Linea.copy(alpha = 0.6f)
             for (k in 1..3) drawLine(griglia, Offset(size.width * k / 4, 0f), Offset(size.width * k / 4, size.height), 1f)
-            for (k in 1..3) {
-                // ROLL: la riga a metà (tono normale) è più marcata
-                val col = if (t == 3 && k == 2) Colori.Spento.copy(alpha = 0.7f) else griglia
-                drawLine(col, Offset(0f, size.height * k / 4), Offset(size.width, size.height * k / 4), if (t == 3 && k == 2) 1.5f else 1f)
-            }
+            for (k in 1..3) drawLine(griglia, Offset(0f, size.height * k / 4), Offset(size.width, size.height * k / 4), 1f)
             val px = x * size.width
             val py = (1f - y) * size.height
             val colore = if (fx.accesi[t]) Colori.Testo else Colori.Scuro

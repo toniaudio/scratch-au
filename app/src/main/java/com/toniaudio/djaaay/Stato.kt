@@ -44,54 +44,54 @@ fun etichettaLoop(battute: Double): String = when (battute) {
     else -> battute.toInt().toString()
 }
 
-/** Come si presenta un effetto: nome, manopole oltre a DRY/WET, riga in basso (voci e indice nel motore). */
+/**
+ * Come si presenta un effetto: nome, nome dei due knob (sul trackpad X = knob 1, Y = knob 2) e, solo per il reverb,
+ * la barra in basso (voci e indice nel motore).
+ */
 class DescrizioneFx(
     val nome: String,
     val corto: String,
-    val parametri: List<String>,
-    val titoloRiga: String,
-    val voci: List<String>,
-    val indici: List<Int>,
-    val asseY: Int,  // parametro sull'asse Y del trackpad: 1 o 2 (l'asse X è il dry/wet)
+    val knob: List<String>,
+    val titoloRiga: String = "",
+    val voci: List<String> = emptyList(),
+    val indici: List<Int> = emptyList(),
 )
 
-/** Lunghezze del ROLL in battiti, come kBattitiRoll in engine/Effetti.h. */
-val LUNGHEZZE_ROLL = listOf("1/16", "1/8", "1/4", "1/2", "1")
+/** Tempi del BEAT ECHO in battiti (knob 2, dal più corto), come kBattute in engine/Effetti.h. */
+val BATTUTE_ECHO = listOf("1/8", "3/16", "1/4", "1/2", "1/1")
+
+/** Lunghezze del ROLL in battiti (knob 1, dalla più corta), come kBattitiRoll in engine/Effetti.h. */
+val LUNGHEZZE_ROLL = listOf("1/32", "1/16", "1/8", "1/4", "1/2", "1/1")
 
 /** I quattro effetti, nello stesso ordine di TipoEffetto in engine/Effetti.h. */
 val EFFETTI = listOf(
-    // tempi in battiti: indici di kBattute = ⅛ ¼ ½ ¾ 1 2 4
-    DescrizioneFx("ECHO", "ECHO", listOf("FEEDBACK"), "TEMPO (BATTUTE)", listOf("1/8", "1/4", "1/2", "1", "2"), listOf(0, 1, 2, 4, 5), 1),
-    DescrizioneFx("DUB DELAY", "DUB", listOf("FEEDBACK", "TONO"), "TEMPO (BATTUTE)", listOf("1/4", "1/2", "3/4", "1", "2"), listOf(1, 2, 3, 4, 5), 1),
-    DescrizioneFx("REVERB", "VERB", listOf("STANZA", "DAMP"), "CODA", listOf("corta", "media", "lunga"), listOf(0, 1, 2), 1),
-    // ROLL: la riga sceglie quanto si ripete (1/16 … 1 battito), l'asse Y il tono (su = più alto, giù = più basso);
-    // il parametro 2 (solo da MIDI) lo fa andare al contrario
-    DescrizioneFx("ROLL", "ROLL", listOf("TONO", "AL CONTRARIO"), "LUNGHEZZA (BATTUTE)", LUNGHEZZE_ROLL, listOf(0, 1, 2, 3, 4), 1),
+    DescrizioneFx("BEAT ECHO", "ECHO", listOf("DRY/WET", "TEMPO")),
+    DescrizioneFx("TAPE", "TAPE", listOf("TEMPO", "FEEDBACK")),
+    DescrizioneFx("REVERB", "VERB", listOf("DRY/WET", "STANZA"), "CODA", listOf("corta", "media", "lunga"), listOf(0, 1, 2)),
+    DescrizioneFx("ROLL", "ROLL", listOf("LUNGHEZZA", "FILTRO")),
 )
 
-/** Testo sotto una manopola dell'effetto: `quale` 0 = DRY/WET, 1 e 2 = parametri. */
-fun testoFx(tipo: Int, quale: Int, v: Float): String {
+/** Un knob "a scatti": la corsa divisa in `n` parti uguali. */
+fun scatto(v: Float, n: Int): Int = (v * n).toInt().coerceIn(0, n - 1)
+
+/** Il knob che si trova al centro dello scatto `k` (per mettere il trackpad sul valore giusto). */
+fun centroScatto(k: Int, n: Int): Float = (k + 0.5f) / n
+
+/** Testo del knob `k` (0 o 1) dell'effetto `tipo` con valore `v` (0…1). */
+fun testoFx(tipo: Int, k: Int, v: Float): String {
     val percento = "${(v * 100).roundToInt()}%"
-    if (quale == 0) return percento
-    return when (tipo to quale) {
-        1 to 2 -> if (v < 0.35f) "scuro" else if (v > 0.65f) "brillante" else "medio"
+    return when (tipo to k) {
+        0 to 1 -> BATTUTE_ECHO[scatto(v, BATTUTE_ECHO.size)]
+        1 to 0 -> "${(0.010 * Math.pow(100.0, v.coerceIn(0f, 1f).toDouble()) * 1000).roundToInt()} ms"  // come secondiTape
         2 to 1 -> if (v < 0.35f) "piccola" else if (v > 0.65f) "grande" else "media"
-        3 to 1 -> semitoniRoll(v).roundToInt().let { if (it == 0) "tono normale" else "%+d st".format(it) }
-        3 to 2 -> if (v >= 0.5f) "al contrario" else "avanti"
+        3 to 0 -> LUNGHEZZE_ROLL[scatto(v, LUNGHEZZE_ROLL.size)]
+        3 to 1 -> if (v < 0.02f) "spento" else "${(20.0 * Math.pow(2.0, 7.0 * v)).roundToInt()} Hz"  // come nel motore
         else -> percento
     }
 }
 
-/** Tono del ROLL dall'asse Y, come semitoniRoll in engine/Effetti.cpp: centro fermo, ±12 semitoni. */
-fun semitoniRoll(y: Float): Float {
-    val d = y.coerceIn(0f, 1f) - 0.5f
-    val morta = 0.04f
-    if (abs(d) <= morta) return 0f
-    return Math.copySign((abs(d) - morta) / (0.5f - morta) * 12f, d)
-}
-
 /**
- * Effetti di un deck (indice 0 echo, 1 dub, 2 reverb, 3 roll). Ognuno è indipendente: si accende, si blocca (HOLD)
+ * Effetti di un deck (indice 0 beat echo, 1 tape, 2 reverb, 3 roll). Ognuno è indipendente: si accende, si blocca (HOLD)
  * e ricorda le sue regolazioni per conto suo, e possono suonare insieme (un trackpad per effetto). `tipo` è l'ultimo
  * toccato: la riga in basso mostra le sue regolazioni e i comandi MIDI "FX" e "FX parametro" vanno a lui.
  */
@@ -99,10 +99,15 @@ class StatoFx {
     var tipo by mutableIntStateOf(0)
     val accesi = mutableStateListOf(false, false, false, false)
     val tenuti = mutableStateListOf(false, false, false, false)  // HOLD: resta acceso finché non si ritocca
-    val dryWet = mutableStateListOf(0.35f, 0.45f, 0.30f, 1.0f)
-    val param1 = mutableStateListOf(0.4f, 0.7f, 0.7f, 0.5f)
-    val param2 = mutableStateListOf(0f, 0.2f, 0.5f, 0f)
-    val scelta = mutableStateListOf(1, 3, 2, 2)  // indice nel motore (vedi DescrizioneFx.indici)
+    // i due knob di ogni effetto (dove sta il punto sul trackpad): ECHO 35% · 1/4, TAPE 100 ms · 45%,
+    // REVERB 30% · stanza 0,7, ROLL 1/4 · filtro spento
+    val knob1 = mutableStateListOf(0.35f, 0.5f, 0.30f, centroScatto(3, LUNGHEZZE_ROLL.size))
+    val knob2 = mutableStateListOf(centroScatto(2, BATTUTE_ECHO.size), 0.45f, 0.7f, 0f)
+    // quello che arriva al motore (Controllore.fxKnob lo ricava dai knob)
+    val dryWet = mutableStateListOf(0.35f, 1f, 0.30f, 1f)
+    val param1 = mutableStateListOf(0f, 0.5f, 0.7f, 0f)
+    val param2 = mutableStateListOf(0f, 0.45f, 0.5f, 0f)  // TAPE: knob 2 · REVERB: damp
+    val scelta = mutableStateListOf(2, 0, 2, 3)  // ECHO tempo · – · REVERB coda · ROLL lunghezza
     val toccati = mutableStateListOf(false, false, false, false)  // un dito sul trackpad dell'effetto
     val spegniAlRilascio = BooleanArray(4)  // acceso da questa pressione: lasciando si spegne
     var tipoMidi = 0                        // effetto acceso dal tasto MIDI "FX"

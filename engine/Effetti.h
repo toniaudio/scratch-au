@@ -1,12 +1,13 @@
-// Effetti per deck (uno per deck, prima del mixer): ECHO, DUB DELAY, REVERB, ROLL.
+// Effetti per deck (uno per deck, prima del mixer): BEAT ECHO, TAPE, REVERB, ROLL.
 // I quattro effetti sono indipendenti e possono suonare insieme (ognuno ha il suo interruttore): prima il ROLL, poi
-// ECHO, DUB DELAY e REVERB in parallelo sul suono che ne esce. I tempi seguono il BPM del brano (secondiBattito).
+// BEAT ECHO, TAPE e REVERB in parallelo sul suono che ne esce. Echo e roll seguono il BPM del brano (secondiBattito).
 // Le code di eco e riverbero continuano anche dopo averli spenti, come sugli effetti dei mixer veri.
 // Le regolazioni sono atomiche; render() gira nel thread audio e non alloca.
 #pragma once
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -14,17 +15,18 @@
 
 namespace djaaay {
 
-enum TipoEffetto : int { kEcho = 0, kDub = 1, kReverb = 2, kRoll = 3 };
+enum TipoEffetto : int { kEcho = 0, kDub = 1, kReverb = 2, kRoll = 3 };  // kDub = TAPE
 
-// Riga in basso di ECHO e DUB DELAY: tempo in battiti
-constexpr int kNumBattute = 7;
-constexpr float kBattute[kNumBattute] = {0.125f, 0.25f, 0.5f, 0.75f, 1.0f, 2.0f, 4.0f};
+// BEAT ECHO: tempo in battiti (knob 2 a scatti: 1/8 · 3/16 · 1/4 · 1/2 · 1/1)
+constexpr int kNumBattute = 5;
+constexpr float kBattute[kNumBattute] = {0.125f, 0.1875f, 0.25f, 0.5f, 1.0f};
 // Riga in basso del REVERB: coda corta, media, lunga
 constexpr int kNumCode = 3;
-// ROLL: riga in basso = lunghezza in battiti; asse Y del trackpad = tono (centro = normale, ±12 semitoni)
-constexpr int kNumRoll = 5;
-constexpr float kBattitiRoll[kNumRoll] = {0.0625f, 0.125f, 0.25f, 0.5f, 1.0f};
-float semitoniRoll(float param1);  // 0…1 → −12…+12 (con una zona morta al centro)
+// ROLL: lunghezza in battiti (knob 1 a scatti: 1/32 … 1/1)
+constexpr int kNumRoll = 6;
+constexpr float kBattitiRoll[kNumRoll] = {0.03125f, 0.0625f, 0.125f, 0.25f, 0.5f, 1.0f};
+// TAPE: tempo libero dal BPM, 10…1000 ms (knob 1, scala logaritmica)
+inline double secondiTape(float knob1) { return 0.010 * std::pow(100.0, static_cast<double>(std::clamp(knob1, 0.0f, 1.0f))); }
 
 class Effetto {
 public:
@@ -35,10 +37,10 @@ public:
 
     // Per tipo (indice TipoEffetto):
     std::atomic<bool> acceso[4];
-    std::atomic<float> dryWet[4];
-    std::atomic<float> param1[4];  // ECHO, DUB: feedback · REVERB: stanza · ROLL: tono (semitoniRoll)
-    std::atomic<float> param2[4];  // DUB: tono · REVERB: damp · ROLL: ≥ 0,5 = al contrario
-    std::atomic<int> scelta[4];    // riga in basso: ECHO/DUB indice in kBattute, REVERB coda, ROLL indice in kBattitiRoll
+    std::atomic<float> dryWet[4];  // ECHO e REVERB (TAPE e ROLL hanno un livello fisso)
+    std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza · ROLL: passa-alto
+    std::atomic<float> param2[4];  // TAPE: macro feedback + passa-alto · REVERB: damp
+    std::atomic<int> scelta[4];    // ECHO indice in kBattute, REVERB coda, ROLL indice in kBattitiRoll
     std::atomic<float> secondiBattito{0.5f};  // durata di un battito (dal BPM e dal pitch del deck)
 
     // Thread audio: elabora sul posto un blocco stereo non interleaved.
@@ -63,6 +65,7 @@ private:
             std::fill(r.begin(), r.end(), 0.0f);
         }
         float leggi(const std::vector<float>& b, double ritardo) const;
+        float leggiHermite(const std::vector<float>& b, double ritardo) const;  // cubica: per i ritardi che si muovono
         void avanza(float vl, float vr) {
             l[static_cast<size_t>(scrivi)] = vl;
             r[static_cast<size_t>(scrivi)] = vr;
@@ -114,7 +117,7 @@ private:
     double sr_ = 48000.0;
     float kRampa_ = 0.0f;   // smoothing per campione (~15 ms) di mandate e livelli
     float kTempo_ = 0.0f;   // smoothing del tempo di ritardo (~80 ms: cambiando tempo l'eco "scivola")
-    int incrocioMin_ = 0, incrocioMax_ = 0;  // dissolvenza ai salti del roll: da ~1 a ~10 ms
+    int incrocioMin_ = 0, incrocioMax_ = 0;  // dissolvenza ai salti del roll: 5 ms (meno sui pezzi cortissimi)
 
     // Mandate (quanto segnale entra nell'effetto), livelli e "vita" delle code
     float mandata_[3] = {0.0f, 0.0f, 0.0f};  // echo, dub, reverb
@@ -124,10 +127,12 @@ private:
     // ECHO
     Linea eco_;
     double ritardoEco_ = 0.0;
-    float lpEcoL_ = 0.0f, lpEcoR_ = 0.0f, coeffLpEco_ = 0.0f;
-    // DUB DELAY
+    FiltroSVF ecoHp_[2], ecoLp_[2];  // passa-banda nel giro: le ripetizioni non impastano i bassi
+    // TAPE
     Linea dub_;
-    double ritardoDub_ = 0.0;
+    double ritardoDub_ = 0.0;        // lisciato piano: girando il knob il tono scivola come un nastro
+    float macroDub_ = 0.0f;          // knob 2 lisciato
+    float kNastro_ = 0.0f;
     FiltroSVF dubLp_[2], dubHp_[2];
     double faseWow_ = 0.0;
     // REVERB
@@ -150,7 +155,7 @@ private:
         double pos = 0.0;        // dentro al pezzo, in campioni (oltre la fine solo mentre sfuma)
         double lunghezza = 1.0;  // del pezzo che legge (cambiando lunghezza quella vecchia sfuma col suo)
     };
-    float leggiRoll(const VoceRoll& v, double passo, bool indietro, bool sinistro) const;
+    float leggiRoll(const VoceRoll& v, bool sinistro) const;
     std::vector<float> catturaL_, catturaR_;  // ultimi secondi del deck
     int64_t catturati_ = 0;
     int64_t rollAncora_ = 0;   // il pezzo che si ripete è quello appena prima di qui
@@ -166,7 +171,8 @@ private:
     int entrata_ = 0, lungEntrata_ = 1;  // campioni di dissolvenza in entrata che mancano
     Uscente uscenti_[kUscenti];
     double periodo_ = 0.0;     // campioni dall'ultima ripartenza
-    double rapporto_ = 1.0;    // velocità di lettura (tono), ammorbidita
+    FiltroSVF rollHp_[2];      // knob 2: passa-alto sul loop (via la cassa nelle transizioni)
+    float hpRoll_ = 0.0f;      // knob 2 lisciato
     bool rollVivo_ = false;
     float pesoRoll_ = 0.0f;
     float wL_[kPezzo], wR_[kPezzo];
