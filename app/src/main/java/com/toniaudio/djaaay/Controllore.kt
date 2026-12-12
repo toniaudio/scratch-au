@@ -1138,7 +1138,7 @@ class Controllore(
         if (!apriIngressoDvs(d)) return
         deck.dvs = true
         ponte.impostaDeck(d, ParDeck.DVS, 1f)
-        mostra("DVS acceso sul deck ${deck.lettera}: ora segue " + if (stato.dvs.coppia == 2) "il giradischi ${d + 1} (ingressi ${if (d == 0) "1-2" else "3-4"})" else "il vinile")
+        mostra("DVS acceso sul deck ${deck.lettera}: ora segue " + if (stato.dvs.dueInUso) "il giradischi ${d + 1} (ingressi ${if (d == 0) "1-2" else "3-4"})" else "il vinile")
     }
 
     /** Apre l'ingresso della scheda se non è già aperto; false = non si può (e lo dice). */
@@ -1158,13 +1158,22 @@ class Controllore(
             mostra("DVS: collega la scheda audio USB con il giradischi, poi tocca di nuovo DVS")
             return false
         }
-        val errore = piattaforma.apriIngresso(scheda.id, dvs.coppia)
+        // DUE con una scheda a 2 ingressi (o che non apre il 3-4): si usa un giradischi solo sull'1-2, senza errori
+        val provaDue = dvs.coppia == 2 && (scheda.canali == 0 || scheda.canali >= 4)
+        var errore = piattaforma.apriIngresso(scheda.id, if (dvs.coppia == 2 && !provaDue) 0 else dvs.coppia)
+        val dueInUso = provaDue && errore.isEmpty()
+        if (dvs.coppia == 2 && !dueInUso) {
+            if (provaDue) errore = piattaforma.apriIngresso(scheda.id, 0)
+            if (errore.isEmpty()) mostra("DVS: la scheda ha 2 ingressi, va un giradischi solo (ingressi 1-2)")
+        }
         if (errore.isNotEmpty()) {
             mostra("DVS: $errore")
             return false
         }
         dvs.scheda = scheda
         dvs.aperto = true
+        dvs.dueInUso = dueInUso
+        if (!dueInUso) dvs.giradischi = 0
         return true
     }
 
@@ -1263,10 +1272,10 @@ class Controllore(
 
     /** Con due giradischi: quale si vede (e si calibra) nella taratura. */
     fun dvsGiradischi(g: Int) {
-        stato.dvs.giradischi = if (stato.dvs.coppia == 2) g.coerceIn(0, 1) else 0
+        stato.dvs.giradischi = if (stato.dvs.dueInUso) g.coerceIn(0, 1) else 0
     }
 
-    private fun giradischiMostrato() = if (stato.dvs.coppia == 2) stato.dvs.giradischi else 0
+    private fun giradischiMostrato() = if (stato.dvs.dueInUso) stato.dvs.giradischi else 0
 
     private fun aggiornaDvs() {
         val dvs = stato.dvs

@@ -751,6 +751,21 @@ class ControlloreTest {
         ponte.istantaneaDvs[4] = 1f  // ingresso ancora aperto
         c.aggiornaDaMotore()
         assertEquals(1, ponte.giradischiLetto)  // le letture della taratura sono del giradischi scelto
+        // DUE con una scheda che non apre i 4 ingressi: va lo stesso, un giradischi solo sull'1-2
+        piattaforma.erroreDue = "la scheda non ha gli ingressi 3-4"
+        c.dvsCoppia(2)
+        assertEquals(7 to 0, piattaforma.ingressoAperto)
+        assertTrue(stato.dvs.aperto)
+        assertEquals(false, stato.dvs.dueInUso)
+        assertEquals(0, stato.dvs.giradischi)
+        assertTrue(stato.deck[1].dvs)
+        // scheda che dichiara 2 ingressi: non si prova nemmeno il 3-4
+        piattaforma.erroreDue = ""
+        piattaforma.schede = listOf(SchedaAudio(7, "Scheda 2 in", 2, true))
+        c.dvsCoppia(0)
+        c.dvsCoppia(2)
+        assertEquals(7 to 0, piattaforma.ingressoAperto)
+        piattaforma.schede = listOf(SchedaAudio(7, "Behringer UMC404HD", 4, true))
         c.dvsCoppia(0)  // tornando a un giradischi si mostra di nuovo quello
         assertEquals(0, stato.dvs.giradischi)
         c.dvs(0)

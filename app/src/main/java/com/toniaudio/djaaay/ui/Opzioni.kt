@@ -384,7 +384,7 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
         // a sinistra: scope circolare del segnale e letture
         Column(Modifier.width(190.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (dvs.coppia == 2) {
+            if (dvs.dueInUso) {
                 Schede(listOf("1 · DECK A", "2 · DECK B"), dvs.giradischi, { c.dvsGiradischi(it) }, Modifier.width(170.dp).padding(bottom = 6.dp), 10.sp)
             }
             ScopeTimecode(app, Modifier.size(150.dp))
@@ -465,7 +465,8 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
                 )
             }
             Text(
-                if (dvs.coppia == 2) "Due giradischi: il deck A segue quello sugli ingressi 1-2, il deck B quello sui 3-4 (tocca DVS sul deck)."
+                if (dvs.coppia == 2 && dvs.aperto && !dvs.dueInUso) "La scheda ha 2 ingressi: va un giradischi solo (1-2), segue i deck con DVS acceso."
+                else if (dvs.coppia == 2) "Due giradischi: il deck A segue quello sugli ingressi 1-2, il deck B quello sui 3-4 (tocca DVS sul deck)."
                 else "Poi tocca DVS sul deck A, sul B o su tutti e due: quei deck seguono il giradischi.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )

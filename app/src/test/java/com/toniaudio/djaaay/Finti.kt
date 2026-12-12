@@ -84,9 +84,11 @@ class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
     override fun haPermessoIngresso() = permessoIngresso
     override fun chiediPermessoIngresso() {}
     override fun schedeIngresso() = schede
+    var erroreDue = ""  // errore solo aprendo 4 ingressi (scheda a 2 ingressi)
     override fun apriIngresso(id: Int, coppia: Int): String {
-        if (erroreIngresso.isEmpty()) ingressoAperto = id to coppia
-        return erroreIngresso
+        val e = if (coppia == 2 && erroreDue.isNotEmpty()) erroreDue else erroreIngresso
+        if (e.isEmpty()) ingressoAperto = id to coppia
+        return e
     }
     override fun chiudiIngresso() {
         ingressoAperto = null

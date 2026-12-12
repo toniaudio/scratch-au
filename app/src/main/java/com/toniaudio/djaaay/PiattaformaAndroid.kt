@@ -245,8 +245,8 @@ class PiattaformaAndroid(
         return audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
             .filter { it.type in usb || it.type == AudioDeviceInfo.TYPE_LINE_ANALOG || it.type == AudioDeviceInfo.TYPE_LINE_DIGITAL }
             .map { d ->
-                // canali: il massimo dichiarato (lista vuota = qualsiasi numero)
-                val canali = d.channelCounts.maxOrNull() ?: 2
+                // canali: il massimo dichiarato (0 = non dichiarato, qualsiasi numero)
+                val canali = d.channelCounts.maxOrNull() ?: 0
                 SchedaAudio(d.id, d.productName?.toString()?.ifBlank { null } ?: "Scheda audio", canali, d.type in usb)
             }
             .distinctBy { it.id }

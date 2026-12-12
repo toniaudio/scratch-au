@@ -356,6 +356,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (`Motore::dueGiradischi`); con un giradischi tutti i deck in DVS seguono lo 0 (scelta A / B / tutti e due come prima).
   Tipo, giri, sensibilità e livello d'ingresso valgono per tutti e due; scope, letture, Calibra/Azzera per il giradischi
   scelto in alto nella taratura (`StatoDvs.giradischi`, `statoDvs(dest, giradischi)`). Test con segnale sintetico.
+  DUE con una scheda a 2 ingressi (dichiarati, o 4 che non si aprono): nessun errore, un giradischi solo sull'1-2
+  (`StatoDvs.dueInUso` = false, avviso una volta); con scheda a 4 ingressi e un solo giradischi collegato va solo il suo deck.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
