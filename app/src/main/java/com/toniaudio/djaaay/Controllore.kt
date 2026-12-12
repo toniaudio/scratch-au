@@ -39,6 +39,11 @@ interface Piattaforma {
     fun fermaRec()
     fun impostaBuffer(multiplo: Int)
     fun impostaCondivisa(condivisa: Boolean)
+    /** Collegamento USB diretto con la scheda `nome` (o la prima): [esito] = "" in funzione, altrimenti il problema. */
+    fun apriUsbDiretto(nome: String, esito: (String) -> Unit)
+    fun chiudiUsbDiretto()
+    /** 0 spento, 1 in funzione, -1 interrotto (scheda staccata) */
+    fun statoUsbDiretto(): Int
     fun diagnostica(): String
     fun leggiPreferenza(chiave: String): String?
     fun salvaPreferenza(chiave: String, valore: String)
@@ -138,6 +143,45 @@ class Controllore(
         aggiornaDvs()
         aggiornaMidi()
         schedeCambiate?.let { if (orologio() - it > 3_000_000_000L) uscitaSullaScheda() }
+        if (stato.opzioni.usbDiretto && piattaforma.statoUsbDiretto() < 0) {
+            piattaforma.chiudiUsbDiretto()
+            stato.opzioni.usbDiretto = false
+            salvaOpzioni()
+            dopoCambioCollegamento()
+            mostra("Collegamento diretto interrotto (scheda staccata?): ricollegala e riattivalo in Opzioni › Audio")
+        }
+    }
+
+    /** Opzioni › Audio › Collegamento: DIRETTO = la scheda USB la gestisce l'app (quando Android non ne vede gli ingressi). */
+    fun usbDiretto(acceso: Boolean) {
+        if (!acceso) {
+            val era = stato.opzioni.usbDiretto
+            stato.opzioni.usbDiretto = false
+            salvaOpzioni()
+            if (!era) return
+            piattaforma.chiudiUsbDiretto()
+            dopoCambioCollegamento()
+            return mostra("Collegamento diretto spento: se la scheda non suona, staccala e ricollegala")
+        }
+        mostra("Collegamento diretto: se Android lo chiede, consenti l'uso della scheda USB")
+        piattaforma.apriUsbDiretto(stato.opzioni.schedaUscita) { errore ->
+            stato.opzioni.usbDiretto = errore.isEmpty()
+            salvaOpzioni()
+            if (errore.isNotEmpty()) return@apriUsbDiretto mostra("Collegamento diretto: $errore")
+            dopoCambioCollegamento()
+            mostra("Collegamento diretto attivo: la scheda ora la usa solo DVS")
+        }
+    }
+
+    /** Uscita cambiata (diretto acceso/spento): pre-ascolto, uscita stereo, elenchi e ingresso DVS si rifanno. */
+    private fun dopoCambioCollegamento() {
+        stato.cuffieAttive = false
+        uscitaStereo = Int.MIN_VALUE  // si riapre comunque
+        uscitaSullaScheda()
+        if (stato.deck.any { it.dvs }) {
+            stato.dvs.aperto = true  // (l'ingresso vecchio non c'è più) si riapre su quello giusto
+            riapriIngressoDvs()
+        }
     }
 
     fun mostra(testo: String) {
@@ -160,6 +204,7 @@ class Controllore(
         // il servizio che si ferma chiude l'uscita (anche a 4 canali) e l'ingresso del DVS
         stato.cuffieAttive = false
         stato.dvs.aperto = false
+        if (stato.opzioni.usbDiretto) piattaforma.chiudiUsbDiretto()  // la scheda torna ad Android (scelta salvata)
     }
 
     /** App riaperta (col processo ancora vivo): pre-ascolto e ingresso del DVS si riaprono se erano in uso. */
@@ -1681,7 +1726,7 @@ class Controllore(
             // il quinto valore era "scratch sulla waveform" (tolto): resta il posto, così le opzioni salvate si rileggono
             listOf(o.frizione, o.avvio, o.frenata, o.sensibilita, 0f, o.escursione.toFloat(),
                 o.buffer.toFloat(), stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
-                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, if (o.condivisa) 1f else 0f).joinToString(","),
+                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, if (o.condivisa) 1f else 0f, if (o.usbDiretto) 1f else 0f).joinToString(","),
         )
     }
 
@@ -1703,5 +1748,6 @@ class Controllore(
         }
         if (v.size >= 12) o.mixerEsterno = v[11] > 0.5f
         if (v.size >= 13) o.condivisa = v[12] > 0.5f
+        if (v.size >= 14) o.usbDiretto = v[13] > 0.5f
     }
 }

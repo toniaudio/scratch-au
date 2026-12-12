@@ -10,6 +10,7 @@
 
 #include "Analisi.h"
 #include "Anticipo.h"
+#include "DescrittoriUsb.h"
 #include "Motore.h"
 
 using namespace djaaay;
@@ -2670,8 +2671,58 @@ static void testCampionatoreSempre() {
     verifica(suA(a1, b1) && suA(a2, b2) && suA(a3, b3) && suA(b4, a4) && suA(a5, b5) && suA(b6, a6), testo);
 }
 
+
+static void testDescrittoriUsb() {
+    // come una Flow 8 (USB Audio 1, piena velocità): uscita 4 canali 16 bit, ingresso 10 canali
+    const std::vector<uint8_t> uac1 = {
+        18, 1, 0x00, 0x02, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 1, 2, 3, 1,  // dispositivo
+        9, 2, 0, 0, 3, 1, 0, 0x80, 50,                                  // configurazione
+        9, 4, 0, 0, 0, 1, 1, 0, 0,                                      // Audio Control
+        9, 4, 1, 0, 0, 1, 2, 0, 0,                                      // uscita, alt 0
+        9, 4, 1, 1, 1, 1, 2, 0, 0,                                      // uscita, alt 1
+        7, 0x24, 1, 1, 1, 1, 0,                                         // AS_GENERAL, PCM
+        11, 0x24, 2, 1, 4, 2, 16, 1, 0x80, 0xBB, 0x00,                  // tipo I, 4 canali, 2 byte, 48000
+        9, 5, 0x01, 0x09, 0x80, 0x01, 1, 0, 0,                          // iso adattivo, 384 byte
+        7, 0x25, 1, 1, 0, 0, 0,
+        9, 4, 2, 0, 0, 1, 2, 0, 0,                                      // ingresso, alt 0
+        9, 4, 2, 1, 1, 1, 2, 0, 0,
+        7, 0x24, 1, 1, 1, 1, 0,
+        11, 0x24, 2, 1, 10, 2, 16, 1, 0x80, 0xBB, 0x00,
+        9, 5, 0x82, 0x05, 0xC0, 0x03, 1, 0, 0,                          // iso asincrono, 960 byte
+        9, 4, 3, 0, 2, 1, 3, 0, 0,                                      // MIDI: ignorato
+    };
+    const SchedaUsb a = leggiDescrittoriUsb(uac1.data(), static_cast<int>(uac1.size()));
+    verifica(a.versione == 1 && a.controllo == 0, "usb: USB Audio 1 e interfaccia di controllo");
+    verifica(a.uscita.interfaccia == 1 && a.uscita.alt == 1 && a.uscita.endpoint == 0x01 && a.uscita.canali == 4 &&
+                 a.uscita.byte == 2 && a.uscita.maxPacchetto == 384 && a.uscita.sincro == 2 &&
+                 a.uscita.frequenze.size() == 1 && a.uscita.frequenze[0] == 48000,
+             "usb: uscita della Flow 8");
+    verifica(a.ingresso.interfaccia == 2 && a.ingresso.endpoint == 0x82 && a.ingresso.canali == 10 &&
+                 a.ingresso.maxPacchetto == 960 && a.ingresso.sincro == 1,
+             "usb: ingresso della Flow 8");
+    // come una Focusrite (USB Audio 2): clock 41, uscita 4 canali 24 bit in 4 byte con feedback esplicito
+    const std::vector<uint8_t> uac2 = {
+        9, 4, 0, 0, 0, 1, 1, 0x20, 0,
+        8, 0x24, 0x0A, 41, 3, 7, 0, 0,                                  // sorgente di clock
+        9, 4, 1, 0, 0, 1, 2, 0x20, 0,
+        9, 4, 1, 1, 2, 1, 2, 0x20, 0,
+        16, 0x24, 1, 2, 0, 1, 1, 0, 0, 0, 4, 0, 0, 0, 0, 0,             // AS_GENERAL, PCM, 4 canali
+        6, 0x24, 2, 1, 4, 24,                                           // tipo I, 4 byte, 24 bit
+        7, 5, 0x01, 0x05, 0x28, 0x00, 1,                                // iso asincrono, 40 byte
+        8, 0x25, 1, 0, 0, 0, 0, 0,
+        7, 5, 0x81, 0x11, 4, 0, 4,                                      // feedback
+    };
+    const SchedaUsb b = leggiDescrittoriUsb(uac2.data(), static_cast<int>(uac2.size()));
+    verifica(b.versione == 2 && b.orologi.size() == 1 && b.orologi[0] == 41, "usb: USB Audio 2 e clock");
+    verifica(b.uscita.canali == 4 && b.uscita.byte == 4 && b.uscita.feedback == 0x81 && b.uscita.sincro == 1 &&
+                 b.uscita.maxPacchetto == 40 && b.ingresso.interfaccia < 0,
+             "usb: uscita USB Audio 2 con feedback, nessun ingresso");
+    verifica(leggiDescrittoriUsb(uac2.data(), 5).uscita.interfaccia < 0, "usb: descrittori troncati");
+}
+
 int main() {
     testAnticipo();
+    testDescrittoriUsb();
     testDeck();
     testCueLoop();
     testRevisione();

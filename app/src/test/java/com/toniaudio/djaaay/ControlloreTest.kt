@@ -3,6 +3,7 @@ package com.toniaudio.djaaay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -909,6 +910,27 @@ class ControlloreTest {
         Controllore(altro, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
         assertEquals("DJ-Tech X10", altro.opzioni.schedaUscita)
         assertEquals(true to 9, piattaforma.cuffie)
+    }
+
+    @Test
+    fun collegamentoUsbDiretto() {
+        piattaforma.erroreUsb = "nessuna scheda audio USB collegata"
+        c.usbDiretto(true)
+        assertFalse(stato.opzioni.usbDiretto)
+        assertTrue(stato.messaggio!!.contains("nessuna scheda"))
+        piattaforma.erroreUsb = ""
+        c.usbDiretto(true)
+        assertTrue(stato.opzioni.usbDiretto)
+        // la scelta resta salvata
+        val altro = StatoApp()
+        Controllore(altro, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertTrue(altro.opzioni.usbDiretto)
+        // scheda staccata: il collegamento si chiude e lo dice
+        piattaforma.usbDiretto = -1
+        c.aggiornaDaMotore()
+        assertFalse(stato.opzioni.usbDiretto)
+        assertEquals(0, piattaforma.usbDiretto)
+        assertTrue(stato.messaggio!!.contains("interrotto"))
     }
 
     @Test

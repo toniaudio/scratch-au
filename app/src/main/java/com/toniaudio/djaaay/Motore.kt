@@ -20,6 +20,11 @@ object Motore {
     /** Buffer = multiplo × burst del dispositivo: più piccolo = meno ritardo, più grande = più stabile. */
     external fun impostaBuffer(multiplo: Int)
     external fun impostaCondivisa(condivisa: Boolean)
+    /** Collegamento USB diretto: la scheda la gestisce l'app (fd e descrittori della UsbDeviceConnection). "" = in funzione */
+    external fun usbDirettoApri(fd: Int, descrittori: ByteArray): String
+    external fun usbDirettoChiudi()
+    /** [stato (0 spento, 1 in funzione, -1 interrotto), frequenza, uscite, ingressi] */
+    external fun usbDirettoStato(): IntArray
     external fun diagnostica(): String
 
     // --- caricamento dei brani (vedi PiattaformaAndroid.carica): il brano si può suonare mentre si decodifica

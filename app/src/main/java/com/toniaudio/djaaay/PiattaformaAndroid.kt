@@ -1,10 +1,16 @@
 package com.toniaudio.djaaay
 
 import android.Manifest
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -29,6 +35,9 @@ import java.io.IOException
  * Piattaforma vera: brani dal MediaStore, decodifica con MediaExtractor/MediaCodec, analisi nel motore C++,
  * REC in Musica/DVS, preferenze in SharedPreferences.
  */
+/** Numero della "scheda" del collegamento USB diretto negli elenchi (Android usa numeri positivi). */
+const val ID_DIRETTO = -2
+
 class PiattaformaAndroid(
     private val context: Context,
     private val chiediPermesso: () -> Unit,
@@ -267,6 +276,12 @@ class PiattaformaAndroid(
     override fun chiediPermessoIngresso() = chiediPermessoAudio()
 
     override fun schedeIngresso(): List<SchedaAudio> {
+        val d = Motore.usbDirettoStato()
+        val diretta = if (d[0] == 1 && d[3] > 0) listOf(SchedaAudio(ID_DIRETTO, "$nomeDiretto (diretto)", d[3], true)) else emptyList()
+        return diretta + schedeIngressoAndroid()
+    }
+
+    private fun schedeIngressoAndroid(): List<SchedaAudio> {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val usb = setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)
         return audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
@@ -286,6 +301,8 @@ class PiattaformaAndroid(
 
     // ------------------------------------------------------------------ pre-ascolto e campionatore
     override fun schedeUscita(): List<SchedaAudio> {
+        val d = Motore.usbDirettoStato()
+        if (d[0] == 1) return listOf(SchedaAudio(ID_DIRETTO, "$nomeDiretto (diretto)", d[2], true))
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val usb = setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)
         return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -299,6 +316,50 @@ class PiattaformaAndroid(
     override fun mettiNelCampionatore(caricato: BranoCaricato, pad: Int) = Motore.caricaNelCampionatore(caricato.handle, pad)
 
     override fun chiudiIngresso() = Motore.dvsChiudi()
+
+    // ------------------------------------------------------------------ collegamento USB diretto
+    private var usbAperta: UsbDeviceConnection? = null
+    private var nomeDiretto = "Scheda USB"
+
+    override fun apriUsbDiretto(nome: String, esito: (String) -> Unit) {
+        val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
+        val schede = usb.deviceList.values.filter { d ->
+            (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_AUDIO && d.getInterface(it).interfaceSubclass == 2 }
+        }
+        // quella scelta per l'uscita (il nome di Android contiene quello USB, es. "USB-Audio - FLOW 8"), se no la prima
+        val d = schede.firstOrNull { val p = it.productName; !p.isNullOrBlank() && nome.contains(p) } ?: schede.firstOrNull()
+            ?: return esito("nessuna scheda audio USB collegata")
+        if (usb.hasPermission(d)) return esito(apriUsb(usb, d))
+        val azione = "${context.packageName}.PERMESSO_USB"
+        val ricevitore = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                context.unregisterReceiver(this)
+                esito(if (i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) apriUsb(usb, d) else "permesso USB non dato")
+            }
+        }
+        ContextCompat.registerReceiver(context, ricevitore, IntentFilter(azione), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0  // il sistema aggiunge l'esito
+        usb.requestPermission(d, PendingIntent.getBroadcast(context, 0, Intent(azione).setPackage(context.packageName), flag))
+    }
+
+    private fun apriUsb(usb: UsbManager, d: UsbDevice): String {
+        chiudiUsbDiretto()
+        val conn = usb.openDevice(d) ?: return "la scheda non si apre"
+        val errore = Motore.usbDirettoApri(conn.fileDescriptor, conn.rawDescriptors ?: ByteArray(0))
+        if (errore.isEmpty()) {
+            usbAperta = conn
+            nomeDiretto = d.productName?.ifBlank { null } ?: "Scheda USB"
+        } else conn.close()
+        return errore
+    }
+
+    override fun chiudiUsbDiretto() {
+        Motore.usbDirettoChiudi()  // prima il nativo (restituisce la scheda ad Android), poi si chiude il collegamento
+        usbAperta?.close()
+        usbAperta = null
+    }
+
+    override fun statoUsbDiretto() = Motore.usbDirettoStato()[0]
 
     override fun esportaFile(nomeFile: String, testo: String) = esporta(nomeFile, testo)
 

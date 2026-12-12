@@ -23,6 +23,7 @@
 #include "Analisi.h"
 #include "Anticipo.h"
 #include "Motore.h"
+#include "UsbDiretto.h"
 
 namespace {
 
@@ -86,7 +87,7 @@ public:
     bool apri() {
         std::lock_guard<std::mutex> lock(mutex_);
         // già in funzione (es. l'Activity è stata ricreata): non si riapre, la musica non si interrompe
-        if (stream_ && stream_->getState() == oboe::StreamState::Started) return true;
+        if (diretto_ || (stream_ && stream_->getState() == oboe::StreamState::Started)) return true;
         return apriSenzaLock();
     }
 
@@ -95,6 +96,12 @@ public:
     // (e si torna all'uscita stereo normale).
     std::string impostaCuffie(bool attiva, int deviceId) {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (diretto_) {  // collegamento diretto: si cambia solo cosa va su quali uscite della scheda
+            canali_ = attiva && usb_.uscite() >= 4 ? 4 : 2;
+            usb_.canaliRender.store(canali_);
+            canaliAperti_.store(canali_);
+            return attiva && canali_ < 4 ? "la scheda ha " + std::to_string(usb_.uscite()) + " uscite, ne servono 4" : "";
+        }
         chiudiSenzaLock();
         canali_ = attiva ? 4 : 2;
         deviceId_ = deviceId;
@@ -177,10 +184,74 @@ public:
     void chiudi() {
         std::lock_guard<std::mutex> lock(mutex_);
         chiudiSenzaLock();
+        if (diretto_) {
+            usb_.ferma();
+            diretto_ = false;
+        }
+    }
+
+    // Collegamento USB diretto (la scheda la gestiamo noi, non Android): "" = in funzione, altrimenti il problema
+    // (e si torna all'audio di Android). `fd` resta di Kotlin, che lo chiude dopo usbDirettoChiudi.
+    std::string apriDiretto(int fd, const uint8_t* descrittori, int n) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        chiudiSenzaLock();
+        if (diretto_) usb_.ferma();
+        diretto_ = false;
+        const std::string errore = usb_.prepara(fd, descrittori, n);
+        if (!errore.empty()) {
+            registro().scrivi("DIRETTO non parte: %s", errore.c_str());
+            usb_.ferma();
+            apriSenzaLock();
+            return errore;
+        }
+        diretto_ = true;
+        canali_ = 2;  // il pre-ascolto lo richiede l'app (impostaCuffie)
+        usb_.canaliRender.store(2);
+        canaliAperti_.store(2);
+        motore.prepara(usb_.frequenza());  // Oboe è chiuso e il thread della scheda non è ancora partito
+        usb_.parti(motore);
+        registro().scrivi("DIRETTO in funzione: %d Hz, %d uscite, %d ingressi", usb_.frequenza(), usb_.uscite(),
+                          usb_.ingressi());
+        return "";
+    }
+
+    void chiudiDiretto() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!diretto_) return;
+        usb_.ferma();
+        diretto_ = false;
+        canali_ = 2;
+        deviceId_ = 0;
+        registro().scrivi("DIRETTO spento: scheda restituita ad Android");
+        apriSenzaLock();
+    }
+
+    // 0 spento, 1 in funzione, -1 interrotto (scheda staccata); poi frequenza, uscite, ingressi
+    std::vector<int> statoDiretto() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!diretto_) return {0, 0, 0, 0};
+        return {usb_.attivo() ? 1 : -1, usb_.frequenza(), usb_.uscite(), usb_.ingressi()};
+    }
+
+    bool direttoAttivo() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return diretto_ && usb_.attivo();
+    }
+    std::string erroreDiretto() { return usb_.errore(); }
+    // giradischi sul collegamento diretto (primo canale, -1 = nessuno)
+    std::string dvsDiretto(int a, int b) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!diretto_) return "il collegamento diretto non è attivo";
+        if (a >= 0 && a + 2 > usb_.ingressi()) return "la scheda non ha gli ingressi " + std::to_string(a + 1) + "-" + std::to_string(a + 2);
+        if (b >= 0 && b + 2 > usb_.ingressi()) return "la scheda non ha gli ingressi " + std::to_string(b + 1) + "-" + std::to_string(b + 2);
+        usb_.dvsPrimo.store(a);
+        usb_.dvsSecondo.store(b);
+        return "";
     }
 
     int sampleRate() {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (diretto_) return usb_.frequenza();
         return stream_ ? stream_->getSampleRate() : 0;
     }
 
@@ -202,6 +273,10 @@ public:
     std::string diagnostica() {
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto& d : motore.deck) d.raccogliTracceVecchie();  // libera i brani sostituiti
+        if (diretto_) {
+            const std::string e = usb_.errore();
+            return usb_.descrizione() + (e.empty() ? "" : "\nProblema: " + e) + "\n\nREGISTRO\n" + registro().testo();
+        }
         if (!stream_) return "Audio non aperto\n\nREGISTRO\n" + registro().testo();
         const int sr = stream_->getSampleRate();
         const int burst = stream_->getFramesPerBurst();
@@ -387,6 +462,8 @@ private:
     std::atomic<bool> calcola_{false};
     std::atomic<bool> prioritaOk_{false};
     std::thread produttore_;
+    UsbDiretto usb_;
+    bool diretto_ = false;  // sotto mutex_: Oboe chiuso, suona il thread della scheda
 };
 
 Uscita* uscita() {
@@ -412,8 +489,21 @@ public:
         chiudiSenzaLock();
     }
 
+    // giradischi sugli ingressi del collegamento USB diretto (coppie come in apri)
+    std::string apriDiretto(int a, int giradischi2) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        chiudiSenzaLock();
+        errore_ = "";
+        const std::string e = uscita()->dvsDiretto(2 * std::max(0, a), giradischi2 >= 0 ? 2 * giradischi2 : -1);
+        if (!e.empty()) return e;
+        diretto_ = true;
+        uscita()->motore.dueGiradischi.store(giradischi2 >= 0);
+        return "";
+    }
+
     bool aperto() {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (diretto_) return uscita()->direttoAttivo();
         if (!stream_) return false;
         // se la chiamata dell'errore si è persa (mutex occupato), il flusso risulta comunque chiuso
         const oboe::StreamState s = stream_->getState();
@@ -423,6 +513,10 @@ public:
     // perché l'ingresso si è chiuso da solo ("" = non si è chiuso da solo)
     std::string errore() {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (diretto_ && !uscita()->direttoAttivo()) {
+            const std::string e = uscita()->erroreDiretto();
+            return e.empty() ? "collegamento diretto spento" : e;
+        }
         return errore_;
     }
 
@@ -513,10 +607,13 @@ private:
             stream_->close();
             stream_.reset();
         }
+        if (diretto_) uscita()->dvsDiretto(-1, -1);
+        diretto_ = false;
     }
 
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
+    bool diretto_ = false;  // giradischi sul collegamento USB diretto
     int primo_ = 0, secondo_ = -1;  // primo canale del giradischi 1 e del 2 (-1 = nessuno)
     int deviceId_ = 0, canali_ = 0, coppiaA_ = 0, coppiaB_ = -1;  // ultima apertura
     std::string errore_;
@@ -828,7 +925,30 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaMixer(JNIEnv*, jo
 // --- DVS
 JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsApri(JNIEnv* env, jobject, jint deviceId, jint canali,
                                                                   jint a, jint b) {
+    if (deviceId == -2) return env->NewStringUTF(ingressoDvs()->apriDiretto(a, b).c_str());  // collegamento diretto
     return env->NewStringUTF(ingressoDvs()->apri(deviceId, canali, a, b).c_str());
+}
+
+// Collegamento USB diretto: fd e descrittori dalla UsbDeviceConnection di Kotlin. "" = in funzione
+JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_usbDirettoApri(JNIEnv* env, jobject, jint fd, jbyteArray descrittori) {
+    ingressoDvs()->chiudi();  // l'ingresso di Android sulla scheda sta per sparire
+    const jsize n = descrittori ? env->GetArrayLength(descrittori) : 0;
+    std::vector<uint8_t> d(static_cast<size_t>(n));
+    if (n > 0) env->GetByteArrayRegion(descrittori, 0, n, reinterpret_cast<jbyte*>(d.data()));
+    return env->NewStringUTF(uscita()->apriDiretto(fd, d.data(), n).c_str());
+}
+
+JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_usbDirettoChiudi(JNIEnv*, jobject) {
+    ingressoDvs()->chiudi();
+    uscita()->chiudiDiretto();
+}
+
+// [stato (0 spento, 1 in funzione, -1 interrotto), frequenza, uscite, ingressi]
+JNIEXPORT jintArray JNICALL Java_com_toniaudio_djaaay_Motore_usbDirettoStato(JNIEnv* env, jobject) {
+    const std::vector<int> v = uscita()->statoDiretto();
+    jintArray a = env->NewIntArray(4);
+    env->SetIntArrayRegion(a, 0, 4, reinterpret_cast<const jint*>(v.data()));
+    return a;
 }
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_dvsChiudi(JNIEnv*, jobject) { ingressoDvs()->chiudi(); }

@@ -160,6 +160,14 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
                 "Più piccolo = meno ritardo tra dito e suono. Se \"Interruzioni del suono\" cresce mentre suona, scegline uno più grande.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )
+            RigaScelta("Collegamento", listOf("ANDROID", "DIRETTO"), if (app.opzioni.usbDiretto) 1 else 0) {
+                c.usbDiretto(it == 1)
+            }
+            Text(
+                "Diretto = la scheda USB la usa solo DVS, senza Android: per quando Android non vede i suoi ingressi. " +
+                    "Spegnendolo, se la scheda non suona staccala e ricollegala.",
+                color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
+            )
             RigaScelta("Modo", listOf("VELOCE", "COMPATIBILE"), if (app.opzioni.condivisa) 1 else 0) {
                 c.impostaCondivisa(it == 1)
             }
