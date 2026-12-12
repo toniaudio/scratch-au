@@ -1180,9 +1180,12 @@ class Controllore(
             mostra("DVS: $errore")
             return false
         }
-        if (a != dvs.coppia || (dvs.coppiaB >= 0 && b < 0)) {
-            val ingressi = if (scheda.canali > 0) "ha ${scheda.canali} ingressi" else "non apre quegli ingressi"
-            mostra("DVS: ${scheda.nome} $ingressi, va un giradischi solo (ingressi ${testoCoppia(a)})")
+        // avviso: quali ingressi scelti mancano (oltre quelli dichiarati) o non si aprono
+        val persa = if (a != dvs.coppia) dvs.coppia else if (dvs.coppiaB >= 0 && b < 0) dvs.coppiaB else -1
+        if (persa >= 0) {
+            val perche = if (scheda.canali in 1 until 2 * persa + 2) "non ha" else "non apre"
+            mostra("DVS: ${scheda.nome} $perche gli ingressi ${testoCoppia(persa)}: giradischi 1 sugli ingressi ${testoCoppia(a)}" +
+                if (b >= 0) ", giradischi 2 sui ${testoCoppia(b)}" else "")
         }
         dvs.scheda = scheda
         dvs.aperto = true

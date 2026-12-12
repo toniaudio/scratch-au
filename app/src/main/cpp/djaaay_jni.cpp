@@ -263,6 +263,7 @@ public:
             }
             if (stream_->getChannelCount() < servono) {
                 chiudiSenzaLock();
+                if (tentativo < kTentativi - 1) continue;
                 return "la scheda non ha gli ingressi " + std::to_string(servono - 1) + "-" + std::to_string(servono);
             }
             if (stream_->requestStart() != oboe::Result::OK) {
