@@ -115,7 +115,8 @@ void Campionatore::render(float* l, float* r, int frame) {
         const double passo = t->sampleRate / srUscita_;
         double a, n;
         taglio(p, *t, a, n);
-        const bool tagliato = n < static_cast<double>(t->frame());  // dopo la fine c'è altro suono: si sfuma
+        // taglio scelto in EDIT: i giri e le fini sfumano (dopo la fine c'è altro suono, il giro non è quello del file)
+        const bool tagliato = n < static_cast<double>(t->frame()) || a > 0.0;
         const auto fineK = static_cast<int64_t>(n);
         const double sfuma = passo / static_cast<double>(passoUscita_);  // frame della dissolvenza d'uscita
         for (int i = 0; i < frame; ++i) {
@@ -132,9 +133,10 @@ void Campionatore::render(float* l, float* r, int frame) {
             }
             if (v.attiva) {
                 if (tagliato && !v.spegni) {
-                    if (loop && v.pos + passo >= n) {
-                        // giro su un taglio: il pezzo riparte e quello che continua dopo la fine sfuma (niente click)
-                        parti(v, a);
+                    if (loop && v.pos > a && v.pos + sfuma >= n) {
+                        // giro su un taglio: il pezzo riparte un po' prima dell'inizio, così è all'inizio quando quello
+                        // vecchio (che sfuma come coda) arriva alla fine: lunghezza giusta, niente click
+                        parti(v, std::max(0.0, a - (n - v.pos)));
                     } else if (!loop && v.pos + sfuma >= n) {
                         v.spegni = true;  // finisce sfumando sulla fine scelta
                     }
@@ -142,14 +144,14 @@ void Campionatore::render(float* l, float* r, int frame) {
                 const auto k = static_cast<int64_t>(v.pos);
                 const float f = static_cast<float>(v.pos - static_cast<double>(k));
                 // nel loop il campione dopo l'ultimo è il primo: il giro non fa click
-                const int64_t k1 = (loop && k + 1 >= fineK) ? static_cast<int64_t>(a) : k + 1;
+                const int64_t k1 = (loop && !tagliato && k + 1 >= fineK) ? 0 : k + 1;
                 l[i] += (t->campione(k, 0) * (1.0f - f) + t->campione(k1, 0) * f) * v.guadagno;
                 r[i] += (t->campione(k, 1) * (1.0f - f) + t->campione(k1, 1) * f) * v.guadagno;
                 v.pos += passo;
                 if (v.pos >= n) {
                     if (loop && !v.spegni) {
                         v.pos -= n - a;
-                    } else {
+                    } else if (!(tagliato && v.spegni)) {  // in dissolvenza dopo un taglio si legge oltre la fine
                         v.attiva = false;  // finito il suono
                         v.guadagno = 0.0f;
                     }

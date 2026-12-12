@@ -2822,6 +2822,22 @@ static void testCampionatoreEdit() {
     verifica(piccoTra(y, 0.9, 1.0, sr) > 0.3f, "campionatore EDIT: il loop tagliato continua");
     verifica(salto(y) < 3.0f * pendenza, "campionatore EDIT: il giro del loop tagliato non fa click");
     verifica(c.avanzamento(0) >= 0.0f && c.avanzamento(0) <= 1.0f, "campionatore EDIT: avanzamento dentro il pezzo");
+    // loop lungo 0,5…1,0006 s spento a pochi ms dalla fine: sfuma (non si taglia a metà dissolvenza)
+    premi(ComandoCampionatore::Premi);
+    gira(4800);
+    c.fine[0] = 1.0006f;
+    premi(ComandoCampionatore::Premi);
+    gira(static_cast<int>(0.497 * sr));
+    premi(ComandoCampionatore::Premi);
+    y = gira(4800);
+    verifica(salto(y) < 3.0f * pendenza, "campionatore EDIT: loop spento vicino alla fine sfuma");
+    // solo l'inizio tagliato: il giro dalla fine del file al punto scelto non fa click
+    gira(4800);
+    c.inizio[0] = 2.5013f;
+    c.fine[0] = 0.0f;
+    premi(ComandoCampionatore::Premi);
+    y = gira(48000 * 2);
+    verifica(piccoTra(y, 1.5, 2.0, sr) > 0.3f && salto(y) < 3.0f * pendenza, "campionatore EDIT: loop con solo l'inizio tagliato senza click");
     premi(ComandoCampionatore::Premi);
     gira(4800);
     c.fine[0] = 0.0f;  // ripristina: tutto il suono
