@@ -164,7 +164,7 @@ class Controllore(
             return mostra("Collegamento diretto spento: se la scheda non suona, staccala e ricollegala")
         }
         mostra("Collegamento diretto: se Android lo chiede, consenti l'uso della scheda USB")
-        piattaforma.apriUsbDiretto(stato.opzioni.schedaUscita) { errore ->
+        piattaforma.apriUsbDiretto(stato.opzioni.schedaUscita ?: "") { errore ->
             stato.opzioni.usbDiretto = errore.isEmpty()
             salvaOpzioni()
             if (errore.isNotEmpty()) return@apriUsbDiretto mostra("Collegamento diretto: $errore")
