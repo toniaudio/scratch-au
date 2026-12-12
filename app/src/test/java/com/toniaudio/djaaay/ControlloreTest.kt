@@ -755,6 +755,7 @@ class ControlloreTest {
         assertEquals(1f, ponte.deck[0 to ParDeck.DVS])
         // il tempo lo dà il vinile (dal motore): si vede sul fader, e spegnendo il DVS il deck continua così
         ponte.istantanea[7] = 0.05
+        ponte.istantaneaDvs[4] = 1f  // ingresso aperto
         c.aggiornaDaMotore()
         assertEquals(0.05f, stato.deck[0].pitch, 1e-6f)
         c.dvs(0)
