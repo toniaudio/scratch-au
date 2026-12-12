@@ -1001,6 +1001,34 @@ class ControlloreTest {
     }
 
     @Test
+    fun editDelCampionatore() {
+        piattaforma.brani = listOf(branoFinto(5L, "Boom Bap Loop", "", 8))
+        c.caricaCampione(2, piattaforma.brani[0])
+        val pad = stato.campionatore.pad[2]
+        assertEquals(0f to 0f, ponte.tagli[2])  // suono nuovo: tutto
+        c.apriEditCampione(2)
+        assertEquals(2, stato.campionatore.edit)
+        c.campioneTaglio(2, 1.5f, 3f)
+        assertEquals(1.5f to 3f, ponte.tagli[2])
+        c.campioneTaglio(2, 2f, 1f)  // fine prima dell'inizio: 10 ms dopo
+        assertEquals(2f, pad.inizio)
+        assertEquals(2.01f, pad.fine, 1e-4f)
+        c.campioneTaglio(2, -1f, 99f)  // fuori dal suono: da 0 alla fine
+        assertEquals(0f to 0f, ponte.tagli[2])
+        c.campioneTaglio(2, 1f, 2f)
+        c.chiudiEditCampione()
+        assertNull(stato.campionatore.edit)
+        assertTrue(piattaforma.preferenze["campionatore"]!!.contains("5:0:1.0:2.0"))
+        // riaperta l'app: lo stesso suono torna col suo taglio
+        val p2 = PonteFinto()
+        val c2 = Controllore(StatoApp(), p2, piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        c2.aggiornaLibreria()
+        assertEquals(1f to 2f, p2.tagli[2])
+        c.campioneTogli(2)
+        assertEquals(0f to 0f, ponte.tagli[2])
+    }
+
+    @Test
     fun oneDeckECampionatore() {
         carica(1, 120.0, 0.0)
         stato.deck[1].inPlay = true

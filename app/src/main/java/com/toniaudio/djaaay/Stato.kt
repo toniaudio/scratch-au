@@ -283,6 +283,11 @@ class StatoPad {
     var suona by mutableStateOf(false)
     var avanzamento by mutableFloatStateOf(0f)
     var caricamento by mutableStateOf<Float?>(null)
+    // EDIT: il pad suona da `inizio` a `fine` secondi (fine 0 = fino alla fine del suono)
+    var inizio by mutableFloatStateOf(0f)
+    var fine by mutableFloatStateOf(0f)
+    var durata by mutableDoubleStateOf(0.0)
+    var waveform by mutableStateOf<Waveform?>(null)
 }
 
 class StatoCampionatore {
@@ -290,6 +295,7 @@ class StatoCampionatore {
     var modifica by mutableStateOf(false)    // tocco su un pad = menu (cambia suono, modo, togli) invece di suonare
     var scegliPer by mutableStateOf<Int?>(null)  // pad per cui è aperta la libreria
     var menu by mutableStateOf<Int?>(null)       // pad di cui è aperto il menu
+    var edit by mutableStateOf<Int?>(null)       // pad di cui è aperto EDIT (taglio di inizio e fine)
     var volume by mutableFloatStateOf(1f)        // fuori da One Deck (in One Deck c'è il fader del canale B)
 }
 

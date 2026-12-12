@@ -198,6 +198,16 @@ class SchermateTest {
         c.padCampione(2)
     }
 
+    @Test fun editCampione() = foto("11g-sampler-edit") { s, c ->
+        campionatoreFinto(s, c)
+        val pad = s.campionatore.pad[3]
+        pad.durata = 8.0
+        pad.waveform = waveformFinta(8.0, 96.0, 0.1, 7)
+        c.modificaCampionatore()
+        c.apriEditCampione(3)
+        c.campioneTaglio(3, 1.25f, 5.5f)
+    }
+
     @Test fun oneDeckLibreria() = foto("11d-one-deck-libreria") { s, c -> campionatoreFinto(s, c); c.padCampione(4) }
 
     @Test fun mixerCuffie() = foto("12-mixer-cuffie") { s, c ->

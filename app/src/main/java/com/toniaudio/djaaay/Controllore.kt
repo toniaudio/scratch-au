@@ -85,6 +85,7 @@ class Controllore(
     // usati già nell'init (caricaCampionatore): vanno dichiarati prima
     private var campionatoreRipristinato = false
     private val campioniSalvati = arrayOfNulls<Long>(8)
+    private val tagliSalvati = arrayOfNulls<Pair<Float, Float>>(8)  // EDIT della volta prima, finché il suono non torna
     private val caricamenti = arrayOfNulls<Job>(2)
 
     init {
@@ -1580,6 +1581,7 @@ class Controllore(
     fun apriSceltaCampione(i: Int) {
         val camp = stato.campionatore
         camp.menu = null
+        camp.edit = null
         camp.scegliPer = i
         if (!stato.opzioni.unDeck) {  // la libreria del pad è nel pannello del campionatore: si mostra
             stato.vista = 4
@@ -1604,8 +1606,46 @@ class Controllore(
         ponte.campionatore(CmdCampione.TOGLI, i)
         pad.brano = null
         pad.bpm = 0.0
+        pad.waveform = null
+        pad.durata = 0.0
         stato.campionatore.menu = null
+        if (stato.campionatore.edit == i) stato.campionatore.edit = null
+        campioneTaglio(i, 0f, 0f)
+    }
+
+    /** EDIT del pad `i` (dal menu di MODIFICA): taglio di inizio e fine. */
+    fun apriEditCampione(i: Int) {
+        val camp = stato.campionatore
+        if (camp.pad[i].brano == null) return
+        camp.menu = null
+        camp.edit = i
+    }
+
+    fun chiudiEditCampione() {
+        stato.campionatore.edit = null
         salvaCampionatore()
+    }
+
+    /**
+     * EDIT: il pad suona da `inizio` a `fine` secondi (fine 0 o oltre la durata = fino alla fine; almeno 10 ms).
+     * `salva` = false mentre si trascina (si salva alla fine del gesto).
+     */
+    fun campioneTaglio(i: Int, inizio: Float, fine: Float, salva: Boolean = true) {
+        val pad = stato.campionatore.pad[i]
+        val durata = pad.durata.toFloat()
+        var b = if (fine <= 0f || (durata > 0f && fine >= durata)) 0f else fine
+        val a = inizio.coerceIn(0f, if (durata > 0f) maxOf(0f, durata - 0.01f) else Float.MAX_VALUE)
+        if (b != 0f && b < a + 0.01f) b = a + 0.01f
+        pad.inizio = a
+        pad.fine = b
+        ponte.taglioCampione(i, a, b)
+        if (salva) salvaCampionatore()
+    }
+
+    /** EDIT: ▶ ascolta il pad come se lo si suonasse (anche in MODIFICA). */
+    fun ascoltaCampione(i: Int, giu: Boolean) {
+        if (stato.campionatore.pad[i].brano == null) return
+        ponte.campionatore(if (giu) CmdCampione.PREMI else CmdCampione.LASCIA, i)
     }
 
     /** Un brano della libreria va nel pad `i` (decodificato e analizzato come per i deck). */
@@ -1623,8 +1663,13 @@ class Controllore(
                         ponte.campionatore(CmdCampione.MODO, i, pad.modo)
                         pad.brano = brano
                         pad.bpm = c.bpm
+                        pad.durata = c.durata
+                        pad.waveform = c.waveform
                         pad.caricamento = null
-                        salvaCampionatore()
+                        // il taglio salvato vale solo se torna lo stesso suono; un suono nuovo suona tutto
+                        val t = tagliSalvati[i]?.takeIf { campioniSalvati[i] == brano.id }
+                        tagliSalvati[i] = null
+                        campioneTaglio(i, t?.first ?: 0f, t?.second ?: 0f)
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1639,7 +1684,7 @@ class Controllore(
     private fun salvaCampionatore() {
         piattaforma.salvaPreferenza(
             "campionatore",
-            stato.campionatore.pad.joinToString(";") { "${it.brano?.id ?: -1}:${it.modo}" },
+            stato.campionatore.pad.joinToString(";") { "${it.brano?.id ?: -1}:${it.modo}:${it.inizio}:${it.fine}" },
         )
     }
 
@@ -1651,6 +1696,9 @@ class Controllore(
             val modo = parti.getOrNull(1)?.toIntOrNull()?.coerceIn(0, MODI_PAD.size - 1) ?: 0
             stato.campionatore.pad[i].modo = modo
             ponte.campionatore(CmdCampione.MODO, i, modo)
+            val a = parti.getOrNull(2)?.toFloatOrNull()
+            val b = parti.getOrNull(3)?.toFloatOrNull()
+            tagliSalvati[i] = if (a != null && b != null && a.isFinite() && b.isFinite()) a to b else null
         }
     }
 

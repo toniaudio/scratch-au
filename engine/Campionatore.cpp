@@ -8,6 +8,8 @@ namespace djaaay {
 Campionatore::Campionatore() {
     for (int i = 0; i < kPad; ++i) {
         modo[i].store(kUnaVolta);
+        inizio[i].store(0.0f);
+        fine[i].store(0.0f);
         suona_[i].store(false);
         avanzamento_[i].store(0.0f);
     }
@@ -39,17 +41,26 @@ void Campionatore::raccogliTracceVecchie() {
     while (daLiberare_.ricevi(t)) Traccia::rilascia(t);
 }
 
-void Campionatore::parti(Voce& v) {
+void Campionatore::parti(Voce& v, double da) {
     if (v.traccia == nullptr) return;
     // il suono che stava andando sfuma mentre riparte dall'inizio
     if (v.attiva && v.guadagno > 0.0f) {
         v.posCoda = v.pos;
         v.guadagnoCoda = v.guadagno;
     }
-    v.pos = 0.0;
+    v.pos = da;
     v.guadagno = 0.0f;
     v.attiva = true;
     v.spegni = false;
+}
+
+void Campionatore::taglio(int pad, const Traccia& t, double& a, double& b) const {
+    const auto n = static_cast<double>(t.frame());
+    const double sr = t.sampleRate;
+    a = std::clamp(static_cast<double>(inizio[pad].load(std::memory_order_relaxed)) * sr, 0.0, n);
+    b = static_cast<double>(fine[pad].load(std::memory_order_relaxed)) * sr;
+    if (b <= a || b > n) b = n;
+    if (b - a < 0.005 * sr) a = std::max(0.0, b - 0.005 * sr);  // almeno 5 ms
 }
 
 void Campionatore::applica(const ComandoCampionatore& c) {
@@ -59,6 +70,8 @@ void Campionatore::applica(const ComandoCampionatore& c) {
     }
     Voce& v = voci_[c.pad];
     const int m = modo[c.pad].load(std::memory_order_relaxed);
+    double a = 0.0, b = 0.0;
+    if (v.traccia != nullptr) taglio(c.pad, *v.traccia, a, b);
     switch (c.tipo) {
         case ComandoCampionatore::Carica:
         case ComandoCampionatore::Togli:
@@ -73,7 +86,7 @@ void Campionatore::applica(const ComandoCampionatore& c) {
             if (m == kLoopPad && v.attiva && !v.spegni) {
                 v.spegni = true;  // loop acceso: si spegne
             } else {
-                parti(v);
+                parti(v, a);
             }
             break;
         case ComandoCampionatore::Lascia:
@@ -100,7 +113,11 @@ void Campionatore::render(float* l, float* r, int frame) {
         }
         const bool loop = modo[p].load(std::memory_order_relaxed) == kLoopPad;
         const double passo = t->sampleRate / srUscita_;
-        const auto n = static_cast<double>(t->frame());
+        double a, n;
+        taglio(p, *t, a, n);
+        const bool tagliato = n < static_cast<double>(t->frame());  // dopo la fine c'è altro suono: si sfuma
+        const auto fineK = static_cast<int64_t>(n);
+        const double sfuma = passo / static_cast<double>(passoUscita_);  // frame della dissolvenza d'uscita
         for (int i = 0; i < frame; ++i) {
             if (v.attiva) {
                 if (v.spegni) {
@@ -114,16 +131,24 @@ void Campionatore::render(float* l, float* r, int frame) {
                 }
             }
             if (v.attiva) {
+                if (tagliato && !v.spegni) {
+                    if (loop && v.pos + passo >= n) {
+                        // giro su un taglio: il pezzo riparte e quello che continua dopo la fine sfuma (niente click)
+                        parti(v, a);
+                    } else if (!loop && v.pos + sfuma >= n) {
+                        v.spegni = true;  // finisce sfumando sulla fine scelta
+                    }
+                }
                 const auto k = static_cast<int64_t>(v.pos);
                 const float f = static_cast<float>(v.pos - static_cast<double>(k));
                 // nel loop il campione dopo l'ultimo è il primo: il giro non fa click
-                const int64_t k1 = (loop && k + 1 >= t->frame()) ? 0 : k + 1;
+                const int64_t k1 = (loop && k + 1 >= fineK) ? static_cast<int64_t>(a) : k + 1;
                 l[i] += (t->campione(k, 0) * (1.0f - f) + t->campione(k1, 0) * f) * v.guadagno;
                 r[i] += (t->campione(k, 1) * (1.0f - f) + t->campione(k1, 1) * f) * v.guadagno;
                 v.pos += passo;
                 if (v.pos >= n) {
                     if (loop && !v.spegni) {
-                        v.pos -= n;
+                        v.pos -= n - a;
                     } else {
                         v.attiva = false;  // finito il suono
                         v.guadagno = 0.0f;
@@ -139,7 +164,7 @@ void Campionatore::render(float* l, float* r, int frame) {
             }
         }
         suona_[p].store(v.attiva && !v.spegni, std::memory_order_relaxed);
-        avanzamento_[p].store(static_cast<float>(std::clamp(v.pos / n, 0.0, 1.0)), std::memory_order_relaxed);
+        avanzamento_[p].store(static_cast<float>(std::clamp((v.pos - a) / (n - a), 0.0, 1.0)), std::memory_order_relaxed);
     }
 }
 

@@ -70,8 +70,10 @@ fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Mod
         }
         val scegli = camp.scegliPer
         val menu = camp.menu
+        val edit = camp.edit
         if (scegli != null) LibreriaDeck(app, 1, c, Modifier.fillMaxSize(), perCampione = scegli)
         else if (menu != null) MenuPad(app, c, menu, Modifier.fillMaxSize())
+        else if (edit != null) EditPad(app, c, edit, Modifier.fillMaxSize())
     }
 }
 
@@ -180,8 +182,137 @@ private fun MenuPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
             Tasto(Modifier.weight(1f).height(36.dp), onTocco = { c.apriSceltaCampione(i) }) {
                 Etichetta("CAMBIA SUONO", Colori.Testo, 11.sp)
             }
+            if (pad.brano != null) {
+                Tasto(Modifier.weight(1f).height(36.dp), onTocco = { c.apriEditCampione(i) }) {
+                    Etichetta("EDIT", Colori.Testo, 11.sp)
+                }
+            }
             Tasto(Modifier.weight(1f).height(36.dp), onTocco = { c.campioneTogli(i) }) {
                 Etichetta("TOGLI", Colori.Spento, 11.sp)
+            }
+        }
+    }
+}
+
+/** Secondi con due decimali e la virgola: 1,25 s. */
+private fun secondi(t: Float) = String.format(java.util.Locale.ITALY, "%.2f s", t)
+
+/**
+ * EDIT di un pad: la forma d'onda di tutto il suono con le maniglie INIZIO e FINE (si trascina la più vicina al dito, o
+ * si tocca dove metterla), − / + di 10 ms per la precisione, ▶ per sentirlo (tenuto, come il pad), TUTTO = senza taglio.
+ * Il file non cambia: il taglio si salva col pad.
+ */
+@Composable
+private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
+    val pad = app.campionatore.pad[i]
+    val durata = pad.durata.toFloat().coerceAtLeast(0.01f)
+    val fine = if (pad.fine <= 0f) durata else pad.fine
+    val forma = RoundedCornerShape(10.dp)
+    // quale maniglia si muove col dito: 0 = inizio, 1 = fine
+    val presa = androidx.compose.runtime.remember { intArrayOf(0) }
+    fun sposta(x: Float, larghezza: Float, scegli: Boolean, salva: Boolean) {
+        val d = pad.durata.toFloat().coerceAtLeast(0.01f)  // letta qui: il gesto vive più della composizione
+        val t = (x / larghezza).coerceIn(0f, 1f) * d
+        val fineAttuale = if (pad.fine <= 0f) d else pad.fine
+        if (scegli) presa[0] = if (kotlin.math.abs(t - pad.inizio) <= kotlin.math.abs(t - fineAttuale)) 0 else 1
+        if (presa[0] == 0) c.campioneTaglio(i, minOf(t, fineAttuale - 0.01f), pad.fine, salva)
+        else c.campioneTaglio(i, pad.inizio, maxOf(t, pad.inizio + 0.01f), salva)
+    }
+    Column(
+        modifier
+            .background(Color(0xFF10131B), forma)
+            .border(1.dp, Colori.Linea, forma)
+            .pointerInput(Unit) { detectTapGestures { } }  // i tocchi non passano ai pad sotto
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Etichetta("EDIT · PAD ${i + 1}", Colori.Spento, 10.sp)
+            Spacer(Modifier.width(8.dp))
+            Text(pad.brano?.titolo ?: "", color = Colori.Testo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Tasto(
+                Modifier.width(44.dp).height(30.dp), acceso = pad.suona,
+                onPremi = { c.ascoltaCampione(i, true) }, onRilascia = { c.ascoltaCampione(i, false) },
+            ) {
+                Etichetta("▶", if (pad.suona) Colori.Sfondo else Colori.Testo, 12.sp)
+            }
+            Spacer(Modifier.width(6.dp))
+            Tasto(Modifier.width(54.dp).height(30.dp), onTocco = { c.campioneTaglio(i, 0f, 0f) }) {
+                Etichetta("TUTTO", Colori.Spento, 9.sp)
+            }
+            Spacer(Modifier.width(6.dp))
+            Tasto(Modifier.width(54.dp).height(30.dp), onTocco = { c.chiudiEditCampione() }) {
+                Etichetta("FATTO", Colori.Testo, 10.sp)
+            }
+        }
+        Canvas(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(Colori.Sfondo, RoundedCornerShape(6.dp))
+                .pointerInput(i) {
+                    detectTapGestures { o -> sposta(o.x, size.width.toFloat(), scegli = true, salva = true) }
+                }
+                .pointerInput(i) {
+                    androidx.compose.foundation.gestures.detectDragGestures(
+                        onDragStart = { o -> sposta(o.x, size.width.toFloat(), scegli = true, salva = false) },
+                        onDragEnd = { c.campioneTaglio(i, pad.inizio, pad.fine) },
+                        onDragCancel = { c.campioneTaglio(i, pad.inizio, pad.fine) },
+                    ) { cambio, _ -> sposta(cambio.position.x, size.width.toFloat(), scegli = false, salva = false) }
+                },
+        ) {
+            val w = size.width
+            val h = size.height
+            val wf = pad.waveform
+            if (wf != null && wf.livelli.isNotEmpty()) {
+                // il livello più dettagliato con almeno ~1 colonna ogni 2 px
+                var liv = wf.livelli.size - 1
+                while (liv > 0 && wf.colonne(liv - 1) <= w / 2f) liv--
+                val col = wf.colonne(liv)
+                val dati = wf.livelli[liv]
+                val totali = maxOf(col.toDouble(), pad.durata * wf.frequenza / wf.framePerColonna(liv))
+                var x = 0f
+                while (x < w && col > 0) {
+                    val k = (x / w * totali).toInt()
+                    if (k >= col) break
+                    val v = maxOf(dati[k].toInt() and 0xFF, dati[col + k].toInt() and 0xFF, dati[2 * col + k].toInt() and 0xFF) / 255f
+                    drawLine(Colori.Neutro.copy(alpha = 0.7f), Offset(x, h / 2 - v * h / 2), Offset(x, h / 2 + v * h / 2), 1.5f)
+                    x += 2f
+                }
+            }
+            val xa = pad.inizio / durata * w
+            val xb = fine / durata * w
+            // fuori dal taglio: velato
+            drawRect(Color.Black.copy(alpha = 0.65f), Offset.Zero, Size(xa, h))
+            drawRect(Color.Black.copy(alpha = 0.65f), Offset(xb, 0f), Size(w - xb, h))
+            val maniglia = 3.dp.toPx()
+            for (xm in listOf(xa, xb)) {
+                drawRect(Colori.Testo, Offset(xm - maniglia / 2, 0f), Size(maniglia, h))
+                drawRect(Colori.Testo, Offset(xm - 8.dp.toPx(), 0f), Size(16.dp.toPx(), 10.dp.toPx()))
+            }
+            if (pad.suona) {
+                val xp = xa + (xb - xa) * pad.avanzamento
+                drawRect(Colori.Verde, Offset(xp - 1f, 0f), Size(2.dp.toPx(), h))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Etichetta("INIZIO", Colori.Spento, 9.sp)
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio - 0.01f, pad.fine) }) {
+                Etichetta("−", Colori.Testo, 12.sp)
+            }
+            Etichetta(secondi(pad.inizio), Colori.Testo, 10.sp)
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, minOf(pad.inizio + 0.01f, fine - 0.01f), pad.fine) }) {
+                Etichetta("+", Colori.Testo, 12.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            Etichetta("FINE", Colori.Spento, 9.sp)
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio, maxOf(fine - 0.01f, pad.inizio + 0.01f)) }) {
+                Etichetta("−", Colori.Testo, 12.sp)
+            }
+            Etichetta(secondi(fine), Colori.Testo, 10.sp)
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio, fine + 0.01f) }) {
+                Etichetta("+", Colori.Testo, 12.sp)
             }
         }
     }

@@ -70,6 +70,7 @@ object Motore {
 
     /** Campionatore: tipo 0 premi, 1 lascia, 2 togli, 3 modo (valore), 4 ferma tutti. */
     external fun campionatore(tipo: Int, pad: Int, valore: Int)
+    external fun taglioCampione(pad: Int, inizio: Float, fine: Float)
     external fun caricaNelCampionatore(handle: Long, pad: Int)
 
     /** Il motore diventa proprietario del file descriptor e lo chiude sempre. */

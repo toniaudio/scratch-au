@@ -1071,6 +1071,14 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_campionatore(JNIEnv*, jo
     c.invia(k);
 }
 
+// EDIT di un pad: suona da `inizio` a `fine` secondi (fine <= inizio = fino alla fine)
+JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_taglioCampione(JNIEnv*, jobject, jint pad, jfloat inizio, jfloat fine) {
+    if (pad < 0 || pad >= djaaay::Campionatore::kPad) return;
+    djaaay::Campionatore& c = uscita()->motore.campionatore;
+    c.inizio[pad].store(std::max(0.0f, static_cast<float>(inizio)));
+    c.fine[pad].store(std::max(0.0f, static_cast<float>(fine)));
+}
+
 // Un brano caricato va in un pad del campionatore (che prende un suo riferimento)
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_caricaNelCampionatore(JNIEnv*, jobject, jlong h, jint pad) {
     if (h == 0) return;

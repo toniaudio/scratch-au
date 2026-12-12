@@ -43,6 +43,11 @@ class PonteFinto : Ponte {
         campioni += Triple(tipo, pad, valore)
     }
 
+    val tagli = mutableMapOf<Int, Pair<Float, Float>>()
+    override fun taglioCampione(pad: Int, inizio: Float, fine: Float) {
+        tagli[pad] = inizio to fine
+    }
+
     override fun impostaDvs(parametro: Int, valore: Float) {
         dvs[parametro] = valore
     }

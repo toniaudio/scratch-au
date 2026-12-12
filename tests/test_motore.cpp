@@ -2786,6 +2786,52 @@ static void testFxDopoFader() {
     if (senza >= 1e-3f || eco <= 0.02f || xf <= 0.02f) std::printf("     senza %.4f eco %.4f xf %.4f\n", senza, eco, xf);
 }
 
+static void testCampionatoreEdit() {
+    // EDIT: il pad suona solo tra inizio e fine; la fine e il giro del loop sfumano (niente click)
+    const double sr = 48000.0;
+    Campionatore c;
+    c.prepara(sr);
+    c.carica(0, sinusoide(440.0, 3.0, sr, 0.5f));
+    c.inizio[0] = 0.5f;
+    c.fine[0] = 1.0f;
+    auto gira = [&](int frame) {
+        std::vector<float> l(static_cast<size_t>(frame), 0.0f), r(static_cast<size_t>(frame), 0.0f);
+        for (int i = 0; i < frame; i += 256) c.render(l.data() + i, r.data() + i, std::min(256, frame - i));
+        return l;
+    };
+    auto premi = [&](ComandoCampionatore::Tipo t) {
+        ComandoCampionatore k;
+        k.tipo = t;
+        k.pad = 0;
+        c.invia(k);
+    };
+    auto salto = [](const std::vector<float>& y) {
+        float m = 0.0f;
+        for (size_t i = 1; i < y.size(); ++i) m = std::max(m, std::fabs(y[i] - y[i - 1]));
+        return m;
+    };
+    const float pendenza = 0.5f * 2.0f * static_cast<float>(M_PI) * 440.0f / 48000.0f;  // salto massimo della sinusoide
+    premi(ComandoCampionatore::Premi);
+    auto y = gira(48000);
+    verifica(piccoTra(y, 0.05, 0.45, sr) > 0.4f && piccoTra(y, 0.52, 1.0, sr) == 0.0f, "campionatore EDIT: suona solo il pezzo tagliato");
+    verifica(salto(y) < 1.3f * pendenza, "campionatore EDIT: la fine tagliata sfuma (niente click)");
+    c.modo[0] = kLoopPad;
+    c.fine[0] = 0.51477f;  // loop di 6,5 cicli: senza dissolvenza al giro la sinusoide salterebbe di ~1
+    premi(ComandoCampionatore::Premi);
+    y = gira(48000);
+    verifica(piccoTra(y, 0.9, 1.0, sr) > 0.3f, "campionatore EDIT: il loop tagliato continua");
+    verifica(salto(y) < 3.0f * pendenza, "campionatore EDIT: il giro del loop tagliato non fa click");
+    verifica(c.avanzamento(0) >= 0.0f && c.avanzamento(0) <= 1.0f, "campionatore EDIT: avanzamento dentro il pezzo");
+    premi(ComandoCampionatore::Premi);
+    gira(4800);
+    c.fine[0] = 0.0f;  // ripristina: tutto il suono
+    c.inizio[0] = 0.0f;
+    c.modo[0] = kUnaVolta;
+    premi(ComandoCampionatore::Premi);
+    y = gira(48000 * 3 + 4800);
+    verifica(piccoTra(y, 2.8, 2.95, sr) > 0.4f, "campionatore EDIT: ripristinato suona tutto");
+}
+
 int main() {
     testAnticipo();
     testDescrittoriUsb();
@@ -2813,6 +2859,7 @@ int main() {
     testMixerEsterno();
     testFxDopoFader();
     testCampionatore();
+    testCampionatoreEdit();
     testCampionatoreSempre();
     std::printf(errori ? "\n%d ERRORI\n" : "\ntutto ok\n", errori);
     return errori ? EXIT_FAILURE : EXIT_SUCCESS;

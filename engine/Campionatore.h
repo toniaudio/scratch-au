@@ -41,10 +41,12 @@ public:
     void carica(int pad, Traccia* t);    // passa la proprietà della traccia
     void raccogliTracceVecchie();        // libera i suoni sostituiti (thread dell'interfaccia)
     std::atomic<int> modo[kPad];
+    // EDIT: il pad suona solo da `inizio` a `fine` (secondi del suono; fine <= inizio = fino alla fine)
+    std::atomic<float> inizio[kPad], fine[kPad];
 
     // Letture per l'interfaccia
     bool suona(int pad) const { return suona_[pad].load(std::memory_order_relaxed); }
-    float avanzamento(int pad) const { return avanzamento_[pad].load(std::memory_order_relaxed); }  // 0…1
+    float avanzamento(int pad) const { return avanzamento_[pad].load(std::memory_order_relaxed); }  // 0…1 del pezzo tagliato
 
     // Thread audio: SOMMA i pad che suonano a l, r (stereo non interleaved).
     void render(float* l, float* r, int frame);
@@ -68,7 +70,8 @@ private:
         float guadagnoCoda = 0.0f;
     };
     void applica(const ComandoCampionatore& c);
-    void parti(Voce& v);
+    void taglio(int pad, const Traccia& t, double& a, double& b) const;  // in frame del suono
+    void parti(Voce& v, double da);
 
     Coda<ComandoCampionatore, 128> comandi_;
     Coda<Traccia*, 32> daLiberare_;
