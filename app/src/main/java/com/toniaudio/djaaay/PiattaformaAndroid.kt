@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbManager
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -230,7 +232,25 @@ class PiattaformaAndroid(
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val tutti = audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
             .joinToString { "${it.productName} (tipo ${it.type}, n. ${it.id}, ${canaliDi(it)} canali)" }
-        return Motore.diagnostica() + "\n\nTUTTI GLI INGRESSI DI ANDROID\n" + tutti.ifEmpty { "nessuno" }
+        return Motore.diagnostica() + "\n\nTUTTI GLI INGRESSI DI ANDROID\n" + tutti.ifEmpty { "nessuno" } +
+            "\n\nCOSA DICHIARANO LE SCHEDE USB\n" + flussiUsb()
+    }
+
+    // Flussi audio che ogni dispositivo USB dichiara (anche se Android non li usa): dice se la scheda offre un ingresso
+    private fun flussiUsb(): String {
+        val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
+        return usb.deviceList.values.joinToString("\n") { d ->
+            val flussi = (0 until d.interfaceCount).map { d.getInterface(it) }
+                .filter { it.interfaceClass == UsbConstants.USB_CLASS_AUDIO && it.interfaceSubclass == 2 }
+                .mapNotNull { i ->
+                    // l'endpoint dei dati (non quello di "feedback" delle uscite, che va anch'esso verso il telefono)
+                    val e = (0 until i.endpointCount).map { i.getEndpoint(it) }.firstOrNull { (it.attributes shr 4 and 3) != 1 }
+                        ?: return@mapNotNull null
+                    (if (e.direction == UsbConstants.USB_DIR_IN) "ingresso" else "uscita") +
+                        " (interfaccia ${i.id}.${i.alternateSetting}, ${e.maxPacketSize} byte)"
+                }
+            "${d.productName ?: d.deviceName}: " + flussi.joinToString().ifEmpty { "nessun flusso audio" }
+        }.ifEmpty { "nessun dispositivo USB" }
     }
 
     override fun leggiPreferenza(chiave: String): String? = preferenze.getString(chiave, null)
