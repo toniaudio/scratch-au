@@ -441,7 +441,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   rifiutato dal kernel (corretto con il wMaxPacketSize vero), feedback UAC1 non riconosciuto, MIDI che non tornava,
   stato letto senza lock (niente scatti), permesso chiesto due volte. Limiti: solo la prima configurazione USB;
   UAC1 a frequenza continua senza controllo dell'intervallo; il MIDI della scheda non c'è mentre è attivo.
-  NON ancora provato su una scheda vera.
+  Prova dell'utente (12/12) sul Pixel 8a con la Flow 8: FUNZIONA.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
