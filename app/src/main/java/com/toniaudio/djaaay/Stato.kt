@@ -65,13 +65,25 @@ val LUNGHEZZE_ROLL = listOf("1/32", "1/16", "1/8", "1/4", "1/2", "1/1")
 /** I quattro effetti, nello stesso ordine di TipoEffetto in engine/Effetti.h. */
 val EFFETTI = listOf(
     DescrizioneFx("BEAT ECHO", "ECHO", listOf("DRY/WET", "TEMPO")),
-    DescrizioneFx("TAPE", "TAPE", listOf("TEMPO", "FEEDBACK")),
+    DescrizioneFx("TAPE", "TAPE", listOf("QUANTITÀ", "TEMPO")),
     DescrizioneFx("REVERB", "VERB", listOf("DRY/WET", "STANZA")),  // la coda segue la stanza
-    DescrizioneFx("ROLL", "ROLL", listOf("LUNGHEZZA", "TONO")),
+    DescrizioneFx("ROLL", "ROLL", listOf("DRY/WET", "LUNGHEZZA")),
 )
 
 /** Un knob "a scatti": la corsa divisa in `n` parti uguali. */
 fun scatto(v: Float, n: Int): Int = (v * n).toInt().coerceIn(0, n - 1)
+
+/**
+ * Knob 2 del ROLL (macro): nei primi 3/4 della corsa la lunghezza 1/1 → 1/16 a scatti col tono normale, nell'ultimo
+ * quarto 1/32 col tono che sale fino a +12 (salita prima del drop). Dà (indice in LUNGHEZZE_ROLL, param1 del tono).
+ */
+const val INIZIO_SALITA_ROLL = 0.75f
+
+fun macroRoll(v: Float): Pair<Int, Float> {
+    val x = v.coerceIn(0f, 1f)
+    if (x < INIZIO_SALITA_ROLL) return (LUNGHEZZE_ROLL.size - 1 - scatto(x / INIZIO_SALITA_ROLL, LUNGHEZZE_ROLL.size - 1)) to 0.5f
+    return 0 to 0.5f + 0.5f * (x - INIZIO_SALITA_ROLL) / (1f - INIZIO_SALITA_ROLL)
+}
 
 /** Il knob che si trova al centro dello scatto `k` (per mettere il trackpad sul valore giusto). */
 fun centroScatto(k: Int, n: Int): Float = (k + 0.5f) / n
@@ -87,10 +99,12 @@ fun testoFx(tipo: Int, k: Int, v: Float): String {
     val percento = "${(v * 100).roundToInt()}%"
     return when (tipo to k) {
         0 to 1 -> BATTUTE_ECHO[scatto(v, BATTUTE_ECHO.size)]
-        1 to 0 -> "${(0.010 * Math.pow(100.0, v.coerceIn(0f, 1f).toDouble()) * 1000).roundToInt()} ms"  // come secondiTape
+        1 to 1 -> "${(0.010 * Math.pow(100.0, v.coerceIn(0f, 1f).toDouble()) * 1000).roundToInt()} ms"  // come secondiTape
         2 to 1 -> if (v < 0.35f) "piccola" else if (v > 0.65f) "grande" else "media"
-        3 to 0 -> LUNGHEZZE_ROLL[scatto(v, LUNGHEZZE_ROLL.size)]
-        3 to 1 -> semitoniRoll(v).roundToInt().let { if (it == 0) "normale" else if (it > 0) "+$it st" else "$it st" }
+        3 to 1 -> macroRoll(v).let { (k, tono) ->
+            val st = semitoniRoll(tono).roundToInt()
+            LUNGHEZZE_ROLL[k] + if (st > 0) " +$st st" else ""
+        }
         else -> percento
     }
 }
@@ -104,14 +118,14 @@ class StatoFx {
     var tipo by mutableIntStateOf(0)
     val accesi = mutableStateListOf(false, false, false, false)
     val tenuti = mutableStateListOf(false, false, false, false)  // HOLD: resta acceso finché non si ritocca
-    // i due knob di ogni effetto (dove sta il punto sul trackpad): ECHO 35% · 1/4, TAPE 100 ms · 45%,
-    // REVERB 30% · stanza 0,7, ROLL 1/4 · tono normale
-    val knob1 = mutableStateListOf(0.35f, 0.5f, 0.30f, centroScatto(3, LUNGHEZZE_ROLL.size))
-    val knob2 = mutableStateListOf(centroScatto(2, BATTUTE_ECHO.size), 0.45f, 0.7f, 0.5f)
+    // i due knob di ogni effetto (dove sta il punto sul trackpad): ECHO 35% · 1/4, TAPE quantità 50% · 100 ms,
+    // REVERB 30% · stanza 0,7, ROLL 100% · 1/4
+    val knob1 = mutableStateListOf(0.35f, 0.5f, 0.30f, 1f)
+    val knob2 = mutableStateListOf(centroScatto(2, BATTUTE_ECHO.size), 0.5f, 0.7f, INIZIO_SALITA_ROLL * centroScatto(2, LUNGHEZZE_ROLL.size - 1))
     // quello che arriva al motore (Controllore.fxKnob lo ricava dai knob)
-    val dryWet = mutableStateListOf(0.35f, 1f, 0.30f, 1f)
+    val dryWet = mutableStateListOf(0.35f, 0.5f, 0.30f, 1f)
     val param1 = mutableStateListOf(0f, 0.5f, 0.7f, 0.5f)
-    val param2 = mutableStateListOf(0f, 0.45f, 0.5f, 0f)  // TAPE: knob 2 · REVERB: damp · ROLL: al contrario
+    val param2 = mutableStateListOf(0f, 0.5f, 0.5f, 0f)  // TAPE: feedback (= quantità) · REVERB: damp · ROLL: al contrario
     val scelta = mutableStateListOf(2, 0, 0, 3)  // ECHO tempo · – · – · ROLL lunghezza
     val toccati = mutableStateListOf(false, false, false, false)  // un dito sul trackpad dell'effetto
     val spegniAlRilascio = BooleanArray(4)  // acceso da questa pressione: lasciando si spegne

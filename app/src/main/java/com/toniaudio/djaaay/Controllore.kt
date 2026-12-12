@@ -415,19 +415,21 @@ class Controllore(
 
     /**
      * Knob `k` (0 = knob 1, 1 = knob 2) dell'effetto `t` (trackpad: X = knob 1, Y = knob 2; MIDI). Cosa comanda:
-     * BEAT ECHO dry/wet · tempo a scatti, TAPE tempo 10…1000 ms · feedback+filtro, REVERB dry/wet · stanza,
-     * ROLL lunghezza a scatti · tono.
+     * BEAT ECHO dry/wet · tempo a scatti, TAPE quantità (livello + feedback + filtro insieme) · tempo 10…1000 ms,
+     * REVERB dry/wet · stanza, ROLL dry/wet · lunghezza con la salita di tono in fondo (macroRoll).
      */
     fun fxKnob(d: Int, t: Int, k: Int, valore: Float) {
         val fx = stato.deck[d].fx
         val v = valore.coerceIn(0f, 1f)
         if (k == 0) fx.knob1[t] = v else fx.knob2[t] = v
+        fun dw(x: Float) { fx.dryWet[t] = x; ponte.impostaFx(d, ParFx.DRY_WET, t, x) }
+        fun p1(x: Float) { fx.param1[t] = x; ponte.impostaFx(d, ParFx.PARAM1, t, x) }
         when (t * 2 + k) {
-            0, 4 -> { fx.dryWet[t] = v; ponte.impostaFx(d, ParFx.DRY_WET, t, v) }
+            0, 4, 6 -> dw(v)
             1 -> sceltaFx(d, t, scatto(v, BATTUTE_ECHO.size))
-            6 -> sceltaFx(d, t, scatto(v, LUNGHEZZE_ROLL.size))
-            3 -> { fx.param2[t] = v; ponte.impostaFx(d, ParFx.PARAM2, t, v) }
-            else -> { fx.param1[t] = v; ponte.impostaFx(d, ParFx.PARAM1, t, v) }
+            2 -> { dw(v); fx.param2[t] = v; ponte.impostaFx(d, ParFx.PARAM2, t, v) }
+            7 -> macroRoll(v).let { (lung, tono) -> sceltaFx(d, t, lung); p1(tono) }
+            else -> p1(v)  // TAPE tempo, REVERB stanza
         }
     }
 

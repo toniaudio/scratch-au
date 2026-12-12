@@ -36,7 +36,7 @@ public:
 
     // Per tipo (indice TipoEffetto):
     std::atomic<bool> acceso[4];
-    std::atomic<float> dryWet[4];  // ECHO, REVERB e ROLL (il TAPE ha un livello fisso)
+    std::atomic<float> dryWet[4];  // ECHO, REVERB, ROLL · TAPE: livello delle ripetizioni (pieno da 0,5 in su)
     std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza (anche la coda) · ROLL: tono (semitoniRoll)
     std::atomic<float> param2[4];  // TAPE: macro feedback + passa-alto · REVERB: damp
     std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll

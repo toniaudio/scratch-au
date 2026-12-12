@@ -297,7 +297,9 @@ class ControlloreTest {
         assertTrue(fx.accesi[3])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 0)])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 3)])
-        assertEquals(0.9f, fx.param1[3])  // il dito comanda solo il roll (Y = tono)
+        assertEquals(0.9f, fx.knob2[3])  // il dito comanda solo il roll (Y = lunghezza, qui la salita: 1/32 e tono su)
+        assertEquals(0, fx.scelta[3])
+        assertEquals(0.8f, fx.param1[3], 1e-6f)
         assertEquals(0.5f, fx.knob2[0])
         c.fxTrackpadSu(0, 3)
         assertEquals(false, fx.accesi[3])
@@ -374,7 +376,7 @@ class ControlloreTest {
         cc(0, 30, 10)
         cc(0, 30, 0)
         assertEquals(0f, fx.knob1[3])
-        assertEquals(0, fx.scelta[3])
+        assertEquals(0f, fx.dryWet[3])  // knob 1 del roll = dry/wet
     }
 
     @Test
@@ -383,25 +385,28 @@ class ControlloreTest {
         c.fxManopola(1, 1, 0.9f)  // knob 2 dell'echo: 1/1 (indice 4 nel motore)
         assertEquals(4f, ponte.fx[Triple(1, ParFx.SCELTA, 0)])
         c.fxTipo(1, 1)
-        c.fxManopola(1, 1, 0.2f)  // knob 2 del tape: feedback
+        c.fxManopola(1, 0, 0.2f)  // knob 1 del tape: quantità = livello e feedback insieme
         c.fxManopola(1, 2, 0.7f)  // damp: solo il reverb, sul tape non fa niente
         assertEquals(0.9f, stato.deck[1].fx.knob2[0])
         assertEquals(0.2f, stato.deck[1].fx.param2[1])
         assertEquals(0.2f, ponte.fx[Triple(1, ParFx.PARAM2, 1)])
+        assertEquals(0.2f, ponte.fx[Triple(1, ParFx.DRY_WET, 1)])
         carica(1, 100.0, 0.0)
         c.impostaPitch(1, 0.05f)
         c.aggiornaDaMotore()
         assertEquals((0.6 / 1.05).toFloat(), ponte.fx[Triple(1, ParFx.BATTITO, 0)]!!, 1e-5f)
         assertEquals("1/8", testoFx(0, 1, 0f))
         assertEquals("3/16", testoFx(0, 1, 0.3f))
-        assertEquals("10 ms", testoFx(1, 0, 0f))
-        assertEquals("100 ms", testoFx(1, 0, 0.5f))
-        assertEquals("1000 ms", testoFx(1, 0, 1f))
-        assertEquals("1/32", testoFx(3, 0, 0f))
-        assertEquals("1/1", testoFx(3, 0, 1f))
-        assertEquals("-12 st", testoFx(3, 1, 0f))
-        assertEquals("normale", testoFx(3, 1, 0.52f))
-        assertEquals("+12 st", testoFx(3, 1, 1f))
+        assertEquals("10 ms", testoFx(1, 1, 0f))
+        assertEquals("100 ms", testoFx(1, 1, 0.5f))
+        assertEquals("1000 ms", testoFx(1, 1, 1f))
+        assertEquals("50%", testoFx(1, 0, 0.5f))
+        // roll: lunghezza 1/1 → 1/16 nei primi 3/4, poi 1/32 col tono che sale
+        assertEquals("1/1", testoFx(3, 1, 0f))
+        assertEquals("1/4", testoFx(3, 1, 0.375f))
+        assertEquals("1/16", testoFx(3, 1, 0.74f))
+        assertEquals("1/32", testoFx(3, 1, 0.76f))
+        assertEquals("1/32 +12 st", testoFx(3, 1, 1f))
     }
 
     private fun cc(canale: Int, numero: Int, valore: Int) = c.midi(MessaggioMidi(SorgenteMidi(false, canale, numero), valore))
@@ -607,13 +612,16 @@ class ControlloreTest {
         cc(1, 20, 64); assertEquals(64 / 127f, fx.dryWet[0], 1e-6f)            // echo knob 1 = dry/wet
         cc(1, 21, 127); assertEquals(4, fx.scelta[0])                          // echo knob 2 = 1/1
         cc(1, 21, 26); assertEquals(1, fx.scelta[0])                           // 3/16
-        cc(1, 22, 127); assertEquals(1f, ponte.fx[Triple(1, ParFx.PARAM1, 1)]) // tape tempo
-        cc(1, 23, 32); assertEquals(32 / 127f, fx.param2[1], 1e-6f)            // tape feedback
+        cc(1, 22, 32); assertEquals(32 / 127f, fx.param2[1], 1e-6f)            // tape quantità: feedback…
+        assertEquals(32 / 127f, fx.dryWet[1], 1e-6f)                           // …e livello
+        cc(1, 23, 127); assertEquals(1f, ponte.fx[Triple(1, ParFx.PARAM1, 1)]) // tape tempo
         cc(1, 24, 0); assertEquals(0f, fx.dryWet[2])                           // reverb dry/wet
         cc(1, 25, 127); assertEquals(1f, fx.param1[2])                         // reverb stanza
-        cc(1, 26, 0); assertEquals(0, fx.scelta[3])                            // roll 1/32
-        cc(1, 26, 127); assertEquals(5, fx.scelta[3])                          // roll 1/1
-        cc(1, 27, 127); assertEquals(1f, fx.param1[3])                         // roll tono
+        cc(1, 26, 0); assertEquals(0f, fx.dryWet[3])                           // roll dry/wet
+        cc(1, 27, 0); assertEquals(5, fx.scelta[3])                            // roll 1/1
+        assertEquals(0.5f, fx.param1[3])                                       // tono normale
+        cc(1, 27, 127); assertEquals(0, fx.scelta[3])                          // in fondo: 1/32…
+        assertEquals(1f, fx.param1[3])                                         // …e +12
         assertEquals(0, fx.tipo)  // le manopole non cambiano l'effetto scelto
     }
 
@@ -769,13 +777,13 @@ class ControlloreTest {
 
     @Test
     fun trackpadFxToccoHoldERitocco() {
-        c.fxTipo(0, 1)  // TAPE: X = tempo, Y = feedback
+        c.fxTipo(0, 1)  // TAPE: X = quantità, Y = tempo
         c.fxTrackpadGiu(0, 1, 0.3f, 0.8f)
         assertTrue(stato.deck[0].fx.acceso)
-        assertEquals(0.3f, stato.deck[0].fx.param1[1])
-        assertEquals(0.8f, stato.deck[0].fx.param2[1])
+        assertEquals(0.3f, stato.deck[0].fx.param2[1])
+        assertEquals(0.8f, stato.deck[0].fx.param1[1])
         c.fxTrackpadSposta(0, 1, 0.6f, 0.2f)
-        assertEquals(0.6f, ponte.fx[Triple(0, ParFx.PARAM1, 1)])
+        assertEquals(0.2f, ponte.fx[Triple(0, ParFx.PARAM1, 1)])
         c.fxTrackpadSu(0, 1)  // dito alzato: si spegne (il motore lascia la coda)
         assertEquals(false, stato.deck[0].fx.acceso)
         // hold: secondo dito, poi si alzano tutte e due
@@ -790,11 +798,12 @@ class ControlloreTest {
         assertTrue(stato.deck[0].fx.acceso)
         c.fxTrackpadSu(0, 1)
         assertEquals(false, stato.deck[0].fx.acceso)
-        // ROLL: X = lunghezza, Y = passa-alto
+        // ROLL: X = dry/wet, Y = lunghezza (1/4 a 0,375)
         c.fxTipo(0, 3)
-        c.fxTrackpadGiu(0, 3, 1f, 0.95f)
-        assertEquals(0.95f, stato.deck[0].fx.param1[3])
-        assertEquals(5, stato.deck[0].fx.scelta[3])
+        c.fxTrackpadGiu(0, 3, 0.6f, 0.375f)
+        assertEquals(0.6f, stato.deck[0].fx.dryWet[3])
+        assertEquals(3, stato.deck[0].fx.scelta[3])
+        assertEquals(0.5f, stato.deck[0].fx.param1[3])
         assertTrue(stato.deck[0].fx.acceso)
         c.fxTrackpadSu(0, 3)
         assertEquals(false, stato.deck[0].fx.acceso)

@@ -42,9 +42,9 @@ float Effetto::Linea::leggi(const std::vector<float>& b, double ritardo) const {
 
 Effetto::Effetto() {
     // come StatoFx nell'app (che li manda comunque all'avvio)
-    const float dw[4] = {0.35f, 1.0f, 0.30f, 1.0f};
+    const float dw[4] = {0.35f, 0.5f, 0.30f, 1.0f};
     const float p1[4] = {0.0f, 0.5f, 0.7f, 0.5f};   // TAPE 100 ms · stanza · ROLL tono normale
-    const float p2[4] = {0.0f, 0.45f, 0.5f, 0.0f};
+    const float p2[4] = {0.0f, 0.5f, 0.5f, 0.0f};
     const int sc[4] = {2, 0, 0, 3};  // ECHO 1/4 · – · – · ROLL 1/4
     for (int t = 0; t < 4; ++t) {
         acceso[t].store(false);
@@ -353,9 +353,11 @@ void Effetto::pezzo(float* l, float* r, int n) {
                     dubHp_[ch].imposta(30.0f * std::pow(2.0f, 5.5f * macroDub_), 0.7f, sr);  // 30 Hz … 1,4 kHz
                     dubLp_[ch].imposta(7000.0f, 0.7f, sr);  // il nastro non ha gli alti più acuti
                 }
-                constexpr float kLivello = 0.7f;
+                constexpr float kLivello = 0.7f;  // ripetizioni a −3 dB con la quantità da metà in su
                 for (int i = 0; i < n; ++i) {
                     m = verso(m, bersaglio, kRampa_);
+                    wet = verso(wet, w[kDub], kRampa_);
+                    const float livello = kLivello * std::min(1.0f, 2.0f * wet);
                     macroDub_ = verso(macroDub_, p2[kDub], kRampa_);
                     // il tempo segue il knob piano (~0,25 s) e mai più veloce di 0,8 campioni per campione (lettura
                     // a velocità 0,2…1,8: il tono scivola fino a ~−2,3 / +0,85 ottave), senza scatti anche coi 128 passi
@@ -373,8 +375,8 @@ void Effetto::pezzo(float* l, float* r, int n) {
                     dubHp_[1].processa(r[i] * m + std::tanh(fb * dr), lp, hp);
                     dubLp_[1].processa(hp, fr, scarto);
                     dub_.avanza(fl, fr);
-                    wL_[i] += dl * kLivello;
-                    wR_[i] += dr * kLivello;
+                    wL_[i] += dl * livello;
+                    wR_[i] += dr * livello;
                     picco = std::max(picco, std::fabs(dl) + std::fabs(dr));
                 }
                 break;

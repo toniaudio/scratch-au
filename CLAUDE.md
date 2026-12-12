@@ -321,7 +321,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   barra CODA tolta, richiesta dell'utente), entrata 300 Hz–7 kHz; DAMP solo da MIDI generico.
   ROLL (l'utente ha preferito quello di prima dopo il confronto audio): knob 1 lunghezza 1/32…1/1 a scatti, knob 2
   tono ±12 st (`semitoniRoll`, zona morta al centro), incrocio fino a 10 ms; al contrario da FX_PARAM2; dry/wet nel
-  motore ma per ora senza comando (da decidere con l'utente: SHIFT + knob, tasto tenuto + knob o manopola in più).
+  motore. POI (12/12, "macro", scelta dell'utente): ROLL knob 1 = dry/wet, knob 2 = `macroRoll` (primi 3/4 della
+  corsa lunghezza 1/1 → 1/16 a scatti col tono normale, ultimo quarto 1/32 col tono che sale a +12: salita prima del
+  drop); TAPE knob 1 = QUANTITÀ (dryWet = livello delle ripetizioni, pieno da 0,5, + param2 feedback/passa-alto
+  insieme), knob 2 = tempo 10…1000 ms. Tasti: on/off a tempo (il roll cattura l'istante, le code svaniscono).
   Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,
   FX_PARAM2 = damp / roll al contrario, FX_TEMPO = non usato: le assegnazioni salvate valgono ancora).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

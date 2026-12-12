@@ -1581,6 +1581,23 @@ static void testEffetti() {
         // (L e R hanno ritardi un po' diversi: la media dei due canali è meno di 0,7)
         verifica(rapporto[0] > 0.3f && std::fabs(rapporto[1] - rapporto[0]) < 0.02f, testo);
     }
+    {  // TAPE: quantità a zero = niente ripetizioni, a metà già piene
+        float eco[2];
+        int k = 0;
+        for (const float q : {0.0f, 0.5f}) {
+            Effetto e;
+            e.prepara(sr);
+            e.param1[kDub] = 0.5f;
+            e.dryWet[kDub] = q;
+            e.param2[kDub] = q;
+            e.acceso[kDub] = true;
+            std::vector<float> in(static_cast<size_t>(sr), 0.0f);
+            for (size_t i = 2400; i < 2400 + 960; ++i) in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 1000.0 * static_cast<double>(i) / sr));
+            const auto y = passaEffetto(e, in, [](size_t) {});
+            eco[k++] = piccoTra(y, 0.15, 0.18, sr);
+        }
+        verifica(eco[0] < 1e-4f && eco[1] > 0.1f, "tape: quantità 0 = niente eco, a metà eco piena");
+    }
     {  // TAPE al massimo del knob 2 (feedback 95%): coda lunghissima ma limitata dalla saturazione
         Effetto e;
         e.prepara(sr);
