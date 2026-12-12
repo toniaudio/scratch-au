@@ -103,7 +103,7 @@ private:
         oboe::AudioStreamBuilder b;
         b.setDirection(oboe::Direction::Output)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-            ->setSharingMode(condivisa_ ? oboe::SharingMode::Shared : oboe::SharingMode::Exclusive)
+            ->setSharingMode(oboe::SharingMode::Exclusive)
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(canali_)
             ->setChannelConversionAllowed(canali_ == 2)  // a 4 canali servono proprio 4 uscite vere
@@ -250,21 +250,6 @@ public:
 
     int canaliAperti() const { return canaliAperti_.load(); }
 
-    // Col DVS l'uscita va in condiviso: uscita esclusiva (MMAP) + ingresso sulla stessa scheda USB faceva
-    // scollegare e ricollegare la Flow 8 di continuo (registro dell'utente, 12/12).
-    // shortcut: resta condivisa anche dopo aver spento il DVS (fino al riavvio dell'app), basta così per ora.
-    void usaCondivisa() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (condivisa_) return;
-        condivisa_ = true;
-        if (!stream_ || stream_->getSharingMode() != oboe::SharingMode::Exclusive) return;
-        if (!apriSenzaLock()) {  // scheda sparita nel frattempo: stereo sull'uscita di Android
-            canali_ = 2;
-            deviceId_ = 0;
-            apriSenzaLock();
-        }
-    }
-
     djaaay::Motore motore;
 
 private:
@@ -283,7 +268,6 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
     int multiplo_ = 2;
-    bool condivisa_ = false;  // con l'ingresso DVS aperto
     int canali_ = 2;    // 4 = pre-ascolto sulla scheda (master 1-2, cuffie 3-4)
     int deviceId_ = 0;  // 0 = uscita scelta da Android
     std::atomic<int> canaliAperti_{2};
@@ -372,7 +356,6 @@ private:
         canali_ = canali;
         coppiaA_ = a;
         coppiaB_ = giradischi2;
-        uscita()->usaCondivisa();  // prima di leggere la frequenza: l'uscita può essersi riaperta
         const int sr = uscita()->sampleRate();
         if (sr <= 0) return "l'audio di uscita non è attivo";
         a = std::max(0, a);

@@ -382,8 +382,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   esclusiva che non si apre → condivisa. Flow 8 vista anche come MIDI: normale, nessun problema. In attesa del registro.
   Registro dell'utente: la Flow 8 si scollega e ricollega (numero di dispositivo nuovo) ~1 s dopo l'apertura
   dell'ingresso, con l'uscita in esclusivo (MMAP); la riapertura dell'ingresso finiva sul microfono del telefono (id 21).
-  Ora: con il DVS l'uscita passa in condiviso (`Uscita::usaCondivisa`, resta così fino al riavvio dell'app) e
-  l'ingresso aperto su un dispositivo diverso da quello chiesto si rifiuta ("la scheda non c'è più").
+  Provato: uscita in condiviso col DVS → la Flow si scollega lo stesso (anche senza hub) e il ritardo saliva a 104 ms:
+  TOLTO (uscita di nuovo esclusiva). Resta: l'ingresso aperto su un dispositivo diverso da quello chiesto si rifiuta.
+  Conclusione: aprire la cattura sulla Flow 8 la fa scollegare (~0,8 s), esclusivo o condiviso. Test chiesto
+  all'utente: registrare dalla Flow con un'altra app (Registratore del Pixel); se si stacca anche lì è Flow/Android.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
