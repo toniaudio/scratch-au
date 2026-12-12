@@ -398,6 +398,12 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   `multiploRichiesto_`, cresce di un burst a ogni interruzione fino a max(16, 2×minimo) burst, scende solo cambiando
   l'opzione), MMAP/burst/capacità nel registro e nella diagnostica, righe "INTERRUZIONI" nel registro. Revisione: gara
   rara su `Timecode::impostaTipo` (interfaccia + prepara) → mutex.
+  Diagnostica dell'utente: a 4 canali (pre-ascolto/mixer esterno) Android apre la strada LENTA (niente MMAP, burst 960 =
+  20 ms, buffer 1920, ~121 ms) dove ci sono le interruzioni (picco 140%); a 2 canali MMAP pulito. Ora in quel caso
+  (`!MMAP && burst >= 256`) **calcolo in anticipo**: un thread nostro (nice −19) fa `motore.render` a pezzi da 96 frame
+  in `engine/Anticipo.h` (anello SPSC) fino a max(2 burst, buffer) + ½ burst, riempito prima della partenza; il callback
+  copia soltanto (blocchi vuoti contati in diagnostica). DVS in quel modo ~30 ms meno pronto. Flow 8 dopo il riavvio:
+  Android non elenca più il suo ingresso ("Ingressi: nessuno") → da capire se djay lo vede.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

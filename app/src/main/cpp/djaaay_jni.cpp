@@ -13,11 +13,15 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <sys/resource.h>
 
 #include <unistd.h>
 
 #include "Analisi.h"
+#include "Anticipo.h"
 #include "Motore.h"
 
 namespace {
@@ -72,6 +76,13 @@ void chiudiIngressoDvs();  // definita sotto IngressoDvs
 
 class Uscita : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
+    ~Uscita() {  // a fine processo un thread ancora attaccato farebbe terminare male
+        if (produttore_.joinable()) {
+            calcola_ = false;
+            produttore_.join();
+        }
+    }
+
     bool apri() {
         std::lock_guard<std::mutex> lock(mutex_);
         // già in funzione (es. l'Activity è stata ricreata): non si riapre, la musica non si interrompe
@@ -140,6 +151,18 @@ private:
         // il flusso non è ancora partito: si può preparare il motore senza disturbare il thread audio
         motore.prepara(stream_->getSampleRate());
         caricoPicco_.store(0.0f);
+        // strada lenta di Android (niente MMAP, blocchi grandi: succede a 4 canali sulla scheda USB): il suono lo
+        // calcola un thread nostro a piccoli pezzi, in anticipo; il callback copia soltanto (niente click per un picco)
+        anticipoAttivo_ = !oboe::OboeExtensions::isMMapUsed(stream_.get()) && burst >= 256;
+        if (anticipoAttivo_) {
+            // Android può chiedere tutto il buffer di fila (2 burst alla partenza o dopo un ritardo): + mezzo burst
+            obiettivo_ = std::max(2 * burst, stream_->getBufferSizeInFrames()) + burst / 2;
+            anticipo_.prepara(std::max(4 * burst, stream_->getBufferCapacityInFrames()), stream_->getChannelCount());
+            riempi(obiettivo_);  // pieno prima della partenza
+            calcola_ = true;
+            produttore_ = std::thread([this] { produci(); });
+            registro().scrivi("USCITA: calcolo in anticipo di %d frame (thread nostro)", obiettivo_);
+        }
         __android_log_print(ANDROID_LOG_INFO, kTag, "audio %d Hz, %d canali, burst %d", stream_->getSampleRate(),
                             stream_->getChannelCount(), stream_->getFramesPerBurst());
         return stream_->requestStart() == oboe::Result::OK;
@@ -185,14 +208,14 @@ public:
                 ? std::to_string(static_cast<int>(motore.registratore.secondi())) + " s, frame persi " +
                       std::to_string(motore.registratore.framePersi())
                 : "spenta";
-        char testo[512];
+        char testo[768];
         std::snprintf(testo, sizeof testo,
                       "Frequenza: %d Hz\n"
                       "Buffer: %d frame = %.1f ms (minimo %d × burst %d, cresce da solo se si interrompe)\n"
                       "Ritardo totale stimato: %s\n"
                       "Interruzioni del suono: %s\n"
                       "Carico audio: %.0f%% (picco %.0f%%)\n"
-                      "Modo: %s, %s, MMAP %s\n"
+                      "Modo: %s, %s, MMAP %s%s\n"
                       "Keylock deck A: %s\n"
                       "REC: %s",
                       sr, buffer, 1000.0 * buffer / sr, multiplo_, burst, testoLatenza.c_str(), testoXrun.c_str(),
@@ -200,6 +223,7 @@ public:
                       stream_->getAudioApi() == oboe::AudioApi::AAudio ? "AAudio" : "OpenSL ES",
                       stream_->getSharingMode() == oboe::SharingMode::Exclusive ? "esclusivo" : "condiviso",
                       oboe::OboeExtensions::isMMapUsed(stream_.get()) ? "sì" : "no",
+                      anticipoAttivo_ ? (", calcolo in anticipo (blocchi vuoti " + std::to_string(anticipo_.vuoti()) + (prioritaOk_ ? ", priorità audio" : ", priorità normale") + ")").c_str() : "",
                       !motore.deck[0].keylock.load() ? "spento" : motore.deck[0].keylockInUso() ? "in uso" : "acceso, in attesa",
                       testoRec.c_str());
         return std::string(testo) + "\n\nREGISTRO\n" + registro().testo();
@@ -241,6 +265,10 @@ public:
     }
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* dati, int32_t frame) override {
+        if (anticipoAttivo_) {  // il calcolo lo fa il thread produttore
+            anticipo_.leggi(static_cast<float*>(dati), frame);
+            return oboe::DataCallbackResult::Continue;
+        }
         const auto inizio = std::chrono::steady_clock::now();
         if (tuner_) {
             const int m = multiploRichiesto_.load(std::memory_order_relaxed);
@@ -290,6 +318,37 @@ private:
             stream_.reset();
         }
         tuner_.reset();  // dopo la chiusura: il thread audio non lo usa più
+        if (produttore_.joinable()) {  // anche se Android ha già chiuso il flusso (onErrorAfterClose)
+            calcola_ = false;
+            produttore_.join();
+        }
+        anticipoAttivo_ = false;
+    }
+
+    // Thread produttore: tiene l'anello pieno fino all'obiettivo, a pezzi piccoli (un picco di calcolo si assorbe).
+    void produci() {
+        // come THREAD_PRIORITY_URGENT_AUDIO (concesso alle app); qui niente registro: lo scrive chi apre
+        prioritaOk_ = setpriority(PRIO_PROCESS, gettid(), -19) == 0;
+        while (calcola_.load(std::memory_order_relaxed)) {
+            if (anticipo_.pieni() < obiettivo_) riempi(obiettivo_);
+            else std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+
+    void riempi(int fino) {
+        constexpr int kPezzo = 96;
+        float buf[kPezzo * 8];
+        const int canali = anticipo_.canali();
+        const int sr = std::max(1, static_cast<int>(motore.sampleRate()));
+        while (anticipo_.pieni() < fino) {
+            const auto inizio = std::chrono::steady_clock::now();
+            motore.render(buf, kPezzo, canali);
+            anticipo_.scrivi(buf, kPezzo);
+            const double usato = std::chrono::duration<double>(std::chrono::steady_clock::now() - inizio).count();
+            const float carico = static_cast<float>(usato * sr / kPezzo);
+            caricoUltimo_.store(carico, std::memory_order_relaxed);
+            if (carico > caricoPicco_.load(std::memory_order_relaxed)) caricoPicco_.store(carico, std::memory_order_relaxed);
+        }
     }
 
     std::shared_ptr<oboe::AudioStream> stream_;
@@ -305,6 +364,12 @@ private:
     bool tonoCaricato_ = false;
     std::atomic<float> caricoUltimo_{0.0f};
     std::atomic<float> caricoPicco_{0.0f};
+    djaaay::Anticipo anticipo_;
+    bool anticipoAttivo_ = false;  // scritto solo a flusso fermo
+    int obiettivo_ = 0;
+    std::atomic<bool> calcola_{false};
+    std::atomic<bool> prioritaOk_{false};
+    std::thread produttore_;
 };
 
 Uscita* uscita() {

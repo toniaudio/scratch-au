@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Analisi.h"
+#include "Anticipo.h"
 #include "Motore.h"
 
 using namespace djaaay;
@@ -343,6 +344,22 @@ static void testAntiAliasing() {
     std::snprintf(testo, sizeof testo, "scratch veloce: acuti ripiegati quasi spariti (%.3f su 0,5)", picco);
     verifica(picco < 0.08f, testo);
     d.invia(cmd(ComandoDeck::ToccoFine));
+}
+
+// Anello del calcolo in anticipo: ordine, limite di capacità, silenzio (contato) quando manca suono.
+static void testAnticipo() {
+    Anticipo a;
+    a.prepara(8, 2);
+    float in[20], out[20];
+    for (int i = 0; i < 20; ++i) in[i] = static_cast<float>(i + 1);
+    verifica(a.scrivi(in, 10) == 8 && a.pieni() == 8, "anticipo: si scrive solo fino alla capacità");
+    a.leggi(out, 5);
+    verifica(out[0] == 1 && out[9] == 10 && a.pieni() == 3 && a.vuoti() == 0, "anticipo: lettura in ordine");
+    verifica(a.scrivi(in + 16, 2) == 2, "anticipo: dopo la lettura c'è di nuovo posto");
+    a.leggi(out, 6);  // 3 + 2 frame veri (anche oltre il giro dell'anello), poi 1 di silenzio
+    verifica(out[0] == 11 && out[5] == 16 && out[6] == 17 && out[9] == 20 && out[10] == 0 && out[11] == 0 &&
+                 a.vuoti() == 1 && a.pieni() == 0,
+             "anticipo: giro dell'anello e silenzio quando manca suono");
 }
 
 static void testMixer() {
@@ -2654,6 +2671,7 @@ static void testCampionatoreSempre() {
 }
 
 int main() {
+    testAnticipo();
     testDeck();
     testCueLoop();
     testRevisione();
