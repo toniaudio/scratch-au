@@ -103,10 +103,11 @@ private:
         chiudiSenzaLock();
         oboe::AudioStreamBuilder b;
         b.setDirection(oboe::Direction::Output)
+            ->setAudioApi(oboe::AudioApi::AAudio)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
             ->setSharingMode(oboe::SharingMode::Exclusive)
             ->setFormat(oboe::AudioFormat::Float)
-            ->setChannelCount(canali_)
+            ->setChannelCount(canali_)  // frequenza non impostata: quella nativa (48 kHz), niente conversione
             ->setChannelConversionAllowed(canali_ == 2)  // a 4 canali servono proprio 4 uscite vere
             ->setDataCallback(this)
             ->setErrorCallback(this);
@@ -124,7 +125,17 @@ private:
         }
         registro().scrivi("USCITA aperta: %s (chiesto dispositivo %d)", descrivi(stream_.get()).c_str(), deviceId_);
         stream_->setPerformanceHintEnabled(true);  // il sistema tiene la CPU pronta per il thread audio (meno click)
-        applicaBuffer();
+        // buffer che cresce di un burst a ogni interruzione (LatencyTuner, nel thread audio); minimo = scelta delle opzioni
+        const int burst = stream_->getFramesPerBurst();
+        tuner_ = std::make_unique<oboe::LatencyTuner>(
+            *stream_, std::min(stream_->getBufferCapacityInFrames(), std::max(16, multiplo_ * 2) * burst));
+        multiploApplicato_ = -1;  // il thread audio applica il minimo appena parte
+        xrunVisti_ = 0;
+        registro().scrivi("USCITA %s, %s, MMAP %s, burst %d, buffer %d, capacità %d",
+                          stream_->getAudioApi() == oboe::AudioApi::AAudio ? "AAudio" : "OpenSL ES",
+                          stream_->getPerformanceMode() == oboe::PerformanceMode::LowLatency ? "bassa latenza" : "latenza normale",
+                          oboe::OboeExtensions::isMMapUsed(stream_.get()) ? "sì" : "no", burst,
+                          stream_->getBufferSizeInFrames(), stream_->getBufferCapacityInFrames());
         canaliAperti_.store(stream_->getChannelCount());
         // il flusso non è ancora partito: si può preparare il motore senza disturbare il thread audio
         motore.prepara(stream_->getSampleRate());
@@ -149,7 +160,7 @@ public:
     void impostaBuffer(int multiplo) {
         std::lock_guard<std::mutex> lock(mutex_);
         multiplo_ = std::clamp(multiplo, 1, 8);
-        applicaBuffer();
+        multiploRichiesto_.store(multiplo_);
     }
 
     std::string diagnostica() {
@@ -164,6 +175,11 @@ public:
         const std::string testoLatenza =
             latenza ? std::to_string(static_cast<int>(std::lround(latenza.value()))) + " ms" : "non disponibile";
         const std::string testoXrun = xrun ? std::to_string(xrun.value()) : "non disponibile";
+        if (xrun && xrun.value() > xrunVisti_) {
+            registro().scrivi("INTERRUZIONI: %d (buffer ora %d frame, carico picco %.0f%%)", xrun.value(), buffer,
+                              100.0f * caricoPicco_.load());
+            xrunVisti_ = xrun.value();
+        }
         const std::string testoRec =
             motore.registratore.attiva()
                 ? std::to_string(static_cast<int>(motore.registratore.secondi())) + " s, frame persi " +
@@ -172,17 +188,18 @@ public:
         char testo[512];
         std::snprintf(testo, sizeof testo,
                       "Frequenza: %d Hz\n"
-                      "Buffer: %d frame (%d × %d) = %.1f ms\n"
+                      "Buffer: %d frame = %.1f ms (minimo %d × burst %d, cresce da solo se si interrompe)\n"
                       "Ritardo totale stimato: %s\n"
                       "Interruzioni del suono: %s\n"
                       "Carico audio: %.0f%% (picco %.0f%%)\n"
-                      "Modo: %s, %s\n"
+                      "Modo: %s, %s, MMAP %s\n"
                       "Keylock deck A: %s\n"
                       "REC: %s",
-                      sr, buffer, multiplo_, burst, 1000.0 * buffer / sr, testoLatenza.c_str(), testoXrun.c_str(),
+                      sr, buffer, 1000.0 * buffer / sr, multiplo_, burst, testoLatenza.c_str(), testoXrun.c_str(),
                       100.0f * caricoUltimo_.load(), 100.0f * caricoPicco_.exchange(0.0f),
                       stream_->getAudioApi() == oboe::AudioApi::AAudio ? "AAudio" : "OpenSL ES",
                       stream_->getSharingMode() == oboe::SharingMode::Exclusive ? "esclusivo" : "condiviso",
+                      oboe::OboeExtensions::isMMapUsed(stream_.get()) ? "sì" : "no",
                       !motore.deck[0].keylock.load() ? "spento" : motore.deck[0].keylockInUso() ? "in uso" : "acceso, in attesa",
                       testoRec.c_str());
         return std::string(testo) + "\n\nREGISTRO\n" + registro().testo();
@@ -225,6 +242,15 @@ public:
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* dati, int32_t frame) override {
         const auto inizio = std::chrono::steady_clock::now();
+        if (tuner_) {
+            const int m = multiploRichiesto_.load(std::memory_order_relaxed);
+            if (m != multiploApplicato_) {  // nuovo minimo dalle opzioni: il tuner riparte da lì
+                multiploApplicato_ = m;
+                tuner_->setMinimumBufferSize(m * s->getFramesPerBurst());
+                tuner_->requestReset();
+            }
+            tuner_->tune();
+        }
         motore.render(static_cast<float*>(dati), frame, s->getChannelCount());
         // carico = tempo di calcolo / durata del blocco (vicino al 100% il suono si interrompe)
         const double usato = std::chrono::duration<double>(std::chrono::steady_clock::now() - inizio).count();
@@ -263,15 +289,16 @@ private:
             stream_->close();
             stream_.reset();
         }
-    }
-
-    void applicaBuffer() {
-        if (stream_) stream_->setBufferSizeInFrames(stream_->getFramesPerBurst() * multiplo_);
+        tuner_.reset();  // dopo la chiusura: il thread audio non lo usa più
     }
 
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
     int multiplo_ = 2;
+    std::atomic<int> multiploRichiesto_{2};
+    int multiploApplicato_ = -1;  // solo thread audio (e apertura, a flusso fermo)
+    std::unique_ptr<oboe::LatencyTuner> tuner_;
+    int32_t xrunVisti_ = 0;       // per scrivere nel registro le interruzioni nuove (diagnostica, thread dell'interfaccia)
     int canali_ = 2;    // 4 = pre-ascolto sulla scheda (master 1-2, cuffie 3-4)
     int deviceId_ = 0;  // 0 = uscita scelta da Android
     std::atomic<int> canaliAperti_{2};
