@@ -450,7 +450,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   FX "echo out" (scelta dell'utente: code che continuano): col mixer interno ECHO/TAPE/REVERB stanno DOPO fader e
   crossfader (`Mixer::canali` → mandate → `Mixer::somma`; `Effetto::render(…, insert, mandate)`): abbassando il fader la
   traccia sparisce e le code svaniscono da sole; il ROLL resta prima del mixer (legato al fader). L'effetto non passa
-  più da EQ/filtro del canale e non si sente in cuffia (come le Beat FX dei mixer). Mixer esterno: come prima.
+  più da EQ/filtro del canale, non si sente in cuffia e non entra nel meter del canale (solo nel master), come le
+  Beat FX dei mixer. Mixer esterno: come prima.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

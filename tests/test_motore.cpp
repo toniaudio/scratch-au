@@ -2105,6 +2105,16 @@ static void testTimecode() {
         verifica(giusti == contati && errore < 0.15f, "dvs: scratch avanti/indietro seguito (verso sempre giusto, errore < 0,15)");
         if (errore >= 0.15f) std::printf("     errore massimo %.3f\n", errore);
     }
+    {  // disco lento (0,1×) coi canali sbilanciati: velocità ferma (il tremolio si sentiva "metallico")
+        Timecode tc;
+        tc.prepara(sr);
+        std::vector<float> l, r;
+        timecodeSintetico(serato, sr, 2.0, 100000.0, [](double) { return 0.1; }, l, r, 1.0, 0.3f, 1.15f);
+        const auto o = leggiTc(tc, l, r);
+        const float s = scartoMassimo(o.vel, 0.8, 2.0, sr, 0.1f);
+        verifica(s < 0.003f, "dvs: a 0,1× la velocità trema meno del 3%");
+        if (s >= 0.003f) std::printf("     scarto %.4f\n", s);
+    }
     {  // solo sbilanciati (canali al posto giusto): Calibra non deve peggiorare la qualità
         Timecode tc;
         tc.prepara(sr);
