@@ -422,7 +422,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   Non è bastato (ingressi ancora assenti sul Pixel, anche con DVS chiuso). Su un Samsung A41 la stessa app vede
   l'ingresso della Flow (tipo 11, 10 canali); lì l'uscita è condivisa, MMAP no, burst 960, ~179 ms. Ipotesi
   dell'utente: sul Pixel l'esclusivo MMAP nasconde gli ingressi → Opzioni › Audio › **Modo VELOCE / COMPATIBILE**
-  (`Opzioni.condivisa`, salvata in v[12], JNI `impostaCondivisa`: uscita Shared, si riapre subito). Da provare.
+  (`Opzioni.condivisa`, salvata in v[12], JNI `impostaCondivisa`: uscita Shared, si riapre subito). Sul Pixel restava
+  MMAP sì (MMAP condiviso) → in compatibile anche `OboeExtensions::setMMapEnabled(false)` (per tutto il processo). Da provare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

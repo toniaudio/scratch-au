@@ -112,6 +112,10 @@ public:
 private:
     bool apriSenzaLock() {
         chiudiSenzaLock();
+        // compatibile = niente MMAP nemmeno condiviso (vale per tutto il processo, anche l'ingresso DVS): sul Pixel
+        // "condiviso" usava ancora MMAP
+        const int32_t mmap = oboe::OboeExtensions::setMMapEnabled(!condivisa_);
+        if (condivisa_) registro().scrivi("USCITA MMAP spento: %s", mmap == 0 ? "ok" : "non concesso da Android");
         oboe::AudioStreamBuilder b;
         b.setDirection(oboe::Direction::Output)
             ->setAudioApi(oboe::AudioApi::AAudio)
