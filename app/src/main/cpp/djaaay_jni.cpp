@@ -123,6 +123,7 @@ private:
             return false;
         }
         registro().scrivi("USCITA aperta: %s (chiesto dispositivo %d)", descrivi(stream_.get()).c_str(), deviceId_);
+        stream_->setPerformanceHintEnabled(true);  // il sistema tiene la CPU pronta per il thread audio (meno click)
         applicaBuffer();
         canaliAperti_.store(stream_->getChannelCount());
         // il flusso non è ancora partito: si può preparare il motore senza disturbare il thread audio

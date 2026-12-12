@@ -388,8 +388,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   all'utente: registrare dalla Flow con un'altra app (Registratore del Pixel); se si stacca anche lì è Flow/Android.
   Terza prova (12/12): telefono RIPARTITO durante il giro di distacchi, dopo non vede più la scheda per il DVS; click.
   Ora: TOLTE tutte le riaperture automatiche dell'ingresso (nativo e app): se si chiude da solo il DVS si spegne e lo
-  dice ("Tocca DVS per riprovare"). Diagnostica + "SCHEDE VISTE" (uscite USB, ingressi, permesso). (`setPerformanceHintEnabled`
-  non c'è in Oboe 1.9.0: servirebbe aggiornare Oboe.) Il Registratore del Pixel usa il microfono:
+  dice ("Tocca DVS per riprovare"). Diagnostica + "SCHEDE VISTE" (uscite USB, ingressi, permesso). Oboe 1.9.0 → 1.11.2 (scelta
+  dell'utente) e `stream_->setPerformanceHintEnabled(true)` sull'uscita (sta su AudioStream, non sul builder). Il Registratore del Pixel usa il microfono:
   test non valido.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
