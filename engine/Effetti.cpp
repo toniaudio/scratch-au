@@ -61,6 +61,8 @@ void Effetto::prepara(double sampleRate) {
     incrocioMin_ = std::max(8, static_cast<int>(0.001 * sampleRate));
     incrocioMax_ = std::max(incrocioMin_, static_cast<int>(0.010 * sampleRate));
     coeffLpEco_ = std::exp(-2.0f * kPi * 9000.0f / sr);
+    kAttaccoTetto_ = coeffSmooth(0.003f, sr);
+    kRilascioTetto_ = coeffSmooth(0.3f, sr);
 
     const int linea = static_cast<int>(kLinea * sampleRate) + 8;
     eco_.prepara(linea);
@@ -142,6 +144,10 @@ void Effetto::svuota(int e) {
                 std::fill(a.b.begin(), a.b.end(), 0.0f);
                 a.i = 0;
             }
+        revHp_.azzera();
+        revLp_.azzera();
+        invTraccia_ = invCoda_ = 0.0f;
+        tettoRev_ = 1.0f;
     }
 }
 
@@ -343,17 +349,36 @@ void Effetto::pezzo(float* l, float* r, int n) {
                 for (int ch = 0; ch < 2; ++ch)
                     for (int k = 0; k < 8; ++k)
                         lunghezze[ch][k] = std::max(1, static_cast<int>(static_cast<float>(pettini_[ch][k].base) * stanza_));
+                // Volume: la potenza di 8 pettini con rumore bianco è 8 / (1 − feedback²): normalizzata, così a DRY/WET
+                // pieno la coda sta sotto la traccia qualunque sia la CODA. Entrata solo 220 Hz…7 kHz: più naturale.
+                const float sr = static_cast<float>(sr_);
+                revHp_.imposta(220.0f, 0.6f, sr);
+                revLp_.imposta(7000.0f, 0.6f, sr);
+                const float entrata = 0.6f / std::sqrt(8.0f / (1.0f - feedback * feedback));
+                // gli inviluppi calano come la coda (RT60 dal pettine medio): una coda normale non viene schiacciata
+                const float rt60 = -3.0f * (1350.0f / 44100.0f) * stanza_ / std::log10(feedback);
+                const float cala = std::exp(-6.9078f / (rt60 * sr));
+                constexpr float kTetto = 0.7f;  // la coda resta almeno 3 dB sotto la traccia
                 for (int i = 0; i < n; ++i) {
                     m = verso(m, bersaglio, kRampa_);
                     wet = verso(wet, w[kReverb], kRampa_);
-                    const float in = (l[i] + r[i]) * 0.015f * m;
+                    float lp, hp, x, scarto;
+                    revHp_.processa(0.5f * (l[i] + r[i]), lp, hp);
+                    revLp_.processa(hp, x, scarto);
+                    const float in = x * entrata * m;
                     float out[2] = {0.0f, 0.0f};
                     for (int ch = 0; ch < 2; ++ch) {
                         for (int k = 0; k < 8; ++k) out[ch] += pettini_[ch][k].processa(in, lunghezze[ch][k], feedback, smorza);
                         for (auto& a : passaTutto_[ch]) out[ch] = a.processa(out[ch]);
                     }
-                    wL_[i] += out[0] * 3.0f * wet;
-                    wR_[i] += out[1] * 3.0f * wet;
+                    const float cl = out[0] * wet, cr = out[1] * wet;
+                    // tetto: la traccia è quella del deck (anche a effetto spento: la coda può arrivare al suo livello)
+                    invTraccia_ = std::max(std::max(std::fabs(l[i]), std::fabs(r[i])), invTraccia_ * cala);
+                    invCoda_ = std::max(std::max(std::fabs(cl), std::fabs(cr)), invCoda_ * cala);
+                    const float tetto = invCoda_ > kTetto * invTraccia_ ? kTetto * invTraccia_ / invCoda_ : 1.0f;
+                    tettoRev_ = verso(tettoRev_, tetto, tetto < tettoRev_ ? kAttaccoTetto_ : kRilascioTetto_);
+                    wL_[i] += cl * tettoRev_;
+                    wR_[i] += cr * tettoRev_;
                     picco = std::max(picco, std::fabs(out[0]) + std::fabs(out[1]));
                 }
                 break;

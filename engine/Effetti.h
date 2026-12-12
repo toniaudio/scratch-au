@@ -119,6 +119,10 @@ private:
     Pettine pettini_[2][8];
     PassaTutto passaTutto_[2][4];
     float stanza_ = 1.0f;
+    // entrata filtrata (niente bassi che rimbombano, niente alti metallici) e tetto: la coda non supera mai la traccia
+    FiltroSVF revHp_, revLp_;
+    float invTraccia_ = 0.0f, invCoda_ = 0.0f, tettoRev_ = 1.0f;
+    float kAttaccoTetto_ = 0.0f, kRilascioTetto_ = 0.0f;
     // ROLL: ripete l'ultimo pezzo del deck (registrato di continuo). Due voci: a ogni salto (ripartenza a tempo o
     // giro del pezzo) quella vecchia sfuma mentre entra la nuova, a potenza costante: niente click né buchi.
     struct VoceRoll {

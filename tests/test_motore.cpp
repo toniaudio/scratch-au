@@ -1515,6 +1515,36 @@ static void testEffetti() {
         const float a = piccoTra(y, 0.15, 0.35, sr), b = piccoTra(y, 2.5, 3.0, sr);
         verifica(tuttiFiniti(y) && a > 1e-3f && b < a * 0.1f, "reverb: coda che si spegne");
     }
+    {  // REVERB al massimo (DRY/WET pieno, stanza grande, coda lunga) su basso + cassa: mai più forte della traccia
+        std::vector<float> in(static_cast<size_t>(6 * sr), 0.0f);
+        uint32_t x = 1;
+        for (size_t i = 0; i < static_cast<size_t>(4 * sr); ++i) {
+            const double t = static_cast<double>(i) / sr, b = std::fmod(t, 0.5);
+            x = x * 1664525u + 1013904223u;
+            in[i] = static_cast<float>(0.35 * std::sin(2 * M_PI * 55 * t) + 0.5 * std::exp(-b * 25) * std::sin(2 * M_PI * 60 * b) +
+                                       0.05 * (static_cast<float>(x >> 8) / 8388608.0f - 1.0f));
+        }
+        for (int coda = 0; coda < kNumCode; ++coda) {
+            Effetto e;
+            e.prepara(sr);
+            e.param1[kReverb] = 1.0f;
+            e.param2[kReverb] = 0.0f;
+            e.scelta[kReverb] = coda;
+            e.dryWet[kReverb] = 1.0f;
+            e.acceso[kReverb] = true;
+            const auto y = passaEffetto(e, in, [](size_t) {});
+            std::vector<float> coda_(y.size());
+            for (size_t i = 0; i < y.size(); ++i) coda_[i] = y[i] - in[i];
+            double ec = 0, et = 0;
+            for (size_t i = static_cast<size_t>(1 * sr); i < static_cast<size_t>(4 * sr); ++i) {
+                ec += coda_[i] * coda_[i];
+                et += in[i] * in[i];
+            }
+            verifica(tuttiFiniti(y) && piccoTra(coda_, 0.0, 4.0, sr) <= piccoTra(in, 0.0, 4.0, sr) &&
+                         std::sqrt(ec / et) < 0.7, "reverb: la coda non supera mai la traccia");
+            verifica(piccoTra(coda_, 4.1, 4.4, sr) > 1e-3f, "reverb: finita la traccia la coda continua");
+        }
+    }
     // rumore deterministico: ogni pezzo è diverso, così si vede da dove viene il suono
     auto rumore = [&](double secondi, uint32_t x) {
         std::vector<float> v(static_cast<size_t>(secondi * sr));

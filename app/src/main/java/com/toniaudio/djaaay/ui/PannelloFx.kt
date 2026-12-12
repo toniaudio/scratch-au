@@ -25,11 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,15 +91,60 @@ private fun UnitaFx(app: StatoApp, d: Int, c: Controllore, modifier: Modifier, g
             }
         }
         Etichetta("${descr.nome} · ${descr.titoloRiga}", Colori.Spento, if (grande) 10.sp else 6.5.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (grande) 6.dp else 2.dp)) {
-            descr.voci.forEachIndexed { k, voce ->
-                val scelta = descr.indici[k] == fx.scelta[t]
-                Tasto(Modifier.weight(1f).height(alto), acceso = scelta, onTocco = { c.fxScelta(d, k) }) {
-                    Text(
-                        voce, color = if (scelta) Colori.Sfondo else Colori.Spento, fontSize = if (grande) 12.sp else 7.5.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip,
-                    )
+        Assegnabile(app, c, AzioneMidi.FX_TEMPO, d, Modifier.fillMaxWidth()) {
+            BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(d, it) }
+        }
+    }
+}
+
+/**
+ * Barra lineare della riga in basso (tempo, coda, lunghezza): una tacca per voce con la scritta sopra; si tocca o si
+ * trascina e il pomello va alla voce più vicina (come un potenziometro a scatti, comandabile dal MIDI con FX_TEMPO).
+ */
+@Composable
+private fun BarraVoci(voci: List<String>, scelta: Int, grande: Boolean, onScegli: (Int) -> Unit) {
+    val scegli by rememberUpdatedState(onScegli)
+    val n = voci.size
+    Column(
+        Modifier.fillMaxWidth().pointerInput(n) {
+            awaitEachGesture {
+                val giu = awaitFirstDown()
+                var ultima = -1
+                fun daX(x: Float) {
+                    val k = (x / size.width * n).toInt().coerceIn(0, n - 1)
+                    if (k != ultima) { ultima = k; scegli(k) }
                 }
+                daX(giu.position.x)
+                do {
+                    val e = awaitPointerEvent()
+                    val p = e.changes.firstOrNull { it.id == giu.id } ?: break
+                    daX(p.position.x)
+                    p.consume()
+                } while (p.pressed)
+            }
+        },
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            voci.forEachIndexed { k, voce ->
+                Text(
+                    voce, Modifier.weight(1f), color = if (k == scelta) Colori.Testo else Colori.Spento,
+                    fontSize = if (grande) 11.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    overflow = TextOverflow.Clip, textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Canvas(Modifier.fillMaxWidth().height(if (grande) 16.dp else 10.dp)) {
+            val cy = size.height / 2
+            val passo = size.width / n
+            fun x(k: Int) = passo * (k + 0.5f)
+            val spessore = (if (grande) 3 else 2).dp.toPx()
+            drawLine(Colori.Linea, Offset(x(0), cy), Offset(x(n - 1), cy), spessore, StrokeCap.Round)
+            for (k in 0 until n) drawLine(Colori.Linea, Offset(x(k), cy - spessore * 1.6f), Offset(x(k), cy + spessore * 1.6f), spessore * 0.6f)
+            if (scelta >= 0) {
+                drawLine(Colori.Neutro, Offset(x(0), cy), Offset(x(scelta), cy), spessore, StrokeCap.Round)
+                val r = size.height * 0.42f
+                drawCircle(Color.Black.copy(alpha = 0.5f), r + 0.5.dp.toPx(), Offset(x(scelta), cy + 1.dp.toPx()))
+                drawCircle(Color.White, r, Offset(x(scelta), cy))
             }
         }
     }

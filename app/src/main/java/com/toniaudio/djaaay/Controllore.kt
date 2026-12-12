@@ -831,6 +831,8 @@ class Controllore(
             AzioneMidi.FX_DRY_WET -> fxManopola(d, 0, v)
             AzioneMidi.FX_PARAM1 -> fxManopola(d, 1, v)
             AzioneMidi.FX_PARAM2 -> fxManopola(d, 2, v)
+            // potenziometro: la corsa divisa in parti uguali, una per voce della riga (come la barra)
+            AzioneMidi.FX_TEMPO -> fxScelta(d, (v * EFFETTI[stato.deck[d].fx.tipo].voci.size).toInt())
             AzioneMidi.MIX_CUFFIE -> mixCuffie(v)
             AzioneMidi.VOLUME_CUFFIE -> volumeCuffie(v)
             // FX: suona finché il tasto è premuto (come il trackpad); i tasti degli effetti scelgono anche l'effetto

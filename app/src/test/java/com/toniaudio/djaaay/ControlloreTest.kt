@@ -549,6 +549,22 @@ class ControlloreTest {
     }
 
     @Test
+    fun barraDelTempoFxDaPotenziometro() {
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(false, 0, 12), AzioneMidi.FX_TEMPO, 0)
+        val fx = stato.deck[0].fx
+        // ECHO: 1/8 1/4 1/2 1 2 → indici 0 1 2 4 5, la corsa divisa in 5 parti uguali
+        cc(0, 12, 0); assertEquals(0, fx.scelta[0])
+        cc(0, 12, 64); assertEquals(2, fx.scelta[0])
+        cc(0, 12, 90); assertEquals(4, fx.scelta[0])
+        cc(0, 12, 127); assertEquals(5, fx.scelta[0])
+        // vale per l'effetto scelto: REVERB = coda corta / media / lunga
+        c.fxTipo(0, 2)
+        cc(0, 12, 0); assertEquals(0, fx.scelta[2])
+        cc(0, 12, 127); assertEquals(2, fx.scelta[2])
+        assertEquals(5, fx.scelta[0])
+    }
+
+    @Test
     fun mappatureSalvateEsportateEImportate() {
         c.learnScegli(AzioneMidi.PLAY, 0)
         nota(31, 127)
