@@ -7,7 +7,9 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -22,6 +24,49 @@ namespace {
 
 const char* kTag = "DVS";
 
+// Registro degli eventi audio (aperture, chiusure, errori) mostrato in Opzioni › Audio › Diagnostica: serve a capire
+// cosa fa la scheda dell'utente. Mai dal thread audio (solo aperture e callback d'errore).
+class Registro {
+public:
+    void scrivi(const char* formato, ...) {
+        char riga[256];
+        const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - inizio_).count();
+        const int n = std::snprintf(riga, sizeof riga, "%7.1f s  ", t);
+        va_list args;
+        va_start(args, formato);
+        std::vsnprintf(riga + n, sizeof riga - static_cast<size_t>(n), formato, args);
+        va_end(args);
+        __android_log_print(ANDROID_LOG_INFO, kTag, "%s", riga);
+        std::lock_guard<std::mutex> lock(mutex_);
+        righe_.emplace_back(riga);
+        if (righe_.size() > 30) righe_.pop_front();
+    }
+    std::string testo() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::string t;
+        for (const auto& r : righe_) t += r + "\n";
+        return t;
+    }
+
+private:
+    std::mutex mutex_;
+    std::deque<std::string> righe_;
+    const std::chrono::steady_clock::time_point inizio_ = std::chrono::steady_clock::now();
+};
+
+Registro& registro() {
+    static Registro r;
+    return r;
+}
+
+// "id 12, 48000 Hz, 2 can., condiviso, AAudio" del flusso aperto
+std::string descrivi(oboe::AudioStream* s) {
+    char t[160];
+    std::snprintf(t, sizeof t, "dispositivo %d, %d Hz, %d canali, %s", s->getDeviceId(), s->getSampleRate(),
+                  s->getChannelCount(), s->getSharingMode() == oboe::SharingMode::Exclusive ? "esclusivo" : "condiviso");
+    return t;
+}
+
 void riapriIngressoDvs();  // dopo la riapertura dell'uscita (definita sotto IngressoDvs)
 
 class Uscita : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
@@ -34,18 +79,21 @@ public:
     }
 
     // Pre-ascolto: con `attiva` l'uscita si apre a 4 canali sulla scheda `deviceId` (master 1-2, cuffie 3-4).
-    // Restituisce "" se va, altrimenti il problema (e si torna all'uscita stereo normale).
+    // Senza, stereo su `deviceId` (0 = quella di Android). Restituisce "" se va, altrimenti il problema
+    // (e si torna all'uscita stereo normale).
     std::string impostaCuffie(bool attiva, int deviceId) {
         std::lock_guard<std::mutex> lock(mutex_);
         chiudiSenzaLock();
         canali_ = attiva ? 4 : 2;
-        deviceId_ = attiva ? deviceId : 0;
+        deviceId_ = deviceId;
         if (apriSenzaLock() && stream_->getChannelCount() >= canali_) return "";
         std::string errore = attiva ? "la scheda non ha 4 uscite (o non si apre a 4 canali)" : "l'audio non si apre";
         chiudiSenzaLock();
-        canali_ = 2;
-        deviceId_ = 0;
-        apriSenzaLock();
+        canali_ = 2;  // stereo sulla stessa scheda; se non si apre nemmeno così, quella di Android
+        if (!apriSenzaLock() && deviceId_ != 0) {
+            deviceId_ = 0;
+            apriSenzaLock();
+        }
         return errore;
     }
 
@@ -62,12 +110,18 @@ private:
             ->setDataCallback(this)
             ->setErrorCallback(this);
         if (deviceId_ > 0) b.setDeviceId(deviceId_);
-        const oboe::Result r = b.openStream(stream_);
+        oboe::Result r = b.openStream(stream_);
+        if (r != oboe::Result::OK) {  // alcune schede USB non accettano l'esclusivo: si riprova in condiviso
+            registro().scrivi("USCITA esclusiva non si apre: %s, provo condivisa", oboe::convertToText(r));
+            b.setSharingMode(oboe::SharingMode::Shared);
+            r = b.openStream(stream_);
+        }
         if (r != oboe::Result::OK) {
-            __android_log_print(ANDROID_LOG_ERROR, kTag, "apertura audio fallita: %s", oboe::convertToText(r));
+            registro().scrivi("USCITA non si apre (dispositivo %d, %d canali): %s", deviceId_, canali_, oboe::convertToText(r));
             stream_.reset();
             return false;
         }
+        registro().scrivi("USCITA aperta: %s (chiesto dispositivo %d)", descrivi(stream_.get()).c_str(), deviceId_);
         applicaBuffer();
         canaliAperti_.store(stream_->getChannelCount());
         // il flusso non è ancora partito: si può preparare il motore senza disturbare il thread audio
@@ -99,7 +153,7 @@ public:
     std::string diagnostica() {
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto& d : motore.deck) d.raccogliTracceVecchie();  // libera i brani sostituiti
-        if (!stream_) return "Audio non aperto";
+        if (!stream_) return "Audio non aperto\n\nREGISTRO\n" + registro().testo();
         const int sr = stream_->getSampleRate();
         const int burst = stream_->getFramesPerBurst();
         const int buffer = stream_->getBufferSizeInFrames();
@@ -129,7 +183,7 @@ public:
                       stream_->getSharingMode() == oboe::SharingMode::Exclusive ? "esclusivo" : "condiviso",
                       !motore.deck[0].keylock.load() ? "spento" : motore.deck[0].keylockInUso() ? "in uso" : "acceso, in attesa",
                       testoRec.c_str());
-        return testo;
+        return std::string(testo) + "\n\nREGISTRO\n" + registro().testo();
     }
 
     // Brano di prova: 8 secondi di La a 440 Hz nel deck A, in loop (8 s = numero intero di periodi, niente salti)
@@ -180,6 +234,7 @@ public:
 
     // Cuffie/altoparlante/scheda USB cambiati: Oboe ha già chiuso il flusso, lo riapriamo sul nuovo dispositivo
     void onErrorAfterClose(oboe::AudioStream* chiuso, oboe::Result errore) override {
+        registro().scrivi("USCITA chiusa da Android: %s", oboe::convertToText(errore));
         if (errore != oboe::Result::ErrorDisconnected) return;
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -241,6 +296,7 @@ public:
 
     void chiudi() {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (stream_) registro().scrivi("INGRESSO chiuso dall'app");
         chiudiSenzaLock();
     }
 
@@ -282,7 +338,7 @@ public:
         if (!lock.owns_lock() || stream_.get() != chiuso) return;
         stream_.reset();
         errore_ = oboe::convertToText(r);
-        __android_log_print(ANDROID_LOG_WARN, kTag, "ingresso DVS chiuso: %s", errore_.c_str());
+        registro().scrivi("INGRESSO chiuso da Android: %s (riaperture di fila %d)", errore_.c_str(), riaperture_);
         const auto adesso = std::chrono::steady_clock::now();
         if (adesso - ultimaRiapertura_ > std::chrono::seconds(10)) riaperture_ = 0;
         if (r != oboe::Result::ErrorDisconnected || riaperture_ >= 3) return;
@@ -326,16 +382,20 @@ private:
             if (deviceId > 0) b.setDeviceId(deviceId);
             const oboe::Result r = b.openStream(stream_);
             if (r != oboe::Result::OK) {
+                registro().scrivi("INGRESSO non si apre (dispositivo %d, %d canali, %d Hz): %s", deviceId,
+                                  tentativo == 0 ? std::max(servono, canali) : servono, sr, oboe::convertToText(r));
                 stream_.reset();
                 if (tentativo == kTentativi - 1) return std::string("la scheda non si apre (") + oboe::convertToText(r) + ")";
                 continue;
             }
+            registro().scrivi("INGRESSO aperto: %s (servono %d canali)", descrivi(stream_.get()).c_str(), servono);
             if (stream_->getChannelCount() < servono) {
                 chiudiSenzaLock();
                 if (tentativo < kTentativi - 1) continue;
                 return "la scheda non ha gli ingressi " + std::to_string(servono - 1) + "-" + std::to_string(servono);
             }
-            if (stream_->requestStart() != oboe::Result::OK) {
+            if (const oboe::Result avvio = stream_->requestStart(); avvio != oboe::Result::OK) {
+                registro().scrivi("INGRESSO non parte: %s", oboe::convertToText(avvio));
                 chiudiSenzaLock();
                 if (tentativo == kTentativi - 1) return "la scheda non parte";
                 continue;

@@ -1211,6 +1211,8 @@ class Controllore(
     fun dvsAggiornaSchede() {
         // pre-ascolto scelto ma senza scheda: appena ne arriva una si riprova
         if (stato.opzioni.cuffie && !stato.cuffieAttive) attivaCuffie(true, silenzioso = true)
+        // uscita stereo (mixer interno) sulla scheda USB scelta, non dove la manda Android; si riapre solo se cambia
+        if (!stato.cuffieAttive) apriStereo()
         stato.opzioni.schedeUscita = piattaforma.schedeUscita()
         val dvs = stato.dvs
         dvs.schede = if (piattaforma.haPermessoIngresso()) piattaforma.schedeIngresso() else emptyList()
@@ -1432,17 +1434,32 @@ class Controllore(
         stato.opzioni.schedaUscita = s.nome
         piattaforma.salvaPreferenza("uscitaScheda", s.nome)
         if (stato.cuffieAttive) {
-            piattaforma.apriCuffie(false, 0)
+            apriStereo(forza = true)
             stato.cuffieAttive = false
             attivaCuffie(true)
-        }
+        } else apriStereo()
+    }
+
+    private var uscitaStereo = 0  // scheda su cui è aperta l'uscita stereo (0 = quella di Android)
+
+    /** Uscita stereo sulla scheda USB scelta nelle opzioni, altrimenti la prima; senza schede quella di Android. */
+    private fun apriStereo(forza: Boolean = false) {
+        val schede = piattaforma.schedeUscita()
+        val id = (schede.firstOrNull { it.nome == stato.opzioni.schedaUscita } ?: schede.firstOrNull())?.id ?: 0
+        if (!forza && id == uscitaStereo) return
+        uscitaStereo = id
+        // scheda staccata: il motore è già tornato da solo sull'uscita di Android
+        if (!forza && id == 0) return
+        piattaforma.apriCuffie(false, id)
     }
 
     /** Scheda a 4 uscite: master sulle 1-2 e cuffie sulle 3-4, o (mixer esterno) deck A sulle 1-2 e deck B sulle 3-4. */
     fun attivaCuffie(acceso: Boolean, silenzioso: Boolean = false) {
         if (!acceso) {
             stato.opzioni.cuffie = false
-            if (stato.cuffieAttive) piattaforma.apriCuffie(false, 0)
+            // si torna in stereo sulla scheda USB scelta (non lasciarlo decidere ad Android: col mixer interno
+            // l'utente non sentiva niente dalla scheda)
+            if (stato.cuffieAttive) apriStereo(forza = true)
             stato.cuffieAttive = false
             return salvaOpzioni()
         }

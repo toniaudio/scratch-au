@@ -936,7 +936,17 @@ class ControlloreTest {
         // di nuovo interno: uscita stereo
         c.mixerEsterno(false)
         assertEquals(0f, ponte.mixer[ParMixer.ESTERNO to 0])
-        assertEquals(false to 0, piattaforma.cuffie)
+        assertEquals(false to 9, piattaforma.cuffie)  // stereo sulla scheda USB, non dove decide Android
+        // scheda staccata e riattaccata: l'uscita stereo torna sulla scheda
+        piattaforma.schedeUscita = emptyList()
+        c.dvsAggiornaSchede()
+        piattaforma.cuffie = null
+        piattaforma.schedeUscita = listOf(SchedaAudio(9, "Behringer UMC404HD", 4, true))
+        c.dvsAggiornaSchede()
+        assertEquals(false to 9, piattaforma.cuffie)
+        piattaforma.cuffie = null
+        c.dvsAggiornaSchede()  // niente di cambiato: non si riapre
+        assertEquals(null, piattaforma.cuffie)
         // scheda scollegata: si torna al mixer interno
         c.mixerEsterno(true)
         ponte.istantanea[36] = 2.0

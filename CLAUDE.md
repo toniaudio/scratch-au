@@ -375,6 +375,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   spegnimento immediato (Android toglie e rimette); l'app aspetta 60 fotogrammi (~1 s) con l'ingresso chiuso prima di
   riprovare; `aperto()` guarda anche lo stato del flusso; quando l'uscita si riapre da sola (`Uscita::onErrorAfterClose`)
   si riapre anche l'ingresso DVS (`riapriIngressoDvs`, la frequenza può essere cambiata).
+  Seconda prova (12/12): "continua così e poi lo disattiva" + col mixer INTERNO nessun suono dalla Flow 8 (esterno sì).
+  Ora: **registro eventi audio** (`Registro` nel JNI, ultime 30 righe: aperture/chiusure/errori di uscita e ingresso,
+  mai dal thread audio) in coda a Opzioni › Audio › DIAGNOSTICA, con tasto **COPIA** (da incollare in chat). Uscita
+  stereo (mixer interno) aperta sulla scheda USB scelta (`apriStereo`, `uscitaStereo`; prima: dove decideva Android);
+  esclusiva che non si apre → condivisa. Flow 8 vista anche come MIDI: normale, nessun problema. In attesa del registro.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

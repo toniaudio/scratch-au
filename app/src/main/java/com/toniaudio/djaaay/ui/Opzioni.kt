@@ -3,6 +3,8 @@ package com.toniaudio.djaaay.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -182,8 +184,21 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
             )
             if (!app.opzioni.mixerEsterno) PreAscolto(app, c)
         }
-        Column(Modifier.weight(1f)) {
-            Titolo("DIAGNOSTICA")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            val appunti = LocalClipboardManager.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Titolo("DIAGNOSTICA")
+                // da incollare in chat: aperture, chiusure ed errori della scheda audio
+                Text(
+                    "COPIA", color = Colori.Testo, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp).pointerInput(Unit) {
+                        detectTapGestures {
+                            appunti.setText(AnnotatedString(app.diagnostica))
+                            c.mostra("Diagnostica copiata")
+                        }
+                    },
+                )
+            }
             Text(app.diagnostica, color = Colori.Spento, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
     }
