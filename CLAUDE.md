@@ -452,6 +452,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   traccia sparisce e le code svaniscono da sole; il ROLL resta prima del mixer (legato al fader). L'effetto non passa
   più da EQ/filtro del canale, non si sente in cuffia e non entra nel meter del canale (solo nel master), come le
   Beat FX dei mixer. Mixer esterno: come prima.
+- **EDIT del campionatore** (12/12, richiesta dell'utente): MODIFICA › pad › EDIT = forma d'onda del suono con maniglie
+  INIZIO/FINE (trascinare o toccare: si muove la più vicina), − / + 10 ms, ▶ tenuto, TUTTO, FATTO. Motore:
+  `Campionatore::inizio/fine` (secondi, fine 0 = fino alla fine, almeno 5 ms), fine tagliata in dissolvenza, giro del
+  loop tagliato con incrocio (la voce vecchia continua come coda). Il file non cambia: salvato col pad
+  ("campionatore" = `id:modo:inizio:fine`), vale solo se torna lo stesso suono. Niente zoom con due dita.
+- Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
+  modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
