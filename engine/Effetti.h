@@ -23,8 +23,15 @@ constexpr float kBattute[kNumBattute] = {0.125f, 0.1875f, 0.25f, 0.5f, 1.0f};
 // ROLL: lunghezza in battiti (knob 1 a scatti: 1/32 … 1/1)
 // Dry/wet di tutti gli effetti: fino al 70% la traccia resta piena e l'effetto sale fino a pari volume, dal 70% al
 // 100% la traccia sfuma (al 100% solo effetto).
-inline float bagnatoDi(float w) { return std::min(1.0f, std::max(0.0f, w) / 0.7f); }
-inline float seccoDi(float w) { return w <= 0.7f ? 1.0f : std::max(0.0f, (1.0f - w) / 0.3f); }
+// Dry/wet di tutti gli FX: fino al 70% traccia piena ed effetto che sale (curva da fader: x², uniforme all'orecchio)
+// fino a pari volume; dal 70% la traccia esce dolcemente (coseno), al 100% resta solo l'effetto.
+inline float bagnatoDi(float w) {
+    const float x = std::min(1.0f, std::max(0.0f, w) / 0.7f);
+    return x * x;
+}
+inline float seccoDi(float w) {
+    return w <= 0.7f ? 1.0f : std::cos(1.5707963f * std::min(1.0f, (w - 0.7f) / 0.3f));
+}
 float semitoniRoll(float param1);  // 0…1 → −12…+12 (con una zona morta al centro)
 constexpr int kNumRoll = 6;
 constexpr float kBattitiRoll[kNumRoll] = {0.03125f, 0.0625f, 0.125f, 0.25f, 0.5f, 1.0f};
@@ -179,6 +186,7 @@ private:
     double rapporto_ = 1.0;    // velocità di lettura (tono) lisciata
     bool rollVivo_ = false;
     bool rollPremuto_ = false;   // per riconoscere una nuova pressione (anche durante la coda)
+    float quanto_ = 0.0f;   // DUB ROLL: quanto si sente il filtro (1 − consumo, lisciato)
     float consumo_ = 1.0f;       // DUB ROLL: livello del pezzo che si consuma a ogni giro
     float seccoRoll_ = 1.0f;     // quanta traccia passa sotto il dub roll (lisciato)
     FiltroSVF rollLp_[2], rollHp_[2];

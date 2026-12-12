@@ -1832,6 +1832,23 @@ static void testEffetti() {
         std::snprintf(testo, sizeof testo, "roll: niente click (corto, tono che cambia, lunghezza che cambia: %.3f)", salto);
         verifica(tuttiFiniti(y) && salto < 0.08f, testo);
     }
+    {  // DUB ROLL ripremuto durante la coda e riacceso a freddo (coda finita): mai un click (seno lentissimo: ogni salto si vede)
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.dryWet[kRoll] = 0.5f;
+        std::vector<float> in(static_cast<size_t>(13 * sr));
+        for (size_t i = 0; i < in.size(); ++i) in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 1.7 * i / sr));
+        const auto y = passaEffetto(e, in, [&](size_t i) {
+            const double t = static_cast<double>(i) / sr;
+            e.acceso[kRoll] = (t >= 1.0 && t < 1.5) || (t >= 2.0 && t < 2.5) || (t >= 12.0 && t < 12.5);
+        });
+        float salto = 0.0f;
+        for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "dub roll: ripreso nella coda e riacceso a freddo, niente click (%.4f)", salto);
+        verifica(tuttiFiniti(y) && salto < 0.01f, testo);
+    }
     {  // ROLL spento e riacceso subito (tocco del tasto): il pezzo nuovo non ha giunte, niente click a ogni giro
         Effetto e;
         e.prepara(sr);

@@ -331,8 +331,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   normale, `semitoniRoll`). Niente abbassamento automatico della traccia. Riacceso durante la coda: la coda sfuma
   (voce con la sua `ancora`) e riparte un pezzo nuovo.
   **Legge del dry/wet per tutti gli FX** (`bagnatoDi`/`seccoDi`, Effetti.h): 0–70% traccia piena e effetto che
-  sale fino a pari volume, 70–100% cala la traccia, 100% = solo effetto (TAPE: livello pieno da 0,7). La traccia
-  segue l'effetto acceso col dry/wet più alto; spento, torna piena (rampa 15 ms).
+  sale fino a pari volume (curva x², uniforme all'orecchio), 70–100% la traccia esce (coseno), 100% = solo effetto (TAPE: livello pieno da 0,7). La traccia
+  segue l'effetto acceso col dry/wet più alto; spento, torna piena (rampa 15 ms). Partenza ECHO 41%,
+  REVERB 38%, TAPE 60% (= volume di prima).
   Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,
   FX_PARAM2 = damp / roll al contrario, FX_TEMPO = non usato: le assegnazioni salvate valgono ancora).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

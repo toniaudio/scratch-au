@@ -42,9 +42,9 @@ float Effetto::Linea::leggi(const std::vector<float>& b, double ritardo) const {
 
 Effetto::Effetto() {
     // come StatoFx nell'app (che li manda comunque all'avvio)
-    const float dw[4] = {0.35f, 0.5f, 0.30f, 0.7f};
+    const float dw[4] = {0.41f, 0.6f, 0.38f, 0.7f};  // ECHO, TAPE e REVERB: stesso volume di prima della curva x²
     const float p1[4] = {0.0f, 0.5f, 0.7f, 0.5f};   // TAPE 100 ms · stanza · ROLL tono normale
-    const float p2[4] = {0.0f, 0.5f, 0.5f, 0.0f};
+    const float p2[4] = {0.0f, 0.6f, 0.5f, 0.0f};
     const int sc[4] = {2, 0, 0, 4};  // ECHO 1/4 · – · – · DUB ROLL 1/2
     for (int t = 0; t < 4; ++t) {
         acceso[t].store(false);
@@ -100,6 +100,9 @@ void Effetto::prepara(double sampleRate) {
     rollVivo_ = false;
     consumo_ = 1.0f;
     seccoRoll_ = 1.0f;
+    quanto_ = 0.0f;
+    seccoFx_ = 1.0f;
+    wet_[kRoll] = 0.0f;
     rollPremuto_ = false;
     entrata_ = 0;
     for (auto& u : uscenti_) u.resto = 0;
@@ -224,18 +227,20 @@ void Effetto::pezzo(float* l, float* r, int n) {
     };
     // DUB ROLL: come il roll, ma a ogni giro il pezzo si consuma (più basso, più scuro, più sottile) e lasciato il
     // tasto la coda continua finché svanisce. Ripremuto (anche durante la coda) cattura un pezzo nuovo.
+    bool daCoda = false;
     if (on[kRoll] && !rollPremuto_ && rollVivo_) {
-        // ripresa durante la coda: la voce che suonava sfuma in 10 ms al livello che aveva
+        // ripresa durante la coda: la voce che suonava (e quelle che già sfumavano) sfumano al livello che avevano,
+        // perché da qui il consumo torna a 1
+        for (auto& u : uscenti_) u.g0 *= consumo_;
         Uscente* posto = &uscenti_[0];
         for (auto& u : uscenti_) if (u.resto <= 0) { posto = &u; break; }
         posto->v = voce_;
         posto->resto = posto->durata = incrocioMax_;
-        posto->g0 = consumo_;
-        for (auto& u : uscenti_) if (&u != posto) u.resto = 0;
+        posto->g0 = consumo_ * (entrata_ > 0 ? std::sin(0.5f * kPi * (1.0f - static_cast<float>(entrata_) / static_cast<float>(lungEntrata_))) : 1.0f);
         rollVivo_ = false;
+        daCoda = true;
     }
     if (on[kRoll] && !rollVivo_) {
-        const bool daCoda = std::any_of(std::begin(uscenti_), std::end(uscenti_), [](const Uscente& u) { return u.resto > 0; });
         rollVivo_ = true;
         consumo_ = 1.0f;
         rollAncora_ = catturati_ - n;  // il pezzo finisce dove inizia questo blocco
@@ -244,12 +249,13 @@ void Effetto::pezzo(float* l, float* r, int n) {
         voce_.lunghezza = lunghezzaRoll(battito);
         periodo_ = 0.0;
         trascorsiRoll_ = 0.0;
-        entrata_ = daCoda ? (lungEntrata_ = incrocioMax_) : 0;
+        entrata_ = lungEntrata_ = incrocioMax_;  // sempre in dissolvenza: niente click all'accensione
         if (!daCoda) {
             for (auto& u : uscenti_) u.resto = 0;
             for (auto& f : rollLp_) f.azzera();
             for (auto& f : rollHp_) f.azzera();
             seccoRoll_ = 1.0f;
+            quanto_ = 0.0f;
         }
         rapporto_ = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
     }
@@ -322,15 +328,18 @@ void Effetto::pezzo(float* l, float* r, int n) {
                 }
             }
             consumo_ *= calo;
+            // il consumo prima dei filtri: alla ripresa (consumo di nuovo 1) i filtri non vedono un salto di livello
+            sl *= consumo_;
+            sr *= consumo_;
             float hp, scarto, xl, xr;
             rollHp_[0].processa(sl, scarto, hp);
             rollLp_[0].processa(hp, xl, scarto);
             rollHp_[1].processa(sr, scarto, hp);
             rollLp_[1].processa(hp, xr, scarto);
             // appena acceso il pezzo è intatto, poi il filtro entra man mano che si consuma
-            const float quanto = 1.0f - consumo_;
-            xl = (sl + (xl - sl) * quanto) * consumo_;
-            xr = (sr + (xr - sr) * quanto) * consumo_;
+            quanto_ = verso(quanto_, 1.0f - consumo_, kRampa_);  // lisciato: alla ripresa il timbro torna senza scatto
+            xl = sl + (xl - sl) * quanto_;
+            xr = sr + (xr - sr) * quanto_;
             wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
             seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampa_);
             const float bagnato = bagnatoDi(wet_[kRoll]);
@@ -340,6 +349,7 @@ void Effetto::pezzo(float* l, float* r, int n) {
         if (!on[kRoll] && consumo_ < 1e-3f && seccoRoll_ > 0.999f) {  // la traccia è tornata con la rampa: niente scatto
             rollVivo_ = false;
             seccoRoll_ = 1.0f;
+            for (auto& u : uscenti_) u.resto = 0;
         }
     }
 
