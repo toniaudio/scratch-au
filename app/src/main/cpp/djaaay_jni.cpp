@@ -116,7 +116,7 @@ private:
         b.setDirection(oboe::Direction::Output)
             ->setAudioApi(oboe::AudioApi::AAudio)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-            ->setSharingMode(oboe::SharingMode::Exclusive)
+            ->setSharingMode(condivisa_ ? oboe::SharingMode::Shared : oboe::SharingMode::Exclusive)
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(canali_)  // frequenza non impostata: quella nativa (48 kHz), niente conversione
             ->setChannelConversionAllowed(canali_ == 2)  // a 4 canali servono proprio 4 uscite vere
@@ -184,6 +184,15 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         multiplo_ = std::clamp(multiplo, 1, 8);
         multiploRichiesto_.store(multiplo_);
+    }
+
+    // Opzioni › Audio › Modo: condiviso = niente MMAP esclusivo (su alcuni telefoni l'esclusivo nasconde gli ingressi)
+    void impostaCondivisa(bool condivisa) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (condivisa == condivisa_) return;
+        condivisa_ = condivisa;
+        registro().scrivi("USCITA modo %s", condivisa ? "condiviso" : "esclusivo");
+        if (stream_) apriSenzaLock();  // chiude e riapre (stessi canali e scheda)
     }
 
     std::string diagnostica() {
@@ -357,6 +366,7 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
     int multiplo_ = 2;
+    bool condivisa_ = false;
     std::atomic<int> multiploRichiesto_{2};
     int multiploApplicato_ = -1;  // solo thread audio (e apertura, a flusso fermo)
     std::unique_ptr<oboe::LatencyTuner> tuner_;
@@ -568,6 +578,10 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_pitch(JNIEnv*, jobject, 
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaBuffer(JNIEnv*, jobject, jint multiplo) {
     uscita()->impostaBuffer(multiplo);
+}
+
+JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaCondivisa(JNIEnv*, jobject, jboolean condivisa) {
+    uscita()->impostaCondivisa(condivisa);
 }
 
 JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_diagnostica(JNIEnv* env, jobject) {

@@ -19,6 +19,7 @@ object Motore {
 
     /** Buffer = multiplo × burst del dispositivo: più piccolo = meno ritardo, più grande = più stabile. */
     external fun impostaBuffer(multiplo: Int)
+    external fun impostaCondivisa(condivisa: Boolean)
     external fun diagnostica(): String
 
     // --- caricamento dei brani (vedi PiattaformaAndroid.carica): il brano si può suonare mentre si decodifica

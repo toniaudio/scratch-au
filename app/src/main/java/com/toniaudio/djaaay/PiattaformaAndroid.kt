@@ -226,6 +226,7 @@ class PiattaformaAndroid(
     override fun fermaRec() = Registrazione.ferma(context)
 
     override fun impostaBuffer(multiplo: Int) = Motore.impostaBuffer(multiplo)
+    override fun impostaCondivisa(condivisa: Boolean) = Motore.impostaCondivisa(condivisa)
 
     // in fondo TUTTI gli ingressi che Android dichiara, anche il microfono (numero = AudioDeviceInfo.TYPE_*)
     override fun diagnostica(): String {

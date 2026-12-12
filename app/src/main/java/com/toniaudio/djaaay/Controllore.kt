@@ -38,6 +38,7 @@ interface Piattaforma {
     fun avviaRec(): String?
     fun fermaRec()
     fun impostaBuffer(multiplo: Int)
+    fun impostaCondivisa(condivisa: Boolean)
     fun diagnostica(): String
     fun leggiPreferenza(chiave: String): String?
     fun salvaPreferenza(chiave: String, valore: String)
@@ -1645,6 +1646,12 @@ class Controllore(
         salvaOpzioni()
     }
 
+    fun impostaCondivisa(condivisa: Boolean) {
+        stato.opzioni.condivisa = condivisa
+        piattaforma.impostaCondivisa(condivisa)
+        salvaOpzioni()
+    }
+
     fun escursione(percento: Int) {
         stato.opzioni.escursione = percento
         faderPitch.clear()  // con la scala nuova i fader del controller devono riagganciare
@@ -1674,7 +1681,7 @@ class Controllore(
             // il quinto valore era "scratch sulla waveform" (tolto): resta il posto, così le opzioni salvate si rileggono
             listOf(o.frizione, o.avvio, o.frenata, o.sensibilita, 0f, o.escursione.toFloat(),
                 o.buffer.toFloat(), stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
-                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f).joinToString(","),
+                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, if (o.condivisa) 1f else 0f).joinToString(","),
         )
     }
 
@@ -1695,5 +1702,6 @@ class Controllore(
             o.cuffie = v[10] > 0.5f
         }
         if (v.size >= 12) o.mixerEsterno = v[11] > 0.5f
+        if (v.size >= 13) o.condivisa = v[12] > 0.5f
     }
 }

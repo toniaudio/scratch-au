@@ -263,6 +263,7 @@ class Opzioni {
     var sensibilita by mutableFloatStateOf(1.0f)  // 1 = un giro di dito = un giro di vinile a 33⅓
     var escursione by mutableIntStateOf(8)  // pitch ±8, ±16, ±50 %
     var buffer by mutableIntStateOf(2)
+    var condivisa by mutableStateOf(false)  // uscita in condiviso (niente MMAP esclusivo): più ritardo, più compatibile
     var unDeck by mutableStateOf(false)   // One Deck: deck A + campionatore al posto del deck B
     var cuffie by mutableStateOf(false)   // scheda a 4 uscite in uso (scelta salvata): pre-ascolto o mixer esterno
     var mixerEsterno by mutableStateOf(false)  // uscite 3-4: deck B (mixer esterno) invece delle cuffie

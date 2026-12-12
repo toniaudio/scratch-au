@@ -160,6 +160,14 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
                 "Più piccolo = meno ritardo tra dito e suono. Se \"Interruzioni del suono\" cresce mentre suona, scegline uno più grande.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )
+            RigaScelta("Modo", listOf("VELOCE", "COMPATIBILE"), if (app.opzioni.condivisa) 1 else 0) {
+                c.impostaCondivisa(it == 1)
+            }
+            Text(
+                "Veloce = la scheda solo per DVS (MMAP esclusivo). Compatibile = condivisa con Android: più ritardo, " +
+                    "ma su alcuni telefoni serve per vedere gli ingressi della scheda.",
+                color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
+            )
             Titolo("MIXER")
             RigaScelta("Mixer", listOf("INTERNO", "ESTERNO"), if (app.opzioni.mixerEsterno) 1 else 0) { c.mixerEsterno(it == 1) }
             val tutte = app.opzioni.schedeUscita

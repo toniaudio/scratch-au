@@ -125,6 +125,7 @@ class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
         rec = false
     }
     override fun impostaBuffer(multiplo: Int) {}
+    override fun impostaCondivisa(condivisa: Boolean) {}
     override fun diagnostica() = "Frequenza: 48000 Hz\nBuffer: 192 frame (2 × 96) = 4,0 ms\nRitardo totale stimato: 21 ms\n" +
         "Interruzioni del suono: 0\nCarico audio: 6% (picco 11%)\nModo: AAudio, esclusivo\nKeylock deck A: spento\nREC: spenta"
     override fun leggiPreferenza(chiave: String) = preferenze[chiave]
