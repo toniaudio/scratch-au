@@ -391,6 +391,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   dice ("Tocca DVS per riprovare"). Diagnostica + "SCHEDE VISTE" (uscite USB, ingressi, permesso). Oboe 1.9.0 → 1.11.2 (scelta
   dell'utente) e `stream_->setPerformanceHintEnabled(true)` sull'uscita (sta su AudioStream, non sul builder). Il Registratore del Pixel usa il microfono:
   test non valido.
+  Click "sempre" (12/12, l'utente ha incollato una richiesta di ottimizzazione generica): verificato che il thread
+  audio è già pulito (niente lock/allocazioni/I/O/log/JNI in `Motore::render`; decodifica e analisi in altri thread;
+  niente ricampionamento al caricamento, lettura Hermite; keylock solo con KEY acceso, già con splitComputation).
+  Aggiunti: `setAudioApi(AAudio)`, `oboe::LatencyTuner` nel callback (minimo = opzione Buffer via atomico
+  `multiploRichiesto_`, cresce di un burst a ogni interruzione fino a max(16, 2×minimo) burst, scende solo cambiando
+  l'opzione), MMAP/burst/capacità nel registro e nella diagnostica, righe "INTERRUZIONI" nel registro. Revisione: gara
+  rara su `Timecode::impostaTipo` (interfaccia + prepara) → mutex.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

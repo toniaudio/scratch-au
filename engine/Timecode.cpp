@@ -87,6 +87,7 @@ void Timecode::prepara(double sampleRate) {
 
 void Timecode::impostaTipo(int tipo) {
     tipo = std::clamp(tipo, 0, 2);
+    std::lock_guard<std::mutex> lock(tabelleMutex_);
     if (!tabelle_[tipo]) {
         tabelle_[tipo] = std::make_unique<Tabella>(kFormati[tipo]);
         pronte_[tipo].store(tabelle_[tipo].get(), std::memory_order_release);

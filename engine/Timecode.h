@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace djaaay {
@@ -87,6 +88,7 @@ private:
     std::atomic<int> tipo_{kSerato};
     std::unique_ptr<Tabella> tabelle_[3];
     std::atomic<const Tabella*> pronte_[3];
+    std::mutex tabelleMutex_;  // impostaTipo da interfaccia e da prepara (mai dal thread audio)
 
     // filtri d'ingresso
     float dcP_ = 0.0f, dcS_ = 0.0f, kDc_ = 0.0f;
