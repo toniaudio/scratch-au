@@ -363,9 +363,12 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
     // --- ECHO, DUB, REVERB: si elaborano finché sono accesi o hanno ancora una coda
     for (int e = 0; e < 3; ++e) {
         const float bersaglio = on[e] ? 1.0f : 0.0f;
+        Linea* linea = e == kEcho ? &eco_ : e == kDub ? &dub_ : nullptr;
         if (bersaglio > 0.0f) {
             vita_[e] = kVitaSecondi * static_cast<int>(sr_);
+            if (linea) linea->pulisci(linea->daPulire);  // riacceso prima della fine della pulizia: il resto subito
         } else if (vita_[e] <= 0) {
+            if (linea) linea->pulisci(4096);
             continue;
         }
         float picco = 0.0f;

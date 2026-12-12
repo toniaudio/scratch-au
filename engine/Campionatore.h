@@ -53,7 +53,7 @@ public:
     // Thread audio: nessun pad suona, neanche in dissolvenza.
     bool inSilenzio() const {
         for (const Voce& v : voci_)
-            if (v.traccia != nullptr && (v.attiva || v.guadagnoCoda > 0.0f)) return false;
+            if ((v.traccia != nullptr && v.attiva) || v.guadagnoCoda > 0.0f) return false;
         return true;
     }
 
@@ -68,7 +68,9 @@ private:
         // coda del suono interrotto da una ripartenza (sfuma mentre il nuovo parte)
         double posCoda = 0.0;
         float guadagnoCoda = 0.0f;
+        Traccia* tracciaCoda = nullptr;  // suono sostituito o tolto che sfuma (nullptr = la coda è di `traccia`)
     };
+    void liberaCoda(Voce& v);
     void applica(const ComandoCampionatore& c);
     void taglio(int pad, const Traccia& t, double& a, double& b) const;  // in frame del suono
     void parti(Voce& v, double da);

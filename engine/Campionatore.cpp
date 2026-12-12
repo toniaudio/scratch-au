@@ -16,7 +16,10 @@ Campionatore::Campionatore() {
 }
 
 Campionatore::~Campionatore() {
-    for (auto& v : voci_) Traccia::rilascia(v.traccia);
+    for (auto& v : voci_) {
+        Traccia::rilascia(v.traccia);
+        Traccia::rilascia(v.tracciaCoda);
+    }
     ComandoCampionatore c;
     while (comandi_.ricevi(c)) Traccia::rilascia(c.traccia);
     raccogliTracceVecchie();
@@ -41,8 +44,16 @@ void Campionatore::raccogliTracceVecchie() {
     while (daLiberare_.ricevi(t)) Traccia::rilascia(t);
 }
 
+void Campionatore::liberaCoda(Voce& v) {
+    if (v.tracciaCoda && !daLiberare_.inviaSenzaLock(v.tracciaCoda)) {
+        // coda piena: meglio perdere memoria che liberarla nel thread audio
+    }
+    v.tracciaCoda = nullptr;
+}
+
 void Campionatore::parti(Voce& v, double da) {
     if (v.traccia == nullptr) return;
+    liberaCoda(v);  // ripartenza subito dopo una sostituzione: la coda del suono vecchio lascia il posto
     // il suono che stava andando sfuma mentre riparte dall'inizio
     if (v.attiva && v.guadagno > 0.0f) {
         v.posCoda = v.pos;
@@ -75,12 +86,23 @@ void Campionatore::applica(const ComandoCampionatore& c) {
     switch (c.tipo) {
         case ComandoCampionatore::Carica:
         case ComandoCampionatore::Togli:
-            if (v.traccia && !daLiberare_.inviaSenzaLock(v.traccia)) {
-                // coda piena: meglio perdere memoria che liberarla nel thread audio
+        {
+            // il suono che stava andando sfuma come coda (niente click), poi si libera
+            Voce nuova;
+            nuova.traccia = c.tipo == ComandoCampionatore::Carica ? c.traccia : nullptr;
+            if (v.traccia && v.attiva && v.guadagno > 0.0f) {
+                liberaCoda(v);
+                nuova.tracciaCoda = v.traccia;
+                nuova.posCoda = v.pos;
+                nuova.guadagnoCoda = v.guadagno;
+            } else {
+                liberaCoda(v);
+                if (v.traccia && !daLiberare_.inviaSenzaLock(v.traccia)) {
+                }
             }
-            v = Voce{};
-            v.traccia = c.tipo == ComandoCampionatore::Carica ? c.traccia : nullptr;
+            v = nuova;
             break;
+        }
         case ComandoCampionatore::Premi:
             v.premuto = true;
             if (m == kLoopPad && v.attiva && !v.spegni) {
@@ -107,20 +129,27 @@ void Campionatore::render(float* l, float* r, int frame) {
     for (int p = 0; p < kPad; ++p) {
         Voce& v = voci_[p];
         const Traccia* t = v.traccia;
-        if (t == nullptr || t->frame() == 0 || (!v.attiva && v.guadagnoCoda <= 0.0f)) {
+        const Traccia* tc = v.tracciaCoda ? v.tracciaCoda : t;
+        const bool pronto = t != nullptr && t->frame() > 0;
+        if (v.guadagnoCoda <= 0.0f || tc == nullptr) {
+            v.guadagnoCoda = 0.0f;
+            liberaCoda(v);
+        }
+        if ((!pronto || !v.attiva) && v.guadagnoCoda <= 0.0f) {
             suona_[p].store(false, std::memory_order_relaxed);
             continue;
         }
         const bool loop = modo[p].load(std::memory_order_relaxed) == kLoopPad;
-        const double passo = t->sampleRate / srUscita_;
-        double a, n;
-        taglio(p, *t, a, n);
+        const double passo = pronto ? t->sampleRate / srUscita_ : 1.0;
+        const double passoCoda = tc->sampleRate / srUscita_;
+        double a = 0.0, n = 1.0;
+        if (pronto) taglio(p, *t, a, n);
         // taglio scelto in EDIT: i giri e le fini sfumano (dopo la fine c'è altro suono, il giro non è quello del file)
-        const bool tagliato = n < static_cast<double>(t->frame()) || a > 0.0;
+        const bool tagliato = pronto && (n < static_cast<double>(t->frame()) || a > 0.0);
         const auto fineK = static_cast<int64_t>(n);
         const double sfuma = passo / static_cast<double>(passoUscita_);  // frame della dissolvenza d'uscita
         for (int i = 0; i < frame; ++i) {
-            if (v.attiva) {
+            if (pronto && v.attiva) {
                 if (v.spegni) {
                     v.guadagno -= passoUscita_;
                     if (v.guadagno <= 0.0f) {
@@ -131,7 +160,7 @@ void Campionatore::render(float* l, float* r, int frame) {
                     v.guadagno = std::min(1.0f, v.guadagno + passoEntrata_);
                 }
             }
-            if (v.attiva) {
+            if (pronto && v.attiva) {
                 if (tagliato && !v.spegni) {
                     if (loop && v.pos > a && v.pos + sfuma >= n) {
                         // giro su un taglio: il pezzo riparte un po' prima dell'inizio, così è all'inizio quando quello
@@ -159,12 +188,13 @@ void Campionatore::render(float* l, float* r, int frame) {
             }
             if (v.guadagnoCoda > 0.0f) {
                 const auto k = static_cast<int64_t>(v.posCoda);
-                l[i] += t->campione(k, 0) * v.guadagnoCoda;
-                r[i] += t->campione(k, 1) * v.guadagnoCoda;
-                v.posCoda += passo;
+                l[i] += tc->campione(k, 0) * v.guadagnoCoda;
+                r[i] += tc->campione(k, 1) * v.guadagnoCoda;
+                v.posCoda += passoCoda;
                 v.guadagnoCoda -= passoUscita_;
             }
         }
+        if (v.guadagnoCoda <= 0.0f) liberaCoda(v);
         suona_[p].store(v.attiva && !v.spegni, std::memory_order_relaxed);
         avanzamento_[p].store(static_cast<float>(std::clamp((v.pos - a) / (n - a), 0.0, 1.0)), std::memory_order_relaxed);
     }

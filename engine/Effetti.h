@@ -71,10 +71,16 @@ private:
             l.assign(static_cast<size_t>(campioni), 0.0f);
             r.assign(static_cast<size_t>(campioni), 0.0f);
             scrivi = 0;
+            daPulire = 0;
         }
-        void azzera() {
-            std::fill(l.begin(), l.end(), 0.0f);
-            std::fill(r.begin(), r.end(), 0.0f);
+        int daPulire = 0;  // campioni ancora da azzerare: ~1 MB tutto in un blocco audio sarebbe troppo
+        void azzera() { daPulire = static_cast<int>(l.size()); }
+        void pulisci(int quanti) {
+            const int k = std::min(daPulire, quanti);
+            const auto da = static_cast<std::ptrdiff_t>(l.size()) - daPulire;
+            std::fill(l.begin() + da, l.begin() + da + k, 0.0f);
+            std::fill(r.begin() + da, r.begin() + da + k, 0.0f);
+            daPulire -= k;
         }
         float leggi(const std::vector<float>& b, double ritardo) const;
         float leggiHermite(const std::vector<float>& b, double ritardo) const;  // cubica: per i ritardi che si muovono

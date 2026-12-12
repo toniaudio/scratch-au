@@ -107,6 +107,7 @@ double Deck::durataBattutaQui() const { return griglia_->durataA(pos_ / traccia_
 double Deck::durataMediaQui() const { return griglia_->durataMediaA(pos_ / traccia_->sampleRate); }
 
 double Deck::rapportoBase() const {
+    if (rapportoDvs_ > 0.0) return rapportoDvs_;
     return rapportoBase_ > 0.0 ? rapportoBase_ : 1.0 + static_cast<double>(pitch.load(std::memory_order_relaxed));
 }
 
@@ -128,6 +129,12 @@ void Deck::spostaDiBattute(double battute) {
 
 // Colpo vero vicino (vedi attaccoKick, Analisi.cpp): il loop riparte con tutto il colpo
 double Deck::attaccoVicino(double pos) const { return traccia_ ? attaccoKick(*traccia_, pos) : -1.0; }
+
+// La lettura anticipata del keylock (da qui a qui + ritardo) passa la fine del loop: è quella che fa il giro
+bool Deck::loopToccaAnticipo() const {
+    if (!loop_ || !keylockAcceso_ || vel_ <= 0.0) return false;
+    return pos_ >= loopInizio_ && pos_ < loopFine_ && pos_ + ritardoKey_ * vel_ >= loopFine_;
+}
 
 void Deck::salta(double nuovaPos, bool perKeylock) {
     if (nuovaPos == pos_) return;
@@ -261,9 +268,10 @@ void Deck::applica(const ComandoDeck& c) {
         case ComandoDeck::ImpostaCue:
             cue_ = c.a * sr;
             break;
-        case ComandoDeck::Loop:
-            // il keylock ha già letto in anticipo oltre la fine del loop nuovo: riparte
-            attesaKey_ = keylock_.riscaldamento();
+        case ComandoDeck::Loop: {
+            // il keylock legge in anticipo: riparte solo se la lettura anticipata ha già passato la fine del loop
+            // vecchio (girando nel loop) o di quello nuovo; altrimenti niente cambia per lui (niente buco)
+            const bool attraversa = loopToccaAnticipo();
             loop_ = c.b > c.a;
             loopInizio_ = c.a * sr;
             loopFine_ = c.b * sr;
@@ -286,7 +294,9 @@ void Deck::applica(const ComandoDeck& c) {
             }
             if (loop_ && inOmbra_ && ombra_ >= loopFine_ && ombra_ >= loopInizio_)
                 ombra_ = loopInizio_ + std::fmod(ombra_ - loopInizio_, loopFine_ - loopInizio_);
+            if (attraversa || loopToccaAnticipo()) attesaKey_ = keylock_.riscaldamento();
             break;
+        }
         case ComandoDeck::Griglia:
             if (griglia_ && !grigliaDaLiberare_.inviaSenzaLock(griglia_)) {
                 // coda piena: meglio perdere memoria che liberarla nel thread audio
@@ -425,7 +435,8 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
             // frenate e avvii si sente il disco "vero". Col DVS un po' di tolleranza in più una volta agganciato.
             const bool regolare =
                 timecode ? velDvs_ > 0.3 * base_ && std::fabs(vel_ - velDvs_) < (pesoKey_ > 0.5f ? 0.05 : 0.02) * base_
-                         : motore_ && !tocco_ && !scivola_ && std::fabs(vel_ - velMotore) < 0.01 * base_;
+                         // pitch che si sposta (anche dal SYNC): resta col keylock, il tono segue la velocità vera
+                         : motore_ && !tocco_ && !scivola_ && vel_ > 0.0 && std::fabs(vel_ - velMotore) < 0.1 * base_;
             const bool usa = caldoKey_ + i >= keylock_.riscaldamento() && attesaKey_ <= 0 && regolare;
             pesoKey_ = (usa ? 1.0f : 0.0f) + (pesoKey_ - (usa ? 1.0f : 0.0f)) * coeffPesoKey_;
             kPeso_[i] = pesoKey_;
@@ -459,7 +470,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
     }
 
     if (keylockAcceso_) {
-        const double velRif = timecode ? velDvs_ : velNormale;
+        const double velRif = timecode ? velDvs_ : (vel_ > 0.0 ? vel_ : velNormale);
         const float trasposizione = static_cast<float>(base_ / std::max(velRif, 0.05 * base_));
         keylock_.processa(kInL_.data(), kInR_.data(), kOutL_.data(), kOutR_.data(), frame, trasposizione);
         caldoKey_ += frame;
@@ -475,6 +486,13 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         r[i] = dcR_.processa(r[i]);
     }
     keylockInUso_.store(keylockAcceso_ && pesoKey_ > 0.5f, std::memory_order_relaxed);
+    // DVS: il tempo del vinile (lisciato ~0,5 s, tenuto durante scratch e soste) per SYNC, BPM e tempo degli FX
+    if (!timecode) {
+        rapportoDvs_ = 0.0;
+    } else if (velDvs_ > 0.3 * base_ && std::fabs(vel_ - velDvs_) < 0.02 * base_) {
+        const double v = velDvs_ / base_;
+        rapportoDvs_ = rapportoDvs_ > 0.0 ? v + (rapportoDvs_ - v) * std::exp(-frame / (0.5 * srUscita_)) : v;
+    }
 
     posizione_.store(pos_ / t.sampleRate, std::memory_order_relaxed);
     durata_.store(t.secondi(), std::memory_order_relaxed);

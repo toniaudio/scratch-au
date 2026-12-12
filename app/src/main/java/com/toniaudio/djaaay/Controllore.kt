@@ -118,6 +118,10 @@ class Controllore(
             if (d.sincro) {
                 val guida = stato.deck[1 - d.indice]
                 if (guida.bpm > 0 && d.bpm > 0) d.pitch = (guida.bpmMostrati / d.bpm - 1.0).toFloat()
+            } else if (d.dvs) {
+                // in DVS il tempo lo dà il giradischi: sul fader, nei BPM, nel SYNC di chi segue e negli FX a tempo
+                val vinile = istantanea[o + 7].toFloat()
+                if (vinile.isFinite() && abs(vinile - d.pitch) > 0.001f) d.pitch = vinile.coerceIn(-0.5f, 0.5f)
             }
             d.durata = istantanea[o + 1]
             d.velocita = istantanea[o + 2]
@@ -714,7 +718,10 @@ class Controllore(
                     if (!nelDeck) {
                         // l'inizio è pronto: il brano va subito nel deck, il resto arriva mentre suona
                         nelDeck = true
+                        // Play premuto mentre arrivava il primo secondo: il caricamento non deve fermare il deck
+                        val suonava = deck.inPlay
                         piattaforma.mettiNelDeck(c, d)
+                        if (suonava) ponte.comando(d, Cmd.PLAY, 1.0)
                         deck.brano = brano
                         deck.posizione = 0.0
                         deck.hotCue.indices.forEach { deck.hotCue[it] = null }
@@ -1190,6 +1197,7 @@ class Controllore(
         if (deck.dvs) {
             deck.dvs = false
             ponte.impostaDeck(d, ParDeck.DVS, 0f)
+            ponte.impostaDeck(d, ParDeck.PITCH, deck.pitch)  // il deck continua al tempo che gli dava il vinile
             return
         }
         if (!apriIngressoDvs(d)) return
@@ -1274,6 +1282,7 @@ class Controllore(
         for (deck in stato.deck) if (deck.dvs) {
             deck.dvs = false
             ponte.impostaDeck(deck.indice, ParDeck.DVS, 0f)
+            ponte.impostaDeck(deck.indice, ParDeck.PITCH, deck.pitch)
         }
     }
 

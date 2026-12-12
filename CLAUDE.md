@@ -466,6 +466,16 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   piccoli rifiutati. Lasciati (bassi o da decidere): SYNC con la guida in DVS usa il pitch del fader e non il vinile,
   3 s di silenzio dopo ogni distacco di un dispositivo audio, caricamento che ferma un deck messo in Play nel primo
   secondo, azzeramento delle code FX (~1,8 MB) in un blocco audio, click sostituendo un pad che suona.
+- **Keylock fermo e i 5 punti lasciati** (12/12, l'utente: "il keylock si spegne e riaccende a ogni tocco del pitch e
+  del loop"): in `Deck::render` il keylock restava solo con la velocità entro l'1% di quella di motore (ogni spostamento
+  del pitch, anche le correzioni del SYNC, passava al suono diretto) → ora entro il 10%, trasposizione dalla velocità
+  vera; il comando Loop riscalda il keylock (~120 ms di suono diretto) solo se la lettura anticipata attraversa la fine
+  del loop (`loopToccaAnticipo`). Hot cue e salti continuano a riscaldarlo (inevitabile senza seek della libreria).
+  Punti chiusi: DVS → `Deck::rapportoBase` = tempo del vinile (`rapportoDvs_`, lisciato 0,5 s, tenuto da fermo):
+  SYNC di chi segue, BPM, tempo FX e fader seguono il vinile; spegnendo il DVS il deck resta a quel tempo. Distacco
+  di un dispositivo audio: nei 3 s di attesa il motore gira muto (comandi non persi, brani a tempo). Play nel primo
+  secondo del caricamento rimandato dopo `mettiNelDeck`. Linee di ritardo azzerate a pezzi (`Linea::daPulire`, 4096
+  campioni a pezzo). Campionatore: sostituire/togliere un pad che suona = coda che sfuma (`Voce::tracciaCoda`).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

@@ -621,6 +621,30 @@ static void testKeylock() {
         if (key) verifica(vicino(d.velocita(), 1.08, 1e-3), "con keylock la velocità resta +8%");
     }
 
+    // 1a) il keylock resta acceso muovendo il pitch e accendendo/spegnendo un loop lontano dalla sua fine
+    {
+        Motore m;
+        m.prepara(48000.0);
+        Deck& d = m.deck[0];
+        d.avvioSecondi = 0.0f;
+        d.carica(sinusoide(1000.0, 30.0, 48000.0, 0.5f));
+        d.keylock = true;
+        m.mixer.crossfader = 0.0f;
+        m.mixer.canale[0].volume = 1.0f;
+        d.invia(cmd(ComandoDeck::Play, 1.0));
+        gira(m, 1.0);
+        bool sempre = d.keylockInUso();
+        std::vector<float> blocco(2 * 96);
+        for (int i = 0; i < 1000; ++i) {  // ~2 s: pitch che sale e scende, loop acceso e spento
+            if (i % 100 == 0) d.pitch = (i / 100) % 2 ? 0.03f : -0.02f;
+            if (i == 300) d.invia(cmd(ComandoDeck::Loop, d.posizioneSecondi(), d.posizioneSecondi() + 2.0));
+            if (i == 500) d.invia(cmd(ComandoDeck::Loop, 0.0, 0.0));
+            m.render(blocco.data(), 96);
+            sempre = sempre && d.keylockInUso();
+        }
+        verifica(sempre, "keylock sempre in uso muovendo il pitch e col loop acceso/spento");
+    }
+
     // 1b) anche a escursioni grandi (±16%, ±50%) il tono resta quello originale
     for (float pitch : {0.16f, -0.16f, 0.5f, -0.5f}) {
         Motore m;
@@ -2252,6 +2276,25 @@ static void testTimecode() {
     }
 }
 
+// DVS: il tempo del deck (per SYNC, BPM, FX) è quello del vinile, e resta durante una sosta
+static void testTempoDelVinile() {
+    Deck d;
+    d.prepara(48000.0);
+    d.carica(sinusoide(440.0, 30.0, 48000.0));
+    d.pitch = -0.02f;
+    d.dvs = true;
+    std::vector<float> l(256), r(256), tc(256, 1.06f);
+    for (int i = 0; i < 400; ++i) d.render(l.data(), r.data(), 256, tc.data());
+    verifica(vicino(d.rapportoBase(), 1.06, 1e-3), "dvs: il tempo del deck è quello del vinile (+6%)");
+    std::fill(tc.begin(), tc.end(), 0.0f);
+    for (int i = 0; i < 100; ++i) d.render(l.data(), r.data(), 256, tc.data());
+    verifica(vicino(d.pitchEffettivo(), 0.06, 1e-3), "dvs: vinile fermo, il tempo resta l'ultimo");
+    d.dvs = false;
+    d.render(l.data(), r.data(), 256, nullptr);
+    d.render(l.data(), r.data(), 256, nullptr);
+    verifica(vicino(d.rapportoBase(), 0.98, 1e-6), "dvs spento: torna il pitch del deck");
+}
+
 // --- SLIP e keylock in DVS ----------------------------------------------------------------------------------------
 
 static void testSlipEKeylockDvs() {
@@ -2846,6 +2889,21 @@ static void testCampionatoreEdit() {
     premi(ComandoCampionatore::Premi);
     y = gira(48000 * 3 + 4800);
     verifica(piccoTra(y, 2.8, 2.95, sr) > 0.4f, "campionatore EDIT: ripristinato suona tutto");
+    // sostituire o togliere un pad che suona: il suono vecchio sfuma (niente click)
+    c.modo[0] = kLoopPad;
+    premi(ComandoCampionatore::Premi);
+    gira(4800);
+    c.carica(0, sinusoide(880.0, 1.0, sr, 0.5f));
+    y = gira(4800);
+    verifica(salto(y) < 1.3f * pendenza && piccoTra(y, 0.05, 0.1, sr) == 0.0f, "campionatore: sostituire un pad che suona sfuma");
+    c.raccogliTracceVecchie();
+    premi(ComandoCampionatore::Premi);
+    gira(4800);
+    premi(ComandoCampionatore::Togli);
+    y = gira(4800);
+    verifica(salto(y) < 2.6f * pendenza && piccoTra(y, 0.05, 0.1, sr) == 0.0f, "campionatore: togliere un pad che suona sfuma");
+    verifica(c.inSilenzio(), "campionatore: dopo la coda è in silenzio");
+    c.raccogliTracceVecchie();
 }
 
 int main() {
@@ -2870,6 +2928,7 @@ int main() {
     testRegistrazione();
     testEffetti();
     testTimecode();
+    testTempoDelVinile();
     testSlipEKeylockDvs();
     testPreascolto();
     testMixerEsterno();

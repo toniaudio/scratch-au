@@ -99,7 +99,7 @@ public:
         rapportoSincro_ = rapporto;
         rapportoBase_ = base;
     }
-    double rapportoBase() const;
+    double rapportoBase() const;  // in DVS: il tempo del vinile
     void spostaDiBattute(double battute);      // salto di fase (con dissolvenza)
     bool chiedeAllineamento() const { return allinea_; }  // appena partito / saltato: allineare subito
     void chiediAllineamento() { allinea_ = true; }
@@ -123,6 +123,7 @@ private:
     void tornaDallOmbra();  // SLIP: fine dello scratch, la puntina va dove sarebbe arrivato il brano
     // Il colpo vero (attacco) più vicino a `pos` (frame), entro ~20 ms; -1 se lì non ce n'è uno netto
     double attaccoVicino(double pos) const;
+    bool loopToccaAnticipo() const;
 
     static constexpr int kSfuma = 96;  // ~2 ms di dissolvenza sui salti
 
@@ -157,6 +158,7 @@ private:
     double loopInizio_ = 0.0, loopFine_ = 0.0;
     bool inOmbra_ = false;      // SLIP: scratch in corso, il brano "vero" scorre in ombra_
     double ombra_ = 0.0;
+    double rapportoDvs_ = 0.0;  // tempo del vinile (1 = normale), 0 = non in DVS
     double velDvs_ = 0.0;       // velocità del vinile lisciata (~50 ms): il keylock in DVS la usa come riferimento
     double coeffDvs_ = 0.0;
     double posVecchia_ = 0.0;   // durante la dissolvenza di un salto

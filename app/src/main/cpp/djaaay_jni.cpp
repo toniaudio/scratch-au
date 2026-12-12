@@ -357,11 +357,31 @@ public:
             // scheda scollegata: si torna all'uscita stereo normale (l'app lo vede da canaliAperti)
             canali_ = 2;
             deviceId_ = 0;
+            // da qui il motore lo fa girare questo thread: il produttore del calcolo in anticipo si ferma
+            if (produttore_.joinable()) {
+                calcola_ = false;
+                produttore_.join();
+            }
+            anticipoAttivo_ = false;
         }
         const int prima = chiuso->getSampleRate();
         // scheda appena collegata: Android sta ancora registrando i suoi ingressi, e un'uscita esclusiva aperta
-        // subito su di lei glieli faceva perdere. Si aspetta (siamo nel thread degli errori di Oboe, non nell'audio)
-        std::this_thread::sleep_for(std::chrono::seconds(3));
+        // subito su di lei glieli faceva perdere. Si aspetta (siamo nel thread degli errori di Oboe, non nell'audio),
+        // ma il motore continua a girare muto: i comandi (tocchi, Play) non si accumulano e i brani restano a tempo
+        {
+            const int pezzo = std::max(1, prima / 100);
+            std::vector<float> muto(static_cast<size_t>(pezzo) * 2);
+            auto prossimo = std::chrono::steady_clock::now();
+            for (int i = 0; i < 300; ++i) {
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    if (stream_ || diretto_) break;  // l'app ha già riaperto: il motore lo fa girare l'uscita nuova
+                    motore.render(muto.data(), pezzo, 2);
+                }
+                prossimo += std::chrono::milliseconds(10);
+                std::this_thread::sleep_until(prossimo);
+            }
+        }
         apri();
         // a un'altra frequenza il timecode si leggerebbe sbagliato: si chiude l'ingresso, l'app spegne il DVS e lo dice
         if (sampleRate() != prima) chiudiIngressoDvs();
