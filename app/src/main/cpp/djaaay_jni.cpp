@@ -108,7 +108,6 @@ private:
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(canali_)
             ->setChannelConversionAllowed(canali_ == 2)  // a 4 canali servono proprio 4 uscite vere
-            ->setPerformanceHintEnabled(true)  // il sistema tiene la CPU pronta per il thread audio (meno click)
             ->setDataCallback(this)
             ->setErrorCallback(this);
         if (deviceId_ > 0) b.setDeviceId(deviceId_);
