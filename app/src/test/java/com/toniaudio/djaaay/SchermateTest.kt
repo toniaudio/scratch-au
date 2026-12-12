@@ -185,6 +185,10 @@ class SchermateTest {
     }
 
     @Test fun oneDeck() = foto("11-one-deck") { s, c -> campionatoreFinto(s, c) }
+    @Test fun vistaSampler() = foto("11e-telefono-sampler") { s, c -> campionatoreFinto(s, c); c.unDeck(false); s.vista = 4 }
+    @Test fun samplerMixerEsterno() = foto("11f-telefono-sampler-esterno") { s, c ->
+        campionatoreFinto(s, c); c.unDeck(false); c.mixerEsterno(true); s.messaggio = null; s.vista = 4
+    }
 
     @Test fun oneDeckPad() = foto("11b-one-deck-pad") { s, c -> campionatoreFinto(s, c); s.vista = 2 }
 

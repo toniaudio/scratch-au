@@ -49,6 +49,7 @@ private:
     float master_[2 * kBlocco], cuffie_[2 * kBlocco];
     float sL_[kBlocco], sR_[kBlocco];  // campionatore fuori da One Deck
     float volC_ = 1.0f, kVolC_ = 0.0f;
+    bool suB_ = false;  // strada del campionatore in uso: cambia solo a campionatore muto (niente click)
     // mixer esterno: guadagni del campionatore sui canali A e B (lisciati), campioni di "suona" e di "scratch" rimasti
     float gA_ = 0.70710678f, gB_ = 0.70710678f, kInstrada_ = 0.0f;
     int64_t attivo_[2] = {0, 0}, scratch_[2] = {0, 0};

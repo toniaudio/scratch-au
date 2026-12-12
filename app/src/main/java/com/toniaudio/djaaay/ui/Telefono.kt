@@ -48,8 +48,8 @@ fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
     if (vista == 0) {
         Row(modifier) {
             PannelloDeck(app, 0, c, Modifier.weight(1f))
-            if (esterno) CentroEsterno(app, Modifier.width(196.dp).fillMaxHeight())
-            else CentroDeck(app, c, Modifier.width(236.dp).fillMaxHeight())
+            if (esterno) CentroEsterno(app, Modifier.width(212.dp).fillMaxHeight())
+            else CentroDeck(app, c, Modifier.width(if (app.opzioni.unDeck) 236.dp else 256.dp).fillMaxHeight())
             if (app.opzioni.unDeck) PannelloCampionatore(app, c, Modifier.weight(1f)) else PannelloDeck(app, 1, c, Modifier.weight(1f))
         }
         return
@@ -75,7 +75,7 @@ private fun SelettoreViste(app: StatoApp) {
     val nomi = viste.map { listOf("DECK", "MIXER", "PAD", "FX", "SAMPLER")[it] }
     Schede(
         nomi, viste.indexOf(app.vista).coerceAtLeast(0), { app.vista = viste[it] },
-        Modifier.width((44 * viste.size).dp), if (viste.size > 4) 10.sp else 11.5.sp, altezza = 32.dp,
+        Modifier.width((48 * viste.size).dp), if (4 in viste) 9.5.sp else 11.5.sp, altezza = 32.dp,
     )
 }
 

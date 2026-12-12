@@ -346,8 +346,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   il deck "in onda" = quello che suona da più tempo (il nuovo parte in cuffia col fader giù), si passa all'altro quando
   smette di suonare (niente suono dal deck per 1 s); se sul deck in onda si fa scratch (dito o DVS irregolare, tenuto
   0,5 s) e l'altro gira regolare, intanto sull'altro; nessuno che suona = tutti e due a −3 dB; passaggi in ~¼ s.
-  Nessuna indicazione sui pad (richiesta dell'utente). Limite: il DJ che chiude il fader del deck vecchio lasciandolo
-  suonare → il campionatore resta lì finché non si ferma.
+  Nessuna indicazione sui pad (richiesta dell'utente). Limiti: il DJ che chiude il fader del deck vecchio lasciandolo
+  suonare → il campionatore resta lì finché non si ferma; frenata/avvio del deck in onda contano come scratch (~0,5 s
+  sull'altro); col mixer esterno nessun limitatore sulla somma (taglio a ±1: si abbassa VOL); niente pre-ascolto in
+  cuffia del campionatore (col mixer interno si sente in cuffia solo dal lato MASTER). La strada (B / master) cambia
+  solo a campionatore muto (`Campionatore::inSilenzio`; cambiando One Deck l'app manda FERMA).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

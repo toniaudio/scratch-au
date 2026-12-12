@@ -48,6 +48,12 @@ public:
 
     // Thread audio: SOMMA i pad che suonano a l, r (stereo non interleaved).
     void render(float* l, float* r, int frame);
+    // Thread audio: nessun pad suona, neanche in dissolvenza.
+    bool inSilenzio() const {
+        for (const Voce& v : voci_)
+            if (v.traccia != nullptr && (v.attiva || v.guadagnoCoda > 0.0f)) return false;
+        return true;
+    }
 
 private:
     struct Voce {

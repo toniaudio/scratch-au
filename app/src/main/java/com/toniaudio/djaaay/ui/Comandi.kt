@@ -446,7 +446,12 @@ fun Schede(
                     .pointerInput(i) { detectTapGestures { scegli(i) } }
                     .padding(vertical = 3.dp),
                 contentAlignment = Alignment.Center,
-            ) { Etichetta(v, if (i == scelta) Colori.Testo else Colori.Spento, dimensione) }
+            ) {
+                Text(
+                    v, color = if (i == scelta) Colori.Testo else Colori.Spento, fontSize = dimensione,
+                    fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, maxLines = 1, softWrap = false,
+                )
+            }
         }
     }
 }

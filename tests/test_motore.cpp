@@ -2501,6 +2501,29 @@ static void testCampionatoreSempre() {
         }
         verifica(picco[0] > 0.2f && picco[1] < 1e-4f, "campionatore: col mixer interno va dritto al master (volume suo)");
     }
+    {  // One Deck spento mentre un loop suona (canale B chiuso dal crossfader): l'app manda FERMA, la strada cambia
+       // solo a campionatore muto, quindi niente colpo sul master
+        Motore m;
+        m.prepara(sr);
+        m.mixer.campionatoreSuB = true;
+        m.mixer.crossfader = 0.0f;
+        m.campionatore.carica(0, sinusoide(500.0, 0.5, sr, 0.5f));
+        m.campionatore.modo[0] = kLoopPad;
+        ComandoCampionatore c;
+        c.pad = 0;
+        m.campionatore.invia(c);
+        std::vector<float> out(4800 * 2);
+        m.render(out.data(), 4800);
+        c.tipo = ComandoCampionatore::Ferma;
+        m.campionatore.invia(c);
+        m.mixer.campionatoreSuB = false;
+        float picco = 0.0f;
+        for (int k = 0; k < 4; ++k) {
+            m.render(out.data(), 4800);
+            for (float x : out) picco = std::max(picco, std::fabs(x));
+        }
+        verifica(picco < 1e-3f, "campionatore: cambiando One Deck mentre suona, niente colpo sull'altra strada");
+    }
     // mixer esterno: due motori uguali, uno col pad che suona; la differenza = dove esce il campionatore
     Motore m[2];
     for (int k = 0; k < 2; ++k) {

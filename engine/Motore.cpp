@@ -158,7 +158,8 @@ void Motore::render(float* uscita, int frame, int canali) {
         sincronizza(n);
         deck[0].render(aL_, aR_, n, dvs ? velTc_ : nullptr);
         deck[1].render(bL_, bR_, n, dvs ? velTc_ : nullptr);
-        const bool suB = mixer.campionatoreSuB.load(std::memory_order_relaxed);
+        if (suB_ != mixer.campionatoreSuB.load(std::memory_order_relaxed) && campionatore.inSilenzio()) suB_ = !suB_;
+        const bool suB = suB_;
         if (suB) campionatore.render(bL_, bR_, n);  // One Deck: si somma al deck B (che è fermo), con gli FX di B
         effetto[0].render(aL_, aR_, n);
         effetto[1].render(bL_, bR_, n);
