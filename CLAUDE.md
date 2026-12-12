@@ -403,7 +403,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (`!MMAP && burst >= 256`) **calcolo in anticipo**: un thread nostro (nice −19) fa `motore.render` a pezzi da 96 frame
   in `engine/Anticipo.h` (anello SPSC) fino a max(2 burst, buffer) + ½ burst, riempito prima della partenza; il callback
   copia soltanto (blocchi vuoti contati in diagnostica). DVS in quel modo ~30 ms meno pronto. Flow 8 dopo il riavvio:
-  Android non elenca più il suo ingresso ("Ingressi: nessuno") → da capire se djay lo vede.
+  Android non elenca più il suo ingresso. Diagnostica con TUTTI gli ingressi di Android (tipo AudioDeviceInfo): solo
+  quelli del Pixel (15, 18, 25, 28), nessun USB, anche con un'altra scheda; uscita Flow vista. Riavvio, opzione
+  sviluppatore, accesso microfono, reimposta preferenze app: niente. In attesa: aggiornamento di sistema, poi
+  ripristino di fabbrica / altro telefono. Strada di riserva: driver USB diretto (libusb, serve consenso).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
