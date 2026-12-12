@@ -361,6 +361,14 @@ class ControlloreTest {
         assertTrue(fx.hold)
         nota(41, 127)
         assertEquals(false, fx.acceso)
+        // tasto tenuto e intanto un tocco sul trackpad dello stesso effetto: resta acceso finché il tasto è giù
+        nota(40, 127)
+        c.fxTrackpadGiu(0, 3, 0.5f, 0.5f)
+        c.fxTrackpadSu(0, 3)
+        assertTrue(fx.acceso)
+        ora += 600_000_000L
+        nota(40, 0)
+        assertEquals(false, fx.acceso)
         // manopole dell'effetto scelto: knob 1 del roll = lunghezza
         c.learnScegli(AzioneMidi.FX_DRY_WET, 0)
         cc(0, 30, 10)

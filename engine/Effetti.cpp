@@ -47,7 +47,7 @@ Effetto::Effetto() {
     const float dw[4] = {0.35f, 1.0f, 0.30f, 1.0f};
     const float p1[4] = {0.0f, 0.5f, 0.7f, 0.0f};   // TAPE 100 ms · stanza · ROLL senza filtro
     const float p2[4] = {0.0f, 0.45f, 0.5f, 0.0f};
-    const int sc[4] = {2, 0, 1, 3};  // ECHO 1/4 · – · coda media · ROLL 1/4
+    const int sc[4] = {2, 0, 2, 3};  // ECHO 1/4 · – · coda lunga · ROLL 1/4
     for (int t = 0; t < 4; ++t) {
         acceso[t].store(false);
         dryWet[t].store(dw[t]);
@@ -185,10 +185,11 @@ void Effetto::pezzo(float* l, float* r, int n) {
     };
 
     // Il deck viene registrato negli ultimi secondi: il ROLL ripete il pezzo appena prima di quando lo si accende.
-    // Mentre il roll suona la registrazione si ferma poco dopo il punto di partenza (le voci che sfumano leggono
-    // qualche ms oltre): altrimenti, tenendolo a lungo, il suono nuovo sovrascriverebbe il pezzo che si ripete.
+    // Mentre il roll suona si continua a registrare (riaccendendolo subito dopo il pezzo è senza giunte) ma ci si
+    // ferma prima di sovrascrivere il pezzo più lungo che si può ripetere (0,3 della memoria, più un margine).
     const auto cap = static_cast<int64_t>(catturaL_.size());
-    if (!rollVivo_ || catturati_ < rollAncora_ + static_cast<int64_t>(0.1 * sr_)) {
+    const auto margine = static_cast<int64_t>(0.3 * static_cast<double>(cap)) + incrocioMax_ + static_cast<int64_t>(0.1 * sr_);
+    if (!rollVivo_ || catturati_ + n <= rollAncora_ + cap - margine) {
         for (int i = 0; i < n; ++i) {
             const auto k = static_cast<size_t>((catturati_ + i) % cap);
             catturaL_[k] = l[i];
@@ -211,6 +212,7 @@ void Effetto::pezzo(float* l, float* r, int n) {
         voce_.pos = 0.0;
         voce_.lunghezza = lunghezzaRoll(battito);
         periodo_ = 0.0;
+        trascorsiRoll_ = 0.0;
         entrata_ = 0;
         for (auto& u : uscenti_) u.resto = 0;
         hpRoll_ = p1[kRoll];
@@ -241,6 +243,7 @@ void Effetto::pezzo(float* l, float* r, int n) {
             }
             voce_.pos += 1.0;
             periodo_ += 1.0;
+            trascorsiRoll_ += 1.0;
             // cambio di lunghezza (knob, o BPM che cambia di colpo): si riparte col pezzo nuovo; un BPM che cambia
             // piano (pitch del deck) invece si segue senza ripartire
             const bool cambiata = std::fabs(voce_.lunghezza - lunghezza) > 0.02 * lunghezza;
@@ -262,8 +265,9 @@ void Effetto::pezzo(float* l, float* r, int n) {
                 posto->resto = posto->durata = incrocio;
                 posto->g0 = guadagnoEntrata();
                 entrata_ = lungEntrata_ = incrocio;
-                periodo_ = cambiata ? 0.0 : std::fmod(periodo_, lunghezza);
-                voce_.pos = 0.0;
+                // cambio di lunghezza: si resta a tempo (posizione nella griglia del pezzo nuovo dall'accensione)
+                periodo_ = std::fmod(cambiata ? trascorsiRoll_ : periodo_, lunghezza);
+                voce_.pos = cambiata ? periodo_ : 0.0;
                 voce_.lunghezza = lunghezza;
             }
             float lp, hl, hr;
@@ -336,8 +340,8 @@ void Effetto::pezzo(float* l, float* r, int n) {
                 for (int i = 0; i < n; ++i) {
                     m = verso(m, bersaglio, kRampa_);
                     macroDub_ = verso(macroDub_, p2[kDub], kRampa_);
-                    // il tempo segue il knob piano (~0,25 s) e mai più veloce di 0,8 campioni per campione: il tono
-                    // scivola (fino a −0,8…+0,8 ottave circa), senza scatti anche coi 128 passi del MIDI
+                    // il tempo segue il knob piano (~0,25 s) e mai più veloce di 0,8 campioni per campione (lettura
+                    // a velocità 0,2…1,8: il tono scivola fino a ~−2,3 / +0,85 ottave), senza scatti anche coi 128 passi
                     ritardoDub_ += std::clamp((bersaglioR - ritardoDub_) * (1.0 - static_cast<double>(kNastro_)), -0.8, 0.8);
                     faseWow_ += 0.5 / sr_;
                     if (faseWow_ >= 1.0) faseWow_ -= 1.0;
@@ -346,11 +350,12 @@ void Effetto::pezzo(float* l, float* r, int n) {
                     const float dr = dub_.leggiHermite(dub_.r, ritardoDub_ * wow * 1.007);
                     const float fb = 0.95f * macroDub_;
                     float lp, hp, fl, fr, scarto;
-                    dubHp_[0].processa(l[i] * m + fb * dl, lp, hp);
+                    // saturazione morbida solo sul giro (col feedback alto niente esplosioni; la traccia resta pulita)
+                    dubHp_[0].processa(l[i] * m + std::tanh(fb * dl), lp, hp);
                     dubLp_[0].processa(hp, fl, scarto);
-                    dubHp_[1].processa(r[i] * m + fb * dr, lp, hp);
+                    dubHp_[1].processa(r[i] * m + std::tanh(fb * dr), lp, hp);
                     dubLp_[1].processa(hp, fr, scarto);
-                    dub_.avanza(std::tanh(fl), std::tanh(fr));  // saturazione morbida: col feedback alto niente esplosioni
+                    dub_.avanza(fl, fr);
                     wL_[i] += dl * kLivello;
                     wR_[i] += dr * kLivello;
                     picco = std::max(picco, std::fabs(dl) + std::fabs(dr));

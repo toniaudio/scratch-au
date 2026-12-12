@@ -171,6 +171,7 @@ private:
     int entrata_ = 0, lungEntrata_ = 1;  // campioni di dissolvenza in entrata che mancano
     Uscente uscenti_[kUscenti];
     double periodo_ = 0.0;     // campioni dall'ultima ripartenza
+    double trascorsiRoll_ = 0.0;  // campioni da quando il roll si è acceso
     FiltroSVF rollHp_[2];      // knob 2: passa-alto sul loop (via la cassa nelle transizioni)
     float hpRoll_ = 0.0f;      // knob 2 lisciato
     bool rollVivo_ = false;

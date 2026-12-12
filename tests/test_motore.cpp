@@ -1541,16 +1541,45 @@ static void testEffetti() {
         e.acceso[kDub] = true;
         std::vector<float> in(static_cast<size_t>(4 * sr));
         for (size_t i = 0; i < in.size(); ++i) in[i] = 0.4f * static_cast<float>(std::sin(2.0 * M_PI * 441.0 * static_cast<double>(i) / sr));
+        Effetto fermo;  // lo stesso con il knob fermo: riferimento
+        fermo.prepara(sr);
+        fermo.param1[kDub] = 0.3f;
+        fermo.param2[kDub] = 0.6f;
+        fermo.acceso[kDub] = true;
+        const auto y0 = passaEffetto(fermo, in, [](size_t) {});
         const auto y = passaEffetto(e, in, [&](size_t i) {
             const double t = static_cast<double>(i) / sr;
             const int passo = static_cast<int>(std::clamp((t - 1.0) / 1.5, 0.0, 1.0) * 60.0);  // 60 passi MIDI in 1,5 s
             e.param1[kDub] = 0.3f + static_cast<float>(passo) / 127.0f;
         });
-        float salto = 0.0f;
+        float salto = 0.0f, salto0 = 0.0f;
         for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
-        // il 441 Hz a 0,4 cambia al massimo di 0,023 per campione: con le ripetizioni e il tono che scivola
-        // resta comunque lontano da un click (salto di decimi)
-        verifica(tuttiFiniti(y) && salto < 0.12f, "tape: knob 1 a scatti, niente click");
+        for (size_t i = 1; i < y0.size(); ++i) salto0 = std::max(salto0, std::fabs(y0[i] - y0[i - 1]));
+        // il tono che scivola (lettura fino a 1,8×, ripetizioni che si sommano) rende l'onda più ripida, ma un click
+        // sarebbe un salto di decimi
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "tape: knob 1 a scatti, niente click (%.3f, fermo %.3f)", salto, salto0);
+        verifica(tuttiFiniti(y) && salto < 2.5f * salto0, testo);
+    }
+    {  // TAPE senza feedback: la ripetizione ha lo stesso livello con un segnale debole e con uno forte, niente
+       // saturazione della traccia
+        float rapporto[2];
+        int k = 0;
+        for (const float a : {0.25f, 1.2f}) {
+            Effetto e;
+            e.prepara(sr);
+            e.param1[kDub] = 0.5f;
+            e.param2[kDub] = 0.0f;
+            e.acceso[kDub] = true;
+            std::vector<float> in(static_cast<size_t>(sr), 0.0f);
+            for (size_t i = 2400; i < 2400 + 960; ++i) in[i] = a * static_cast<float>(std::sin(2.0 * M_PI * 1000.0 * static_cast<double>(i) / sr));
+            const auto y = passaEffetto(e, in, [](size_t) {});
+            rapporto[k++] = piccoTra(y, 0.15, 0.18, sr) / a;
+        }
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "tape: livello fisso, senza distorsione (%.3f · %.3f)", rapporto[0], rapporto[1]);
+        // (L e R hanno ritardi un po' diversi: la media dei due canali è meno di 0,7)
+        verifica(rapporto[0] > 0.3f && std::fabs(rapporto[1] - rapporto[0]) < 0.02f, testo);
     }
     {  // TAPE al massimo del knob 2 (feedback 95%): coda lunghissima ma limitata dalla saturazione
         Effetto e;
@@ -1729,6 +1758,40 @@ static void testEffetti() {
         for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
         // un 441 Hz a 0,4 cambia al massimo di 0,023 per campione
         verifica(tuttiFiniti(y) && salto < 0.06f, "roll: niente click (corto, filtro che si muove, lunghezza che cambia)");
+    }
+    {  // ROLL spento e riacceso subito (tocco del tasto): il pezzo nuovo non ha giunte, niente click a ogni giro
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.scelta[kRoll] = 5;  // 1/1
+        std::vector<float> in(static_cast<size_t>(4 * sr));
+        for (size_t i = 0; i < in.size(); ++i) in[i] = 0.4f * static_cast<float>(std::sin(2.0 * M_PI * 441.0 * i / sr));
+        const auto y = passaEffetto(e, in, [&](size_t i) {
+            const double t = static_cast<double>(i) / sr;
+            e.acceso[kRoll] = (t >= 1.0 && t < 1.5) || (t >= 1.75 && t < 3.6);
+        });
+        float salto = 0.0f;
+        for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
+        verifica(tuttiFiniti(y) && salto < 0.06f, "roll riacceso subito: niente click ai giri");
+    }
+    {  // ROLL: cambiando lunghezza mentre suona si resta a tempo (1/4 → 1/8 dopo 0,3 battiti: giri a 1 + k/8 battito)
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.scelta[kRoll] = 3;
+        const auto in = rumore(3.0, 21);
+        const size_t inizio = static_cast<size_t>(sr), cambio = static_cast<size_t>(1.15 * sr), lung = static_cast<size_t>(0.0625 * sr);
+        const auto y = passaEffetto(e, in, [&](size_t i) {
+            e.acceso[kRoll] = i >= inizio;
+            e.scelta[kRoll] = i < cambio ? 3 : 2;
+        });
+        float errore = 0.0f;
+        for (size_t t = cambio + lung; t < static_cast<size_t>(2.5 * sr); ++t) {
+            const size_t dentro = (t - inizio) % lung;
+            if (dentro < 600) continue;
+            errore = std::max(errore, std::fabs(y[t] - in[inizio - lung + dentro]));
+        }
+        verifica(tuttiFiniti(y) && errore < 1e-3f, "roll: lunghezza cambiata mentre suona, resta a tempo");
     }
     {  // Sul rumore (suono "vero", non un tono puro) le dissolvenze a potenza costante non fanno buchi di volume
         Effetto e;

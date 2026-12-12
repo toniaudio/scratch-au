@@ -457,6 +457,7 @@ class Controllore(
     /** Orologio dei tasti FX (si cambia nei test). */
     var orologio: () -> Long = System::nanoTime
     private val fxPremutoDa = Array(2) { LongArray(EFFETTI.size) }
+    private val fxDalTasto = Array(2) { BooleanArray(EFFETTI.size) }  // acceso da questa pressione del tasto MIDI
 
     /**
      * Tasto MIDI di un effetto: tocco breve = acceso/spento (resta acceso, punto HOLD; spento svanisce con la coda),
@@ -468,14 +469,15 @@ class Controllore(
             fxTipo(d, t)
             if (fx.accesi[t]) {
                 fxAcceso(d, false, t)
-                fx.spegniAlRilascio[t] = false
+                fxDalTasto[d][t] = false
             } else {
                 fxAcceso(d, true, t)
-                fx.spegniAlRilascio[t] = true
+                fxDalTasto[d][t] = true
                 fxPremutoDa[d][t] = orologio()
             }
-        } else if (fx.spegniAlRilascio[t]) {
-            fx.spegniAlRilascio[t] = false
+        } else if (fxDalTasto[d][t]) {
+            fxDalTasto[d][t] = false
+            if (!fx.accesi[t]) return  // spento intanto (trackpad, HOLD)
             // bloccato col tasto HOLD mentre era premuto: resta acceso
             if (!fx.tenuti[t] && orologio() - fxPremutoDa[d][t] >= 400_000_000L) fxAcceso(d, false, t) else fx.tenuti[t] = true
         }
