@@ -787,9 +787,12 @@ class ControlloreTest {
         c.dvs(0)
         assertEquals(false, stato.deck[0].dvs)
         assertEquals(0f, ponte.deck[0 to ParDeck.DVS])
-        // scheda scollegata: si chiude tutto
+        // scheda scollegata: l'ingresso si chiude, dopo ~1 s si riprova, non c'è: si chiude tutto
         piattaforma.schede = emptyList()
         c.dvsAggiornaSchede()
+        ponte.istantaneaDvs[4] = 0f
+        repeat(60) { c.aggiornaDaMotore() }
+        assertTrue(stato.messaggio!!.contains("scollegata"))
         assertEquals(false, stato.dvs.aperto)
         assertEquals(false, stato.deck[1].dvs)
         assertNull(piattaforma.ingressoAperto)
@@ -881,15 +884,18 @@ class ControlloreTest {
         assertEquals(8 to 0, piattaforma.ingressoAperto)
         assertTrue(stato.dvs.aperto)
         assertTrue(stato.deck[0].dvs)
-        // l'ingresso si chiude da solo: l'app lo riapre una volta e il deck resta in DVS
+        // l'ingresso si chiude da solo: l'app aspetta ~1 s, poi lo riapre e il deck resta in DVS
         ponte.istantaneaDvs[4] = 0f
         piattaforma.motivoChiusura = "ErrorDisconnected"
+        repeat(59) { c.aggiornaDaMotore() }
+        assertEquals(prima + 1, piattaforma.aperture)
+        assertTrue(stato.dvs.aperto)
         c.aggiornaDaMotore()
         assertEquals(prima + 2, piattaforma.aperture)
         assertTrue(stato.dvs.aperto)
         assertTrue(stato.deck[0].dvs)
         // si richiude subito: allora si spegne e si dice il motivo
-        c.aggiornaDaMotore()
+        repeat(60) { c.aggiornaDaMotore() }
         assertEquals(false, stato.dvs.aperto)
         assertEquals(false, stato.deck[0].dvs)
         assertTrue(stato.messaggio!!.contains("ErrorDisconnected"))

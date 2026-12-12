@@ -371,6 +371,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   prendeva per una scheda staccata. Ora: `IngressoDvs::onErrorAfterClose` riapre uguale (in condiviso, max 3 volte di
   fila, conto azzerato dopo 10 s); l'app riprova una volta ogni 10 s (`ultimaRiaperturaDvs`, ritrova la scheda per
   nome se ha cambiato numero, anche in `dvsAggiornaSchede`); se non va spegne e mostra il motivo di Oboe (`dvsErrore`).
+  Dopo la revisione: ingresso SEMPRE in condiviso (niente MMAP esclusivo); scheda che sparisce dall'elenco = niente
+  spegnimento immediato (Android toglie e rimette); l'app aspetta 60 fotogrammi (~1 s) con l'ingresso chiuso prima di
+  riprovare; `aperto()` guarda anche lo stato del flusso; quando l'uscita si riapre da sola (`Uscita::onErrorAfterClose`)
+  si riapre anche l'ingresso DVS (`riapriIngressoDvs`, la frequenza può essere cambiata).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

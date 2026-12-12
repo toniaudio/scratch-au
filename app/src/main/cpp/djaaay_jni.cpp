@@ -22,6 +22,8 @@ namespace {
 
 const char* kTag = "DVS";
 
+void riapriIngressoDvs();  // dopo la riapertura dell'uscita (definita sotto IngressoDvs)
+
 class Uscita : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
     bool apri() {
@@ -188,6 +190,7 @@ public:
             deviceId_ = 0;
         }
         apri();
+        riapriIngressoDvs();  // l'uscita può avere un'altra frequenza: l'ingresso del DVS va riaperto alla nuova
     }
 
     int canaliAperti() const { return canaliAperti_.load(); }
@@ -243,7 +246,18 @@ public:
 
     bool aperto() {
         std::lock_guard<std::mutex> lock(mutex_);
-        return stream_ != nullptr;
+        if (!stream_) return false;
+        // se la chiamata dell'errore si è persa (mutex occupato), il flusso risulta comunque chiuso
+        const oboe::StreamState s = stream_->getState();
+        return s != oboe::StreamState::Closed && s != oboe::StreamState::Disconnected;
+    }
+
+    // Riapre com'era (se era aperto): dopo che l'uscita si è riaperta, magari a un'altra frequenza.
+    void riapri() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!stream_) return;
+        const std::string e = apriSenzaLock(deviceId_, canali_, coppiaA_, coppiaB_);
+        if (!e.empty()) errore_ = "riapertura dopo il cambio dell'uscita: " + e;
     }
 
     // perché l'ingresso si è chiuso da solo ("" = non si è chiuso da solo)
@@ -294,16 +308,16 @@ private:
         uscita()->motore.dueGiradischi.store(giradischi2 >= 0);
         // si aprono tutti gli ingressi della scheda (niente conversione dei canali), almeno quelli che servono
         const int servono = std::max(primo_, secondo_) + 2;
-        // tentativi: esclusivo con tutti gli ingressi, condiviso con tutti, condiviso con quelli che servono
-        constexpr int kTentativi = 3;
-        // dopo uno "stacco" si riapre subito in condiviso: l'esclusivo (MMAP) sulle schede USB è il più fragile
-        for (int tentativo = riaperture_ > 0 ? 1 : 0; tentativo < kTentativi; ++tentativo) {
+        // tentativi: con tutti gli ingressi, poi solo con quelli che servono. Sempre in condiviso: l'esclusivo
+        // (MMAP) sulle schede USB è il più fragile (si stacca appena Android riconfigura la scheda)
+        constexpr int kTentativi = 2;
+        for (int tentativo = 0; tentativo < kTentativi; ++tentativo) {
             oboe::AudioStreamBuilder b;
             b.setDirection(oboe::Direction::Input)
                 ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-                ->setSharingMode(tentativo == 0 ? oboe::SharingMode::Exclusive : oboe::SharingMode::Shared)
+                ->setSharingMode(oboe::SharingMode::Shared)
                 ->setFormat(oboe::AudioFormat::Float)
-                ->setChannelCount(tentativo < 2 ? std::max(servono, canali) : servono)
+                ->setChannelCount(tentativo == 0 ? std::max(servono, canali) : servono)
                 ->setSampleRate(sr)  // stessa frequenza dell'uscita: il timecode si legge a quella
                 ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
                 ->setInputPreset(oboe::InputPreset::Unprocessed)  // niente filtri "voce": il segnale deve arrivare intatto
@@ -354,6 +368,8 @@ IngressoDvs* ingressoDvs() {
     static IngressoDvs i;
     return &i;
 }
+
+void riapriIngressoDvs() { ingressoDvs()->riapri(); }
 
 // Un brano in caricamento: si riempie a pezzi dal decodificatore Android e si può già mettere in un deck (che prende
 // un suo riferimento alla traccia). L'analisi (waveform e BPM) va in parallelo, su un altro thread: legge solo i frame

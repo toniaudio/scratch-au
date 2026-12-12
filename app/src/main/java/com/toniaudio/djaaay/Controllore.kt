@@ -1130,6 +1130,7 @@ class Controllore(
     // ------------------------------------------------------------------ DVS
     private val istantaneaDvs = FloatArray(8 + 2 * StatoDvs.PUNTI_SCOPE)
     private var deckInAttesaPermesso = -1
+    private var fotogrammiSenzaIngresso = 0
     private var ultimaRiaperturaDvs: Long? = null  // System.nanoTime dell'ultima riapertura automatica dell'ingresso
 
     /** Tasto DVS del deck: il deck segue il vinile timecode (o torna normale). */
@@ -1215,14 +1216,13 @@ class Controllore(
         dvs.schede = if (piattaforma.haPermessoIngresso()) piattaforma.schedeIngresso() else emptyList()
         val s = dvs.scheda
         if (dvs.aperto && s != null && dvs.schede.none { it.id == s.id }) {
-            // Android a volte ripresenta la stessa scheda con un numero nuovo: si riapre quella, non si spegne tutto
+            // Android a volte toglie e ripresenta la stessa scheda con un numero nuovo: se è già tornata si riapre
+            // quella; se manca, non si spegne niente qui (spesso torna subito): ci pensa aggiornaDvs se l'ingresso
+            // resta chiuso
             val stessa = dvs.schede.firstOrNull { it.nome == s.nome }
             if (stessa != null) {
                 dvs.scheda = stessa
                 riapriIngressoDvs()
-            } else {
-                chiudiIngressoDvs()
-                mostra("DVS: la scheda audio è stata scollegata")
             }
         }
     }
@@ -1323,8 +1323,11 @@ class Controllore(
         if (!dvs.aperto) return
         ponte.statoDvs(istantaneaDvs, giradischiMostrato())
         if (istantaneaDvs[4] < 0.5f) {
-            // l'ingresso si è chiuso da solo e il motore non è riuscito a riaprirlo: si riprova dall'app (la scheda
-            // potrebbe essere tornata con un altro numero), una volta ogni 10 s; poi si spegne e si dice perché
+            // l'ingresso si è chiuso da solo e il motore non è riuscito a riaprirlo: si aspetta ~1 s (60 fotogrammi:
+            // la scheda spesso torna subito, magari con un altro numero), poi si riprova dall'app una volta ogni
+            // 10 s; se non va si spegne e si dice perché
+            if (++fotogrammiSenzaIngresso < 60) return
+            fotogrammiSenzaIngresso = 0
             val motivo = piattaforma.erroreIngresso()
             val adesso = System.nanoTime()
             val ultima = ultimaRiaperturaDvs
@@ -1335,8 +1338,9 @@ class Controllore(
                 if (apriIngressoDvs()) return
             }
             chiudiIngressoDvs()
-            return mostra("DVS: la scheda audio non risponde più" + if (motivo.isNotEmpty()) " ($motivo)" else "")
+            return mostra(if (stato.dvs.schede.isEmpty()) "DVS: la scheda audio è stata scollegata" else "DVS: la scheda audio non risponde più" + if (motivo.isNotEmpty()) " ($motivo)" else "")
         }
+        fotogrammiSenzaIngresso = 0
         dvs.qualita = istantaneaDvs[0]
         dvs.velocita = istantaneaDvs[1]
         dvs.posizione = istantaneaDvs[2].toDouble()
