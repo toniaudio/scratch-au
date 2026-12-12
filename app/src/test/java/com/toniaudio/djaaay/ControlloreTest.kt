@@ -371,7 +371,7 @@ class ControlloreTest {
         ora += 600_000_000L
         nota(40, 0)
         assertEquals(false, fx.acceso)
-        // manopole dell'effetto scelto: knob 1 del roll = lunghezza
+        // manopole dell'effetto scelto: knob 1 del roll = dry/wet
         c.learnScegli(AzioneMidi.FX_DRY_WET, 0)
         cc(0, 30, 10)
         cc(0, 30, 0)
