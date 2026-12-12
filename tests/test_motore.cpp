@@ -2458,9 +2458,10 @@ static void testCampionatore() {
     float salto = 0.0f;
     for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
     verifica(salto < 0.1f, "campionatore: ripartire non fa click");
-    // nel motore va sul canale B: col crossfader tutto su A non si sente
+    // One Deck: nel motore va sul canale B, col crossfader tutto su A non si sente
     Motore m;
     m.prepara(sr);
+    m.mixer.campionatoreSuB = true;
     m.campionatore.carica(0, sinusoide(500.0, 1.0, sr, 0.5f));
     ComandoCampionatore k;
     k.pad = 0;
@@ -2476,6 +2477,90 @@ static void testCampionatore() {
     float piccoB = 0.0f;
     for (size_t i = 4800; i < out.size(); ++i) piccoB = std::max(piccoB, std::fabs(out[i]));
     verifica(picco < 1e-4f && piccoB > 0.1f, "campionatore: suona sul canale B (taglio col crossfader)");
+}
+
+// Campionatore fuori da One Deck: mixer interno = dritto al master; mixer esterno = sul canale che si sente.
+static void testCampionatoreSempre() {
+    const double sr = 48000.0;
+    {  // mixer interno: si sente col crossfader tutto su A e il deck B a zero; volume 0 = muto
+        float picco[2];
+        for (int k = 0; k < 2; ++k) {
+            Motore m;
+            m.prepara(sr);
+            m.campionatore.carica(0, sinusoide(500.0, 1.0, sr, 0.5f));
+            m.mixer.crossfader = 0.0f;
+            m.mixer.canale[1].volume = 0.0f;
+            m.mixer.volumeCampionatore = k == 0 ? 1.0f : 0.0f;
+            ComandoCampionatore c;
+            c.pad = 0;
+            m.campionatore.invia(c);
+            std::vector<float> out(24000 * 2);
+            m.render(out.data(), 24000);
+            picco[k] = 0.0f;  // dopo 0,1 s: il volume ci mette 10 ms a scendere
+            for (size_t i = 9600; i < out.size(); ++i) picco[k] = std::max(picco[k], std::fabs(out[i]));
+        }
+        verifica(picco[0] > 0.2f && picco[1] < 1e-4f, "campionatore: col mixer interno va dritto al master (volume suo)");
+    }
+    // mixer esterno: due motori uguali, uno col pad che suona; la differenza = dove esce il campionatore
+    Motore m[2];
+    for (int k = 0; k < 2; ++k) {
+        m[k].prepara(sr);
+        m[k].mixer.esterno = true;
+        for (int d = 0; d < 2; ++d) {
+            m[k].deck[d].avvioSecondi = 0.0f;
+            m[k].deck[d].carica(sinusoide(d == 0 ? 200.0 : 300.0, 20.0, sr));
+        }
+        m[k].campionatore.carica(0, sinusoide(700.0, 20.0, sr, 0.3f));
+    }
+    ComandoCampionatore premi;
+    premi.pad = 0;
+    m[0].campionatore.invia(premi);
+    // picco del campionatore sulle uscite 1-2 (A) e 3-4 (B) nell'ultimo mezzo secondo di `secondi`
+    auto gira4 = [&](double secondi, auto ogniBlocco) {
+        float p[2] = {0.0f, 0.0f};
+        const int blocchi = static_cast<int>(secondi * sr / 256.0);
+        std::vector<float> o[2] = {std::vector<float>(256 * 4), std::vector<float>(256 * 4)};
+        for (int b = 0; b < blocchi; ++b) {
+            ogniBlocco(b);
+            for (int k = 0; k < 2; ++k) m[k].render(o[k].data(), 256, 4);
+            if (b < blocchi - static_cast<int>(0.5 * sr / 256.0)) continue;
+            for (int i = 0; i < 256 * 4; ++i) {
+                const float diff = std::fabs(o[0][i] - o[1][i]);
+                p[(i % 4) / 2] = std::max(p[(i % 4) / 2], diff);
+            }
+        }
+        return std::pair<float, float>(p[0], p[1]);
+    };
+    auto niente = [](int) {};
+    for (int k = 0; k < 2; ++k) m[k].deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    auto [a1, b1] = gira4(2.0, niente);
+    for (int k = 0; k < 2; ++k) m[k].deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    auto [a2, b2] = gira4(2.0, niente);
+    // scratch sul deck B: il dito avanti e indietro
+    for (int k = 0; k < 2; ++k) m[k].deck[1].invia(cmd(ComandoDeck::ToccoInizio));
+    auto [a3, b3] = gira4(2.5, [&](int b) {
+        for (int k = 0; k < 2; ++k) m[k].deck[1].invia(cmd(ComandoDeck::ToccoSposta, 0.15 * std::sin(b * 0.05)));
+    });
+    for (int k = 0; k < 2; ++k) m[k].deck[1].invia(cmd(ComandoDeck::ToccoFine));
+    for (int k = 0; k < 2; ++k) m[k].deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    gira4(1.5, niente);
+    // scratch sul deck in onda (A) con B che fa da base: intanto su B
+    for (int k = 0; k < 2; ++k) m[k].deck[0].invia(cmd(ComandoDeck::ToccoInizio));
+    auto [a4, b4] = gira4(2.5, [&](int b) {
+        for (int k = 0; k < 2; ++k) m[k].deck[0].invia(cmd(ComandoDeck::ToccoSposta, 0.15 * std::sin(b * 0.05)));
+    });
+    for (int k = 0; k < 2; ++k) m[k].deck[0].invia(cmd(ComandoDeck::ToccoFine));
+    for (int k = 0; k < 2; ++k) m[k].deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    auto [a5, b5] = gira4(3.0, niente);  // finito lo scratch (e ripreso il giro) torna su A
+    for (int k = 0; k < 2; ++k) m[k].deck[0].invia(cmd(ComandoDeck::Play, 0.0));
+    auto [a6, b6] = gira4(3.0, niente);  // A si ferma: passa a B
+    char testo[240];
+    std::snprintf(testo, sizeof testo,
+                  "campionatore col mixer esterno, un canale solo: A (%.2f/%.2f), parte B → resta A (%.2f/%.2f), "
+                  "scratch B → A (%.2f/%.2f), scratch A → B (%.2f/%.2f), poi A (%.2f/%.2f), A ferma → B (%.2f/%.2f)",
+                  a1, b1, a2, b2, a3, b3, a4, b4, a5, b5, a6, b6);
+    auto suA = [](float a, float b) { return a > 0.28f && b < 0.005f; };
+    verifica(suA(a1, b1) && suA(a2, b2) && suA(a3, b3) && suA(b4, a4) && suA(a5, b5) && suA(b6, a6), testo);
 }
 
 int main() {
@@ -2502,6 +2587,7 @@ int main() {
     testPreascolto();
     testMixerEsterno();
     testCampionatore();
+    testCampionatoreSempre();
     std::printf(errori ? "\n%d ERRORI\n" : "\ntutto ok\n", errori);
     return errori ? EXIT_FAILURE : EXIT_SUCCESS;
 }

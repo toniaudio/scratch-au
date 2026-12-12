@@ -55,12 +55,18 @@ public:
     std::atomic<float> mixCuffie{0.0f};     // 0 = solo pre-ascolto … 1 = solo master
     std::atomic<float> volumeCuffie{0.8f};
     std::atomic<bool> esterno{false};  // mixer esterno: il Motore usa senzaMixer al posto di render (con 4 uscite)
+    // Campionatore: in One Deck sul canale B (true); altrimenti dritto al master col suo volume (mixer esterno: sul
+    // canale che si sente, vedi Motore::instradaCampionatore)
+    std::atomic<bool> campionatoreSuB{false};
+    std::atomic<float> volumeCampionatore{1.0f};  // 0…1, curva al quadrato come il master
 
     static constexpr int kMaxCuffie = 512;  // blocchi più lunghi: niente pre-ascolto (il motore usa blocchi da 256)
 
     // Ingressi: due deck stereo non interleaved (modificati sul posto). Uscita interleaved stereo; `cuffie` (se non
-    // è nullptr) riceve il pre-ascolto, interleaved stereo.
-    void render(float* aL, float* aR, float* bL, float* bR, float* uscita, int frame, float* cuffie = nullptr);
+    // è nullptr) riceve il pre-ascolto, interleaved stereo. `extraL/R` (se non nullptr) entra nel master dopo il
+    // crossfader (il campionatore fuori da One Deck).
+    void render(float* aL, float* aR, float* bL, float* bR, float* uscita, int frame, float* cuffie = nullptr,
+                const float* extraL = nullptr, const float* extraR = nullptr);
     // Mixer esterno: i deck passano così come sono (sul posto, limitati a ±1); gain, EQ, filtri, volumi e crossfader
     // li fa il mixer vero. I meter dei canali restano vivi, quello del master va a zero.
     void senzaMixer(float* aL, float* aR, float* bL, float* bR, int frame);

@@ -251,7 +251,7 @@ class StatoMixer {
     var livelloR by mutableFloatStateOf(0f)
     var rec by mutableStateOf(false)
     var recSecondi by mutableDoubleStateOf(0.0)
-    var tab by mutableIntStateOf(0)  // 0 mixer, 1 fx
+    var tab by mutableIntStateOf(0)  // 0 mixer, 1 fx, 2 sampler (non in One Deck)
     var mixCuffie by mutableFloatStateOf(0f)  // 0 solo pre-ascolto … 1 solo master
     var volumeCuffie by mutableFloatStateOf(0.8f)
 }
@@ -286,6 +286,7 @@ class StatoCampionatore {
     var modifica by mutableStateOf(false)    // tocco su un pad = menu (cambia suono, modo, togli) invece di suonare
     var scegliPer by mutableStateOf<Int?>(null)  // pad per cui è aperta la libreria
     var menu by mutableStateOf<Int?>(null)       // pad di cui è aperto il menu
+    var volume by mutableFloatStateOf(1f)        // fuori da One Deck (in One Deck c'è il fader del canale B)
 }
 
 /** Una scheda audio con ingressi (per il DVS). */
@@ -320,7 +321,7 @@ class StatoDvs {
 }
 
 class StatoApp {
-    var vista by mutableIntStateOf(0)  // telefono: 0 DECK, 1 MIXER, 2 PAD, 3 FX
+    var vista by mutableIntStateOf(0)  // telefono: 0 DECK, 1 MIXER, 2 PAD, 3 FX, 4 SAMPLER (non in One Deck)
     val campionatore = StatoCampionatore()
     var cuffieAttive by mutableStateOf(false)  // uscita aperta a 4 canali sulla scheda
     val mixerEsternoAttivo get() = opzioni.mixerEsterno && cuffieAttive

@@ -37,16 +37,18 @@ import com.toniaudio.djaaay.etichettaLoop
 /**
  * Telefono (schermo basso): sotto le waveform una vista alla volta, con comandi grandi.
  * DECK = dischi, trasporto, pad, e al centro filtri, volumi e crossfader (quello che si usa di continuo);
- * MIXER = tutto il mixer; PAD = hot cue e loop grandi; FX = le due unità effetti con trackpad.
+ * MIXER = tutto il mixer; PAD = hot cue e loop grandi; FX = le due unità effetti con trackpad;
+ * SAMPLER = il campionatore (non in One Deck, dove sta al posto del deck B).
  */
 @Composable
 fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
     val esterno = app.mixerEsternoAttivo
-    val vista = if (esterno && app.vista == 1) 0 else app.vista  // mixer esterno: la vista MIXER non c'è
+    // mixer esterno: la vista MIXER non c'è; One Deck: neanche SAMPLER (il campionatore è già nella vista DECK)
+    val vista = if ((esterno && app.vista == 1) || (app.opzioni.unDeck && app.vista == 4)) 0 else app.vista
     if (vista == 0) {
         Row(modifier) {
             PannelloDeck(app, 0, c, Modifier.weight(1f))
-            if (esterno) CentroEsterno(app, Modifier.width(190.dp).fillMaxHeight())
+            if (esterno) CentroEsterno(app, Modifier.width(196.dp).fillMaxHeight())
             else CentroDeck(app, c, Modifier.width(236.dp).fillMaxHeight())
             if (app.opzioni.unDeck) PannelloCampionatore(app, c, Modifier.weight(1f)) else PannelloDeck(app, 1, c, Modifier.weight(1f))
         }
@@ -61,19 +63,20 @@ fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
         when (vista) {
             1 -> MixerTelefono(app, c, Modifier.weight(1f).fillMaxWidth())
             2 -> PadTelefono(app, c, Modifier.weight(1f).fillMaxWidth())
-            else -> PannelloFx(app, c, Modifier.weight(1f).fillMaxWidth(), grande = true)
+            3 -> PannelloFx(app, c, Modifier.weight(1f).fillMaxWidth(), grande = true)
+            else -> PannelloCampionatore(app, c, Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
 
 @Composable
 private fun SelettoreViste(app: StatoApp) {
-    if (app.mixerEsternoAttivo) {
-        val viste = listOf(0, 2, 3)
-        Schede(listOf("DECK", "PAD", "FX"), viste.indexOf(app.vista).coerceAtLeast(0), { app.vista = viste[it] }, Modifier.width(170.dp), 11.5.sp, altezza = 32.dp)
-    } else {
-        Schede(listOf("DECK", "MIXER", "PAD", "FX"), app.vista, { app.vista = it }, Modifier.width(220.dp), 11.5.sp, altezza = 32.dp)
-    }
+    val viste = listOf(0, 1, 2, 3, 4).filter { !(it == 1 && app.mixerEsternoAttivo) && !(it == 4 && app.opzioni.unDeck) }
+    val nomi = viste.map { listOf("DECK", "MIXER", "PAD", "FX", "SAMPLER")[it] }
+    Schede(
+        nomi, viste.indexOf(app.vista).coerceAtLeast(0), { app.vista = viste[it] },
+        Modifier.width((44 * viste.size).dp), if (viste.size > 4) 10.sp else 11.5.sp, altezza = 32.dp,
+    )
 }
 
 /** Vista DECK col mixer esterno: al centro solo le viste e il livello che esce da ogni deck. */

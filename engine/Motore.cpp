@@ -1,5 +1,6 @@
 #include "Motore.h"
 
+#include "Filtri.h"
 #include "SenzaDenormali.h"
 
 #include <algorithm>
@@ -15,6 +16,44 @@ void Motore::prepara(double sampleRate) {
     campionatore.prepara(sampleRate);
     mixer.prepara(sampleRate);
     timecode.prepara(sampleRate);
+    kVolC_ = coeffSmooth(0.01f, static_cast<float>(sampleRate));
+    kInstrada_ = coeffSmooth(0.08f, static_cast<float>(sampleRate));  // passaggio da un canale all'altro in ~¼ s
+}
+
+// Mixer esterno (4 uscite, nessuna libera per il campionatore): il campionatore va sul canale che si sente, sempre
+// su UNO solo (diviso su due il volume cambierebbe coi fader del mixer vero, che qui non si vedono). In onda = il deck
+// che suona da più tempo (il brano nuovo parte in cuffia col fader giù); si passa all'altro quando smette di suonare.
+// Se sul deck in onda si fa scratch (dito, o vinile DVS che non gira regolare) e l'altro suona regolare, intanto
+// sull'altro (i tagli del crossfader dello scratch non lo toccano). Nessun deck che suona → tutti e due a −3 dB.
+void Motore::instradaCampionatore(int n) {
+    const int64_t tenuta = static_cast<int64_t>(sr_);  // 1 s: le pause dello scratch non contano
+    const float* l[2] = {aL_, bL_};
+    const float* r[2] = {aR_, bR_};
+    const float aMedia = 1.0f - std::exp(-static_cast<float>(n) / (0.2f * static_cast<float>(sr_)));
+    for (int d = 0; d < 2; ++d) {
+        float p = 0.0f;
+        for (int i = 0; i < n; ++i) p = std::max(p, std::max(std::fabs(l[d][i]), std::fabs(r[d][i])));
+        attivo_[d] = p > 1e-3f ? tenuta : std::max<int64_t>(0, attivo_[d] - n);
+        const float v = deck[d].velocita();
+        const bool irregolare = deck[d].dvs.load(std::memory_order_relaxed)
+                                    ? std::fabs(v - velMedia_[d]) > 0.05f || v < 0.5f
+                                    : !deck[d].aMotore();
+        velMedia_[d] += (v - velMedia_[d]) * aMedia;
+        scratch_[d] = irregolare ? tenuta / 2 : std::max<int64_t>(0, scratch_[d] - n);
+    }
+    if (inOnda_ < 0 || attivo_[inOnda_] == 0) inOnda_ = attivo_[0] > 0 ? 0 : attivo_[1] > 0 ? 1 : -1;
+    int qui = inOnda_;
+    if (qui >= 0 && scratch_[qui] > 0 && attivo_[1 - qui] > 0 && scratch_[1 - qui] == 0) qui = 1 - qui;
+    const float tA = qui < 0 ? 0.70710678f : qui == 0 ? 1.0f : 0.0f;
+    const float tB = qui < 0 ? 0.70710678f : qui == 1 ? 1.0f : 0.0f;
+    for (int i = 0; i < n; ++i) {
+        gA_ = tA + (gA_ - tA) * kInstrada_;
+        gB_ = tB + (gB_ - tB) * kInstrada_;
+        aL_[i] += sL_[i] * gA_;
+        aR_[i] += sR_[i] * gA_;
+        bL_[i] += sL_[i] * gB_;
+        bR_[i] += sR_[i] * gB_;
+    }
 }
 
 void Motore::leggiTimecode(int n) {
@@ -119,11 +158,26 @@ void Motore::render(float* uscita, int frame, int canali) {
         sincronizza(n);
         deck[0].render(aL_, aR_, n, dvs ? velTc_ : nullptr);
         deck[1].render(bL_, bR_, n, dvs ? velTc_ : nullptr);
-        campionatore.render(bL_, bR_, n);  // si somma al deck B (in One Deck il deck B è fermo)
+        const bool suB = mixer.campionatoreSuB.load(std::memory_order_relaxed);
+        if (suB) campionatore.render(bL_, bR_, n);  // One Deck: si somma al deck B (che è fermo), con gli FX di B
         effetto[0].render(aL_, aR_, n);
         effetto[1].render(bL_, bR_, n);
+        if (!suB) {
+            std::fill(sL_, sL_ + n, 0.0f);
+            std::fill(sR_, sR_ + n, 0.0f);
+            campionatore.render(sL_, sR_, n);
+            const float v = std::clamp(mixer.volumeCampionatore.load(std::memory_order_relaxed), 0.0f, 1.0f);
+            for (int i = 0; i < n; ++i) {
+                volC_ = v * v + (volC_ - v * v) * kVolC_;
+                sL_[i] *= volC_;
+                sR_[i] *= volC_;
+            }
+        }
+        const float* exL = suB ? nullptr : sL_;
+        const float* exR = suB ? nullptr : sR_;
         if (scheda && mixer.esterno.load(std::memory_order_relaxed)) {
             // mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4 (il mix lo fa il mixer vero, niente REC)
+            if (!suB) instradaCampionatore(n);
             mixer.senzaMixer(aL_, aR_, bL_, bR_, n);
             for (int i = 0; i < n; ++i) {
                 float* f = uscita + static_cast<ptrdiff_t>(i) * canali;
@@ -134,7 +188,7 @@ void Motore::render(float* uscita, int frame, int canali) {
                 for (int ch = 4; ch < canali; ++ch) f[ch] = 0.0f;
             }
         } else if (scheda) {
-            mixer.render(aL_, aR_, bL_, bR_, master_, n, cuffie_);
+            mixer.render(aL_, aR_, bL_, bR_, master_, n, cuffie_, exL, exR);
             for (int i = 0; i < n; ++i) {
                 float* f = uscita + static_cast<ptrdiff_t>(i) * canali;
                 f[0] = master_[2 * i];
@@ -145,7 +199,7 @@ void Motore::render(float* uscita, int frame, int canali) {
             }
             registratore.scrivi(master_, n);
         } else {
-            mixer.render(aL_, aR_, bL_, bR_, uscita, n);
+            mixer.render(aL_, aR_, bL_, bR_, uscita, n, nullptr, exL, exR);
             registratore.scrivi(uscita, n);
         }
         uscita += static_cast<ptrdiff_t>(canali) * n;

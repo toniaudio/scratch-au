@@ -857,6 +857,28 @@ class ControlloreTest {
     }
 
     @Test
+    fun campionatoreAncheFuoriDaOneDeck() {
+        c.applicaOpzioni()
+        assertEquals(0f, ponte.mixer[ParMixer.CAMPIONATORE_SU_B to 0])  // modalità normale: al master
+        c.volumeCampionatore(0.6f)
+        assertEquals(0.6f, ponte.mixer[ParMixer.VOLUME_CAMPIONATORE to 0])
+        // pad vuoto dal MIDI: si apre la vista SAMPLER (telefono) / la scheda SAMPLER (tablet) con la libreria
+        c.padCampione(0)
+        assertEquals(4, stato.vista)
+        assertEquals(2, stato.mixer.tab)
+        assertEquals(0, stato.campionatore.scegliPer)
+        c.chiudiSceltaCampione()
+        // One Deck: sul canale B, e la vista SAMPLER non c'è più
+        c.unDeck(true)
+        assertEquals(1f, ponte.mixer[ParMixer.CAMPIONATORE_SU_B to 0])
+        assertEquals(CmdCampione.FERMA, ponte.campioni.last().first)
+        assertEquals(0, stato.vista)
+        assertEquals(0, stato.mixer.tab)
+        c.unDeck(false)
+        assertEquals(0f, ponte.mixer[ParMixer.CAMPIONATORE_SU_B to 0])
+    }
+
+    @Test
     fun oneDeckECampionatore() {
         carica(1, 120.0, 0.0)
         stato.deck[1].inPlay = true

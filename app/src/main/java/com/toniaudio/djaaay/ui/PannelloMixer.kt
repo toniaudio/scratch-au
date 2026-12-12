@@ -40,13 +40,26 @@ fun PannelloMixer(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
     ) {
         // mixer esterno: il mixer è quello vero, qui restano solo gli effetti
         val esterno = app.mixerEsternoAttivo
+        val sampler = !app.opzioni.unDeck  // in One Deck il campionatore sta al posto del deck B
+        val tab = when {
+            m.tab == 2 && !sampler -> 0
+            m.tab == 0 && esterno -> 1
+            else -> m.tab
+        }
         if (esterno) {
-            PannelloFx(app, c, Modifier.weight(1f).fillMaxWidth())
+            if (sampler) {
+                Schede(listOf("FX", "SAMPLER"), tab - 1, { m.tab = it + 1 }, Modifier.width(150.dp))
+                Spacer(Modifier.height(4.dp))
+            }
+            if (tab == 2) PannelloCampionatore(app, c, Modifier.weight(1f).fillMaxWidth())
+            else PannelloFx(app, c, Modifier.weight(1f).fillMaxWidth())
             return@Column
         }
-        Schede(listOf("MIXER", "FX"), m.tab, { m.tab = it }, Modifier.width(150.dp))
+        Schede(if (sampler) listOf("MIXER", "FX", "SAMPLER") else listOf("MIXER", "FX"), tab, { m.tab = it }, Modifier.width(if (sampler) 210.dp else 150.dp))
         Spacer(Modifier.height(4.dp))
-        if (m.tab == 0) {
+        if (tab == 2) {
+            PannelloCampionatore(app, c, Modifier.weight(1f).fillMaxWidth())
+        } else if (tab == 0) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 ColonnaManopole(app, 0, c)
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

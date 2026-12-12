@@ -36,9 +36,9 @@ import com.toniaudio.djaaay.SIMBOLI_MODO
 import com.toniaudio.djaaay.StatoApp
 
 /**
- * One Deck: il campionatore al posto del deck B. 8 pad: vuoto = scegli il suono dalla libreria; pieno = suona
- * (una volta / loop / tieni). Con MODIFICA un tocco apre il menu del pad (cambia suono, modo, togli).
- * Il suono esce sul canale B del mixer: il crossfader taglia tra il deck A e il campionatore.
+ * Il campionatore: 8 pad, vuoto = scegli il suono dalla libreria; pieno = suona (una volta / loop / tieni). Con
+ * MODIFICA un tocco apre il menu del pad (cambia suono, modo, togli). In One Deck sta al posto del deck B ed esce sul
+ * canale B; altrimenti (vista/scheda SAMPLER) esce sempre: al master col suo VOL, col mixer esterno sul canale in onda.
  */
 @Composable
 fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
@@ -49,6 +49,12 @@ fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Mod
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Etichetta("CAMPIONATORE", Colori.Spento, if (m.telefono) 11.sp else 9.sp)
                 Spacer(Modifier.weight(1f))
+                if (!app.opzioni.unDeck) {
+                    Etichetta("VOL", Colori.Spento, if (m.telefono) 10.sp else 8.sp)
+                    Spacer(Modifier.width(4.dp))
+                    Manopola(camp.volume, { c.volumeCampionatore(it) }, diametro = if (m.telefono) 26.dp else 20.dp, predefinito = 1f)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Tasto(Modifier.width(if (m.telefono) 54.dp else 42.dp).height(if (m.telefono) 28.dp else 20.dp), onTocco = { c.fermaCampionatore() }) {
                     Etichetta("STOP", Colori.Spento, if (m.telefono) 10.5.sp else 8.sp)
                 }

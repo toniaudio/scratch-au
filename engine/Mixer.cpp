@@ -129,7 +129,8 @@ void Mixer::senzaMixer(float* aL, float* aR, float* bL, float* bR, int frame) {
     livelloR.store(0.0f, std::memory_order_relaxed);
 }
 
-void Mixer::render(float* aL, float* aR, float* bL, float* bR, float* uscita, int frame, float* cuffie) {
+void Mixer::render(float* aL, float* aR, float* bL, float* bR, float* uscita, int frame, float* cuffie,
+                   const float* extraL, const float* extraR) {
     canaleRender(0, aL, aR, frame);
     canaleRender(1, bL, bR, frame);
 
@@ -146,8 +147,14 @@ void Mixer::render(float* aL, float* aR, float* bL, float* bR, float* uscita, in
         st_[0].xf = obiettivo.a + (st_[0].xf - obiettivo.a) * smooth_;
         st_[1].xf = obiettivo.b + (st_[1].xf - obiettivo.b) * smooth_;
         const float gm = master0 + (master_ - master0) * static_cast<float>(i + 1) * inv;
-        float l = (aL[i] * st_[0].xf + bL[i] * st_[1].xf) * gm;
-        float r = (aR[i] * st_[0].xf + bR[i] * st_[1].xf) * gm;
+        float l = aL[i] * st_[0].xf + bL[i] * st_[1].xf;
+        float r = aR[i] * st_[0].xf + bR[i] * st_[1].xf;
+        if (extraL != nullptr) {
+            l += extraL[i];
+            r += extraR[i];
+        }
+        l *= gm;
+        r *= gm;
 
         // Limitatore: attacco immediato, rilascio 150 ms, poi sicurezza a ±1
         const float picco = std::max(std::fabs(l), std::fabs(r));

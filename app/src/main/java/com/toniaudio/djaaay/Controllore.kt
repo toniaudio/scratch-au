@@ -1381,13 +1381,17 @@ class Controllore(
     /** One Deck: deck A + campionatore al posto del deck B. */
     fun unDeck(acceso: Boolean) {
         stato.opzioni.unDeck = acceso
+        // il campionatore cambia uscita (canale B / master): si ferma, così nessun suono salta da un posto all'altro
+        ponte.campionatore(CmdCampione.FERMA, 0)
+        ponte.impostaMixer(ParMixer.CAMPIONATORE_SU_B, 0, if (acceso) 1f else 0f)
+        if (stato.vista == 4) stato.vista = 0
+        if (stato.mixer.tab == 2) stato.mixer.tab = 0
         if (acceso) {
             val b = stato.deck[1]
             if (b.inPlay) ponte.comando(1, Cmd.PLAY, 0.0)
             if (b.dvs) dvs(1)
             b.libreriaAperta = false
         } else {
-            ponte.campionatore(CmdCampione.FERMA, 0)
             stato.campionatore.scegliPer = null
             stato.campionatore.menu = null
         }
@@ -1418,10 +1422,20 @@ class Controllore(
 
     fun fermaCampionatore() = ponte.campionatore(CmdCampione.FERMA, 0)
 
+    /** Volume del campionatore fuori da One Deck (0…1, come il master). */
+    fun volumeCampionatore(v: Float) {
+        stato.campionatore.volume = v.coerceIn(0f, 1f)
+        ponte.impostaMixer(ParMixer.VOLUME_CAMPIONATORE, 0, stato.campionatore.volume)
+    }
+
     fun apriSceltaCampione(i: Int) {
         val camp = stato.campionatore
         camp.menu = null
         camp.scegliPer = i
+        if (!stato.opzioni.unDeck) {  // la libreria del pad è nel pannello del campionatore: si mostra
+            stato.vista = 4
+            stato.mixer.tab = 2
+        }
         if (!piattaforma.haPermessoLibreria()) piattaforma.chiediPermessoLibreria() else aggiornaLibreria()
     }
 
@@ -1540,6 +1554,8 @@ class Controllore(
         ponte.impostaMixer(ParMixer.CURVA, 0, stato.mixer.curva.toFloat())
         ponte.impostaMixer(ParMixer.INVERTI, 0, if (stato.mixer.inverti) 1f else 0f)
         ponte.impostaMixer(ParMixer.ESTERNO, 0, if (o.mixerEsterno) 1f else 0f)
+        ponte.impostaMixer(ParMixer.CAMPIONATORE_SU_B, 0, if (o.unDeck) 1f else 0f)
+        ponte.impostaMixer(ParMixer.VOLUME_CAMPIONATORE, 0, stato.campionatore.volume)
     }
 
     fun salvaOpzioni() {

@@ -22,7 +22,7 @@ public:
     double sampleRate() const { return sr_; }
 
     Deck deck[2];
-    Campionatore campionatore;  // One Deck: suona sul canale B (insieme al deck B, che di solito è fermo)
+    Campionatore campionatore;  // One Deck: sul canale B; altrimenti al master (o, mixer esterno, sul canale che si sente)
     Effetto effetto[2];  // FX di ogni deck, prima del mixer
     Mixer mixer;
     Registratore registratore;  // REC: riceve l'uscita del master
@@ -43,9 +43,17 @@ private:
     double sr_ = 48000.0;
     void leggiTimecode(int n);
     void sincronizza(int n);
+    void instradaCampionatore(int n);
     float aL_[kBlocco], aR_[kBlocco], bL_[kBlocco], bR_[kBlocco];
     float inL_[2 * kBlocco], inR_[2 * kBlocco], velIn_[2 * kBlocco], velTc_[kBlocco];
     float master_[2 * kBlocco], cuffie_[2 * kBlocco];
+    float sL_[kBlocco], sR_[kBlocco];  // campionatore fuori da One Deck
+    float volC_ = 1.0f, kVolC_ = 0.0f;
+    // mixer esterno: guadagni del campionatore sui canali A e B (lisciati), campioni di "suona" e di "scratch" rimasti
+    float gA_ = 0.70710678f, gB_ = 0.70710678f, kInstrada_ = 0.0f;
+    int64_t attivo_[2] = {0, 0}, scratch_[2] = {0, 0};
+    int inOnda_ = -1;  // deck che suona da più tempo (-1 = nessuno)
+    float velMedia_[2] = {0.0f, 0.0f};
     float ultimaVel_ = 0.0f;
     int64_t senzaIngresso_ = 0;  // campioni di uscita senza audio dalla scheda
     // SYNC, per ogni deck che segue: rapporto tra le griglie lisciato (0 = appena agganciato), salti della guida già

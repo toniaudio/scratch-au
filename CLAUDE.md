@@ -336,6 +336,18 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   REVERB 38%, TAPE 60% (= volume di prima).
   Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,
   FX_PARAM2 = damp / roll al contrario, FX_TEMPO = non usato: le assegnazioni salvate valgono ancora).
+- **Campionatore anche fuori da One Deck** (12/12, richiesta dell'utente): telefono = vista **SAMPLER** (DECK · MIXER ·
+  PAD · FX · SAMPLER, `StatoApp.vista` 4), tablet = scheda SAMPLER accanto a MIXER / FX (`StatoMixer.tab` 2; col mixer
+  esterno FX / SAMPLER); in One Deck non ci sono (il campionatore è al posto del deck B). Stesso pannello
+  (`PannelloCampionatore`) con manopola VOL (`Mixer::volumeCampionatore`, ParMixer 18, non salvata). Uscita
+  (`Mixer::campionatoreSuB`, ParMixer 17 = One Deck): mixer interno = dritto al master dopo il crossfader (sempre
+  udibile, entra nel REC); mixer esterno (4 uscite, nessuna libera) = `Motore::instradaCampionatore`, sempre su UN canale
+  solo (volume lineare, richiesta dell'utente; diviso su due cambierebbe coi fader del mixer vero, che non si vedono):
+  il deck "in onda" = quello che suona da più tempo (il nuovo parte in cuffia col fader giù), si passa all'altro quando
+  smette di suonare (niente suono dal deck per 1 s); se sul deck in onda si fa scratch (dito o DVS irregolare, tenuto
+  0,5 s) e l'altro gira regolare, intanto sull'altro; nessuno che suona = tutti e due a −3 dB; passaggi in ~¼ s.
+  Nessuna indicazione sui pad (richiesta dell'utente). Limite: il DJ che chiude il fader del deck vecchio lasciandolo
+  suonare → il campionatore resta lì finché non si ferma.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
