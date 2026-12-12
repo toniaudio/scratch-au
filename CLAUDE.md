@@ -60,7 +60,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   stile scritte EQ; tocco = cambia curva. Inverti (hamster) nelle Opzioni / MIDI.
 - **FX**: un'unità per deck (FX · DECK A, FX · DECK B) nella sezione FX: **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
   solo **trackpad** (niente manopole né ON): dito giù = suona, su = svanisce con la coda; secondo dito = HOLD.
-  X = knob 1, Y = knob 2 (vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori, barra solo per la coda del reverb.
+  X = knob 1, Y = knob 2 (vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori (nessuna barra: la coda del reverb segue la stanza).
   **Effetti indipendenti** (richiesta 28/10): ognuno ha acceso e HOLD suoi, possono suonare insieme. **4 trackpad per
   deck** sempre presenti (telefono: in fila; tablet: 2×2), un dito per effetto; sopra ognuno il nome (pieno = suona,
   punto verde = HOLD, tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
@@ -297,7 +297,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   Tornando a INTERNO si chiude l'uscita a 4 canali (anche il pre-ascolto).
 - **FX: barra e riverbero** (12/12, richiesta dell'utente): la riga in basso di ogni effetto (tempo, coda, lunghezza)
   è una barra lineare a scatti (`BarraVoci` in PannelloFx.kt, tocco o trascinamento) + MIDI `FX_TEMPO` (potenziometro:
-  corsa divisa in parti uguali). Riverbero "naturale e leggero, mai più forte della traccia": entrata 220 Hz–7 kHz,
+  corsa divisa in parti uguali). Riverbero "naturale e leggero, mai più forte della traccia": entrata 220 Hz–7 kHz (poi 300 Hz–7 kHz),
   normalizzato con 8/(1−fb²), e tetto (inviluppi che calano col RT60 della coda, coda ≤ 0,7 × deck; lasciato il pad il
   riferimento cala soltanto). Prima: fino a +12 dB sui bassi; ora al massimo ≈ −2…−11 dB. Test con note tenute.
   Poi (12/12, "più realistico, tipo Pioneer RMX-500"): Freeverb sostituito da una **piastra di Dattorro** (scritta da
@@ -314,11 +314,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   BEAT ECHO: knob 1 dry/wet, knob 2 tempo 1/8 · 3/16 · 1/4 · 1/2 · 1/1 battito a scatti, feedback fisso 0,65,
   passa-banda 200 Hz–7 kHz sulle ripetizioni. TAPE (`kDub`): knob 1 tempo 10–1000 ms esponenziale (non a tempo),
   lettura Hermite, il tempo scivola piano (~0,25 s, max 0,8 campioni/campione) = glissato da nastro senza click;
-  knob 2 = feedback fino a 0,95 (tanh) + passa-alto 30 Hz→1,4 kHz sulle ripetizioni; livello fisso. REVERB come
-  prima: knob 1 dry/wet, knob 2 STANZA; DAMP solo da MIDI generico, CODA = unica barra rimasta sullo schermo.
-  ROLL: knob 1 lunghezza 1/32…1/1 a scatti (si cambia mentre suona, incrocio ≤ 5 ms), knob 2 passa-alto
-  20 Hz→2,5 kHz; tolti tono e verso. Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 =
-  knob 1/2 dell'effetto scelto, FX_PARAM2 = damp, FX_TEMPO = coda: le assegnazioni salvate valgono ancora).
+  knob 2 = feedback fino a 0,95 (tanh) + passa-alto 30 Hz→1,4 kHz sulle ripetizioni; livello fisso. REVERB:
+  knob 1 dry/wet, knob 2 STANZA = pre-ritardo E coda (decadimento 0,30 + 0,45 × stanza, RT60 ≈ 1…4 s, fluido;
+  barra CODA tolta, richiesta dell'utente), entrata 300 Hz–7 kHz; DAMP solo da MIDI generico.
+  ROLL (l'utente ha preferito quello di prima dopo il confronto audio): knob 1 lunghezza 1/32…1/1 a scatti, knob 2
+  tono ±12 st (`semitoniRoll`, zona morta al centro), incrocio fino a 10 ms; al contrario da FX_PARAM2; dry/wet nel
+  motore ma per ora senza comando (da decidere con l'utente: SHIFT + knob, tasto tenuto + knob o manopola in più).
+  Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,
+  FX_PARAM2 = damp / roll al contrario, FX_TEMPO = non usato: le assegnazioni salvate valgono ancora).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

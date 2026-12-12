@@ -297,7 +297,7 @@ class ControlloreTest {
         assertTrue(fx.accesi[3])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 0)])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 3)])
-        assertEquals(0.9f, fx.param1[3])  // il dito comanda solo il roll (Y = passa-alto)
+        assertEquals(0.9f, fx.param1[3])  // il dito comanda solo il roll (Y = tono)
         assertEquals(0.5f, fx.knob2[0])
         c.fxTrackpadSu(0, 3)
         assertEquals(false, fx.accesi[3])
@@ -605,7 +605,7 @@ class ControlloreTest {
         cc(1, 25, 127); assertEquals(1f, fx.param1[2])                         // reverb stanza
         cc(1, 26, 0); assertEquals(0, fx.scelta[3])                            // roll 1/32
         cc(1, 26, 127); assertEquals(5, fx.scelta[3])                          // roll 1/1
-        cc(1, 27, 127); assertEquals(1f, fx.param1[3])                         // roll passa-alto
+        cc(1, 27, 127); assertEquals(1f, fx.param1[3])                         // roll tono
         assertEquals(0, fx.tipo)  // le manopole non cambiano l'effetto scelto
     }
 

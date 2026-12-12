@@ -91,7 +91,7 @@ private fun UnitaFx(app: StatoApp, d: Int, c: Controllore, modifier: Modifier, g
                 }
             }
         }
-        // valori dei due knob dell'effetto scelto; la barra solo dove serve (coda del reverb)
+        // valori dei due knob dell'effetto scelto; la barra solo se un effetto ha voci (ora nessuno)
         Etichetta(
             "${if (grande) descr.nome else descr.corto} · ${descr.knob[0]} ${testoFx(t, 0, fx.knob1[t])} · ${descr.knob[1]} ${testoFx(t, 1, fx.knob2[t])}" +
                 if (descr.voci.isEmpty()) "" else " · ${descr.titoloRiga}",
@@ -106,7 +106,7 @@ private fun UnitaFx(app: StatoApp, d: Int, c: Controllore, modifier: Modifier, g
 }
 
 /**
- * Barra lineare della riga in basso (ora solo la coda del reverb): una tacca per voce con la scritta sopra; si tocca o si
+ * Barra lineare della riga in basso (ora non usata: nessun effetto ha voci): una tacca per voce con la scritta sopra; si tocca o si
  * trascina e il pomello va alla voce più vicina (come un potenziometro a scatti, comandabile dal MIDI con FX_TEMPO).
  */
 @Composable
