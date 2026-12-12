@@ -32,6 +32,7 @@ public:
     int disponibili() const {
         return static_cast<int>(scritti_.load(std::memory_order_acquire) - letti_.load(std::memory_order_relaxed));
     }
+    void svuota() { letti_.store(scritti_.load(std::memory_order_acquire), std::memory_order_release); }  // si scarta tutto
     int leggi(float* l, float* r, int frame) {
         const int64_t g = letti_.load(std::memory_order_relaxed);
         const int n = std::min(frame, disponibili());

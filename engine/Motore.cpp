@@ -162,6 +162,7 @@ void Motore::render(float* uscita, int frame, int canali) {
         // il timecode si legge anche senza deck in DVS: serve alla taratura (scope, qualità) nelle opzioni
         if ((due ? dvsA : dvsA || dvsB) || ingresso[0].disponibili() > 0) leggiTimecode(0, n);
         if (due && (dvsB || ingresso[1].disponibili() > 0)) leggiTimecode(1, n);
+        if (!due) ingresso[1].svuota();  // tornando a due giradischi niente segnale vecchio rimasto nell'anello
         sincronizza(n);
         deck[0].render(aL_, aR_, n, dvsA ? velTc_[0] : nullptr);
         deck[1].render(bL_, bR_, n, dvsB ? velTc_[due ? 1 : 0] : nullptr);

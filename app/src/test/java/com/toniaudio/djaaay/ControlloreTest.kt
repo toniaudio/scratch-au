@@ -748,6 +748,9 @@ class ControlloreTest {
         c.dvsGiradischi(1)
         c.dvsCalibra()
         assertEquals(1f, ponte.dvs[ParDvs.CALIBRA])
+        ponte.istantaneaDvs[4] = 1f  // ingresso ancora aperto
+        c.aggiornaDaMotore()
+        assertEquals(1, ponte.giradischiLetto)  // le letture della taratura sono del giradischi scelto
         c.dvsCoppia(0)  // tornando a un giradischi si mostra di nuovo quello
         assertEquals(0, stato.dvs.giradischi)
         c.dvs(0)
