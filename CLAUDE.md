@@ -407,6 +407,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   quelli del Pixel (15, 18, 25, 28), nessun USB, anche con un'altra scheda; uscita Flow vista. Riavvio, opzione
   sviluppatore, accesso microfono, reimposta preferenze app: niente. In attesa: aggiornamento di sistema, poi
   ripristino di fabbrica / altro telefono. Strada di riserva: driver USB diretto (libusb, serve consenso).
+  Poi: ripristino di fabbrica fatto, niente. Verificato nel sorgente AOSP (UsbAlsaManager.usbDeviceAdded): l'ingresso
+  USB esiste solo se `UsbDescriptorParser.hasInput()` trova nei descrittori della scheda un Input Terminal non USB/uscita
+  (o se la scheda è in denylist: solo Sony); le app non c'entrano. Il MIDI 1.0 passa da ALSA (nessun claimInterface),
+  quindi aprire il MIDI della Flow non stacca l'audio. Diagnostica "COSA DICHIARANO LE SCHEDE USB" (UsbManager:
+  interfacce audio streaming, endpoint dati IN/OUT). Da guardare: USB-MODE della Flow (Recording/Streaming).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
