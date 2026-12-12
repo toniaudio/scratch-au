@@ -304,7 +304,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   noi dallo schema del 1997): pre-ritardo 5–50 ms (STANZA), 4 diffusori, anello a due metà con passa-tutto modulati
   (0,9 Hz, ±16 campioni a 29761 Hz), DAMP = passa-basso nell'anello 12 kHz→1,5 kHz, CODA = decadimento 0,38/0,52/0,70
   (RT60 ≈ 1,3/2/3,5 s, STANZA ±0,1), uscita da 7 punti per lato. Stesso filtro d'entrata e stesso tetto. Sui brani
-  dell'utente a DRY/WET 50%: Freeverb originale ≈ 0 dB rispetto alla traccia, piastra ≈ −11 dB (100%: ≈ −9 dB).
+  dell'utente a DRY/WET 50%: Freeverb originale ≈ 0 dB rispetto alla traccia, piastra ≈ −15…−17 dB (100%: ≈ −10…−11 dB;
+  il tetto interviene solo da sicurezza). Pre-ritardo che cambia al massimo del 2% (niente tono che scivola muovendo la
+  STANZA), decadimento lisciato. Test: RT60 corta < media < lunga, stereo largo (correlazione < 0,3).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

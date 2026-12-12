@@ -1545,7 +1545,7 @@ static void testEffetti() {
             verifica(piccoTra(coda_, 4.1, 4.4, sr) > 1e-3f, "reverb: finita la traccia la coda continua");
         }
     }
-    // note tenute (i pettini si sommano quasi in fase: senza tetto la coda arrivava a 4-8 volte la traccia)
+    // note tenute: senza tetto la coda di un riverbero può arrivare a più volte la traccia
     for (double f : {300.0, 440.0, 3000.0})
         for (int coda = 0; coda < kNumCode; ++coda) {
             std::vector<float> in(static_cast<size_t>(4 * sr));
@@ -1561,6 +1561,27 @@ static void testEffetti() {
             for (size_t i = 0; i < y.size(); ++i) c[i] = y[i] - in[i];
             verifica(piccoTra(c, 0.5, 4.0, sr) <= 0.75f * 0.5f, "reverb: nota tenuta, la coda resta sotto la traccia");
         }
+    {  // REVERB: coda più lunga con CODA corta → media → lunga, e stereo largo (sinistra e destra poco somiglianti)
+        double energia[kNumCode];
+        for (int coda = 0; coda < kNumCode; ++coda) {
+            Effetto e;
+            e.prepara(sr);
+            e.scelta[kReverb] = coda;
+            e.dryWet[kReverb] = 1.0f;
+            e.acceso[kReverb] = true;
+            std::vector<float> l(static_cast<size_t>(4 * sr), 0.0f), r(l.size(), 0.0f);
+            for (size_t i = 2400; i < 2400 + 480; ++i) l[i] = r[i] = 0.5f * static_cast<float>(std::sin(0.13 * static_cast<double>(i)));
+            for (size_t i = 0; i < l.size(); i += 256) e.render(l.data() + i, r.data() + i, static_cast<int>(std::min<size_t>(256, l.size() - i)));
+            double lr = 0, ll = 0, rr = 0, dopo = 0, prima = 0;
+            for (size_t i = static_cast<size_t>(0.2 * sr); i < l.size(); ++i) {
+                lr += l[i] * r[i]; ll += l[i] * l[i]; rr += r[i] * r[i];
+                (i < static_cast<size_t>(0.6 * sr) ? prima : dopo) += l[i] * l[i] + r[i] * r[i];
+            }
+            energia[coda] = dopo / prima;
+            verifica(std::fabs(lr) / std::sqrt(ll * rr) < 0.3, "reverb: stereo largo");
+        }
+        verifica(energia[0] < energia[1] && energia[1] < energia[2], "reverb: CODA corta < media < lunga");
+    }
     // rumore deterministico: ogni pezzo è diverso, così si vede da dove viene il suono
     auto rumore = [&](double secondi, uint32_t x) {
         std::vector<float> v(static_cast<size_t>(secondi * sr));

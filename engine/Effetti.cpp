@@ -151,6 +151,7 @@ void Effetto::svuota(int e) {
             anelloLp_[h] = 0.0f;
         }
         preRitardo_ = -1.0f;
+        decad_ = -1.0f;
         modS_ = 0.0;
         modC_ = 1.0;
         revHp_.azzera();
@@ -352,10 +353,10 @@ void Effetto::pezzo(float* l, float* r, int n) {
             }
             default: {  // REVERB (piastra): STANZA = pre-ritardo e un po' di coda, DAMP = quanto si scuriscono le code
                 const float sr = static_cast<float>(sr_);
-                const float decad = std::clamp(
+                const float decadBersaglio = std::clamp(
                     kCoda[std::clamp(scelta[kReverb].load(std::memory_order_relaxed), 0, kNumCode - 1)] + (p1[kReverb] - 0.5f) * 0.2f,
                     0.2f, 0.85f);
-                const float diff2 = std::clamp(decad + 0.15f, 0.25f, 0.5f);
+                if (decad_ < 0.0f) decad_ = decadBersaglio;
                 const float smorza = std::exp(-2.0f * kPi * 12000.0f * std::pow(2.0f, -3.0f * p2[kReverb]) / sr);
                 const float preBersaglio = (0.005f + 0.045f * p1[kReverb]) * sr;  // 5…50 ms
                 if (preRitardo_ < 0.0f) preRitardo_ = preBersaglio;
@@ -365,9 +366,9 @@ void Effetto::pezzo(float* l, float* r, int n) {
                 // entrata solo 220 Hz…8 kHz: niente bassi che rimbombano, più pulito nel mix
                 revHp_.imposta(220.0f, 0.6f, sr);
                 revLp_.imposta(8000.0f, 0.6f, sr);
-                constexpr float kEntrata = 1.6f, kUscita = 0.6f;
+                constexpr float kEntrata = 0.9f, kUscita = 0.6f;
                 // tetto: gli inviluppi calano come la coda (RT60 dell'anello), così una coda normale non viene schiacciata
-                const float rt60 = static_cast<float>(3.0 * kGiroAnello / kFsPiastra) / (-4.0f * std::log10(decad));
+                const float rt60 = static_cast<float>(3.0 * kGiroAnello / kFsPiastra) / (-4.0f * std::log10(decadBersaglio));
                 const float cala = std::exp(-6.9078f / (rt60 * sr));
                 constexpr float kTetto = 0.7f;  // la coda resta almeno 3 dB sotto la traccia
                 const auto fine = [](const Ritardo& r) { return static_cast<int>(r.b.size()) - 2; };  // = la sua lunghezza
@@ -375,7 +376,11 @@ void Effetto::pezzo(float* l, float* r, int n) {
                 for (int i = 0; i < n; ++i) {
                     m = verso(m, bersaglio, kRampa_);
                     wet = verso(wet, w[kReverb], kRampa_);
-                    preRitardo_ = verso(preRitardo_, preBersaglio, kTempo_);
+                    // il pre-ritardo cambia piano (max 2% di velocità): muovendo la STANZA col dito il tono non scivola
+                    preRitardo_ += std::clamp(preBersaglio - preRitardo_, -0.02f, 0.02f);
+                    // il decadimento è un guadagno nell'anello: lisciato, niente scatti cambiando CODA o STANZA
+                    decad_ = verso(decad_, decadBersaglio, kRampa_);
+                    const float decad = decad_, diff2 = std::clamp(decad + 0.15f, 0.25f, 0.5f);
                     float lp, hp, x, scarto;
                     revHp_.processa(0.5f * (l[i] + r[i]), lp, hp);
                     revLp_.processa(hp, x, scarto);

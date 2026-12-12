@@ -137,6 +137,7 @@ private:
     Ritardo anelloD1_[2], anelloD2_[2];
     float anelloLp_[2] = {0.0f, 0.0f};
     float preRitardo_ = -1.0f;               // campioni, lisciato (< 0 = da impostare)
+    float decad_ = -1.0f;                    // decadimento dell'anello, lisciato
     double modS_ = 0.0, modC_ = 1.0;         // oscillatore della modulazione (~1 Hz)
     float scalaRev_ = 1.0f;                  // frequenza / 29761 Hz (quella delle lunghezze originali)
     // entrata filtrata (niente bassi che rimbombano, niente alti metallici) e tetto: la coda resta sotto la traccia (salvo i 3 ms dell'attacco)
