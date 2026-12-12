@@ -295,6 +295,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   · FX) e al centro della vista DECK solo viste + meter A/B (`CentroEsterno`). Il MIDI di quei comandi arriva al
   motore ma non si sente.
   Tornando a INTERNO si chiude l'uscita a 4 canali (anche il pre-ascolto).
+- **FX: barra e riverbero** (12/12, richiesta dell'utente): la riga in basso di ogni effetto (tempo, coda, lunghezza)
+  è una barra lineare a scatti (`BarraVoci` in PannelloFx.kt, tocco o trascinamento) + MIDI `FX_TEMPO` (potenziometro:
+  corsa divisa in parti uguali). Riverbero "naturale e leggero, mai più forte della traccia": entrata 220 Hz–7 kHz,
+  normalizzato con 8/(1−fb²), e tetto (inviluppi che calano col RT60 della coda, coda ≤ 0,7 × deck; lasciato il pad il
+  riferimento cala soltanto). Prima: fino a +12 dB sui bassi; ora al massimo ≈ −2…−11 dB. Test con note tenute.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

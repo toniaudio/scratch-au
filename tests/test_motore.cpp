@@ -1545,6 +1545,22 @@ static void testEffetti() {
             verifica(piccoTra(coda_, 4.1, 4.4, sr) > 1e-3f, "reverb: finita la traccia la coda continua");
         }
     }
+    // note tenute (i pettini si sommano quasi in fase: senza tetto la coda arrivava a 4-8 volte la traccia)
+    for (double f : {300.0, 440.0, 3000.0})
+        for (int coda = 0; coda < kNumCode; ++coda) {
+            std::vector<float> in(static_cast<size_t>(4 * sr));
+            for (size_t i = 0; i < in.size(); ++i) in[i] = 0.5f * static_cast<float>(std::sin(2 * M_PI * f * static_cast<double>(i) / sr));
+            Effetto e;
+            e.prepara(sr);
+            e.param1[kReverb] = 1.0f;
+            e.scelta[kReverb] = coda;
+            e.dryWet[kReverb] = 1.0f;
+            e.acceso[kReverb] = true;
+            const auto y = passaEffetto(e, in, [](size_t) {});
+            std::vector<float> c(y.size());
+            for (size_t i = 0; i < y.size(); ++i) c[i] = y[i] - in[i];
+            verifica(piccoTra(c, 0.5, 4.0, sr) <= 0.75f * 0.5f, "reverb: nota tenuta, la coda resta sotto la traccia");
+        }
     // rumore deterministico: ogni pezzo è diverso, così si vede da dove viene il suono
     auto rumore = [&](double secondi, uint32_t x) {
         std::vector<float> v(static_cast<size_t>(secondi * sr));

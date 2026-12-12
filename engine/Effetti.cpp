@@ -372,8 +372,10 @@ void Effetto::pezzo(float* l, float* r, int n) {
                         for (auto& a : passaTutto_[ch]) out[ch] = a.processa(out[ch]);
                     }
                     const float cl = out[0] * wet, cr = out[1] * wet;
-                    // tetto: la traccia è quella del deck (anche a effetto spento: la coda può arrivare al suo livello)
-                    invTraccia_ = std::max(std::max(std::fabs(l[i]), std::fabs(r[i])), invTraccia_ * cala);
+                    // tetto: la traccia è il deck mentre il reverb è acceso; lasciato il pad il riferimento cala solo
+                    // come la coda (un break dopo non la schiaccia a scatti)
+                    invTraccia_ = bersaglio > 0.0f ? std::max(std::max(std::fabs(l[i]), std::fabs(r[i])), invTraccia_ * cala)
+                                                   : invTraccia_ * cala;
                     invCoda_ = std::max(std::max(std::fabs(cl), std::fabs(cr)), invCoda_ * cala);
                     const float tetto = invCoda_ > kTetto * invTraccia_ ? kTetto * invTraccia_ / invCoda_ : 1.0f;
                     tettoRev_ = verso(tettoRev_, tetto, tetto < tettoRev_ ? kAttaccoTetto_ : kRilascioTetto_);
