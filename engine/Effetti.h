@@ -53,12 +53,14 @@ public:
     std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll
     std::atomic<float> secondiBattito{0.5f};  // durata di un battito (dal BPM e dal pitch del deck)
 
-    // Thread audio: elabora sul posto un blocco stereo non interleaved.
-    void render(float* l, float* r, int frame);
+    // Thread audio: elabora sul posto un blocco stereo non interleaved. `insert` = ROLL (e la registrazione che
+    // usa), `mandate` = ECHO, TAPE, REVERB. Il motore col mixer interno li chiama separati: il ROLL prima del
+    // mixer, le mandate dopo fader e crossfader (le code continuano abbassando il fader: "echo out").
+    void render(float* l, float* r, int frame, bool insert = true, bool mandate = true);
 
 private:
     static constexpr int kPezzo = 256;
-    void pezzo(float* l, float* r, int n);
+    void pezzo(float* l, float* r, int n, bool insert, bool mandate);
     void svuota(int e);
 
     // Linea di ritardo stereo con lettura frazionaria

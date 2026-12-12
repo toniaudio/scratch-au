@@ -2105,6 +2105,17 @@ static void testTimecode() {
         verifica(giusti == contati && errore < 0.15f, "dvs: scratch avanti/indietro seguito (verso sempre giusto, errore < 0,15)");
         if (errore >= 0.15f) std::printf("     errore massimo %.3f\n", errore);
     }
+    {  // solo sbilanciati (canali al posto giusto): Calibra non deve peggiorare la qualità
+        Timecode tc;
+        tc.prepara(sr);
+        std::vector<float> l, r;
+        timecodeSintetico(serato, sr, 2.0, 100000.0, [](double) { return 1.0; }, l, r, 1.0, 0.3f, 0.6f);
+        tc.chiediCalibra = true;
+        leggiTc(tc, l, r);
+        leggiTc(tc, l, r);
+        verifica(tc.calibrato() && !tc.canaliInvertiti() && tc.qualita() >= 0.75f, "dvs: calibra sui canali giusti, qualità buona");
+        if (tc.qualita() < 0.75f) std::printf("     qualità %.2f\n", tc.qualita());
+    }
     {  // canali scambiati e sbilanciati: Calibra (col disco in play) li sistema
         Timecode tc;
         tc.prepara(sr);
@@ -2119,6 +2130,8 @@ static void testTimecode() {
         o = leggiTc(tc, l, r);
         verifica(std::fabs(mediaTra(o.vel, 0.3, 1.0, sr) - 1.0f) < 0.005f && scartoMassimo(o.vel, 0.3, 1.0, sr, 1.0f) < 0.05f,
                  "dvs: dopo calibra velocità giusta anche con canali sbilanciati");
+        verifica(tc.qualita() >= 0.75f, "dvs: dopo calibra coi canali scambiati la qualità resta buona (anello verde)");
+        if (tc.qualita() < 0.75f) std::printf("     qualità %.2f\n", tc.qualita());
         tc.chiediAzzera = true;
         o = leggiTc(tc, l, r);
         verifica(!tc.calibrato() && mediaTra(o.vel, 0.3, 1.0, sr) < 0.0f, "dvs: azzera toglie la calibrazione");
@@ -2734,6 +2747,35 @@ static void testDescrittoriUsb() {
              "usb: feedback USB Audio 1 dal bSynchAddress, non preso per un ingresso");
 }
 
+static void testFxDopoFader() {
+    // ECHO, TAPE, REVERB dopo fader e crossfader: abbassandoli la traccia sparisce ma la coda continua ("echo out");
+    // col fader già giù l'effetto non riceve niente
+    const double sr = 48000.0;
+    auto prova = [&](int fx, bool acceso, int come) {  // come: 0 = fader giù dopo, 1 = crossfader tutto su B, 2 = fader giù prima
+        Motore m;
+        m.prepara(sr);
+        m.deck[0].carica(sinusoide(440.0, 5.0, sr, 0.5f));
+        m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+        m.mixer.canale[1].volume = 0.0f;
+        if (come == 2) m.mixer.canale[0].volume = 0.0f;
+        m.effetto[0].secondiBattito = 0.25f;
+        m.effetto[0].scelta[kEcho] = 4;
+        m.effetto[0].acceso[fx] = acceso;
+        gira(m, 1.0);
+        if (come == 0) m.mixer.canale[0].volume = 0.0f;
+        if (come == 1) m.mixer.crossfader = 1.0f;
+        gira(m, 0.1);  // fader e crossfader scendono in ~10 ms (esponenziale)
+        return gira(m, 0.2).picco;
+    };
+    const float senza = prova(kEcho, false, 0), eco = prova(kEcho, true, 0), xf = prova(kEcho, true, 1);
+    verifica(senza < 1e-3f && eco > 0.02f, "fx: abbassando il fader la coda dell'eco continua (echo out)");
+    verifica(xf > 0.02f, "fx: anche spostando il crossfader la coda dell'eco continua");
+    verifica(prova(kReverb, true, 0) > 0.005f && prova(kDub, true, 0) > 0.005f, "fx: anche reverb e tape continuano");
+    verifica(prova(kEcho, true, 2) < 1e-3f, "fx: col fader già giù l'eco non riceve niente");
+    verifica(prova(kRoll, true, 0) < 1e-3f, "fx: il ROLL resta legato al fader");
+    if (senza >= 1e-3f || eco <= 0.02f || xf <= 0.02f) std::printf("     senza %.4f eco %.4f xf %.4f\n", senza, eco, xf);
+}
+
 int main() {
     testAnticipo();
     testDescrittoriUsb();
@@ -2759,6 +2801,7 @@ int main() {
     testSlipEKeylockDvs();
     testPreascolto();
     testMixerEsterno();
+    testFxDopoFader();
     testCampionatore();
     testCampionatoreSempre();
     std::printf(errori ? "\n%d ERRORI\n" : "\ntutto ok\n", errori);

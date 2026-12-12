@@ -169,8 +169,10 @@ void Motore::render(float* uscita, int frame, int canali) {
         if (suB_ != mixer.campionatoreSuB.load(std::memory_order_relaxed) && campionatore.inSilenzio()) suB_ = !suB_;
         const bool suB = suB_;
         if (suB) campionatore.render(bL_, bR_, n);  // One Deck: si somma al deck B (che è fermo), con gli FX di B
-        effetto[0].render(aL_, aR_, n);
-        effetto[1].render(bL_, bR_, n);
+        // mixer esterno: tutto l'FX sul deck (i fader sono fuori); interno: qui solo il ROLL, le mandate dopo i fader
+        const bool esterno = scheda && mixer.esterno.load(std::memory_order_relaxed);
+        effetto[0].render(aL_, aR_, n, true, esterno);
+        effetto[1].render(bL_, bR_, n, true, esterno);
         if (!suB) {
             std::fill(sL_, sL_ + n, 0.0f);
             std::fill(sR_, sR_ + n, 0.0f);
@@ -184,7 +186,13 @@ void Motore::render(float* uscita, int frame, int canali) {
         }
         const float* exL = suB ? nullptr : sL_;
         const float* exR = suB ? nullptr : sR_;
-        if (scheda && mixer.esterno.load(std::memory_order_relaxed)) {
+        if (!esterno) {
+            // ECHO, TAPE, REVERB dopo fader e crossfader: abbassando il fader le code continuano ("echo out")
+            mixer.canali(aL_, aR_, bL_, bR_, n);
+            effetto[0].render(aL_, aR_, n, false, true);
+            effetto[1].render(bL_, bR_, n, false, true);
+        }
+        if (esterno) {
             // mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4 (il mix lo fa il mixer vero, niente REC)
             if (!suB) instradaCampionatore(n);
             mixer.senzaMixer(aL_, aR_, bL_, bR_, n);
@@ -197,7 +205,7 @@ void Motore::render(float* uscita, int frame, int canali) {
                 for (int ch = 4; ch < canali; ++ch) f[ch] = 0.0f;
             }
         } else if (scheda) {
-            mixer.render(aL_, aR_, bL_, bR_, master_, n, cuffie_, exL, exR);
+            mixer.somma(aL_, aR_, bL_, bR_, master_, n, cuffie_, exL, exR);
             for (int i = 0; i < n; ++i) {
                 float* f = uscita + static_cast<ptrdiff_t>(i) * canali;
                 f[0] = master_[2 * i];
@@ -208,7 +216,7 @@ void Motore::render(float* uscita, int frame, int canali) {
             }
             registratore.scrivi(master_, n);
         } else {
-            mixer.render(aL_, aR_, bL_, bR_, uscita, n, nullptr, exL, exR);
+            mixer.somma(aL_, aR_, bL_, bR_, uscita, n, nullptr, exL, exR);
             registratore.scrivi(uscita, n);
         }
         uscita += static_cast<ptrdiff_t>(canali) * n;

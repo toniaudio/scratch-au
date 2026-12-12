@@ -6,6 +6,7 @@
 // I parametri dei formati vengono da xwax (Mark Hills, GPL), il programma DVS libero di riferimento.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -101,6 +102,11 @@ private:
     // velocità
     float fasePrima_ = 0.0f;
     float omega1_ = 0.0f, omega2_ = 0.0f, kOmega_ = 0.0f;
+    // media degli scatti d'angolo su un ciclo del segnale: il tremolio che si ripete a ogni ciclo (a bassa velocità
+    // cade nell'udibile e fa il suono "metallico") si annulla
+    static constexpr int kMedia = 2048;
+    std::array<double, kMedia> somme_{};  // somme progressive degli scatti
+    int64_t contati_ = 0;
     float ampRif_ = 0.02f;
     float ampMedia_ = 0.0f, ampQuad_ = 0.0f, kAmp_ = 0.0f;
     float qualita_ = 0.0f;

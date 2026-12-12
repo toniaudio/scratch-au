@@ -182,12 +182,13 @@ void Effetto::svuota(int e) {
     }
 }
 
-void Effetto::render(float* l, float* r, int frame) {
+void Effetto::render(float* l, float* r, int frame, bool insert, bool mandate) {
     if (catturaL_.empty()) return;  // non preparato
-    for (int fatti = 0; fatti < frame; fatti += kPezzo) pezzo(l + fatti, r + fatti, std::min(kPezzo, frame - fatti));
+    for (int fatti = 0; fatti < frame; fatti += kPezzo)
+        pezzo(l + fatti, r + fatti, std::min(kPezzo, frame - fatti), insert, mandate);
 }
 
-void Effetto::pezzo(float* l, float* r, int n) {
+void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
     bool on[4];
     for (int k = 0; k < 4; ++k) on[k] = acceso[k].load(std::memory_order_relaxed);
     float p1[4], p2[4], w[4];
@@ -202,156 +203,159 @@ void Effetto::pezzo(float* l, float* r, int n) {
         return std::clamp(static_cast<double>(kBattute[bi] * battito), 0.005, kMaxRitardo) * sr_;
     };
 
-    // Il deck viene registrato negli ultimi secondi: il ROLL ripete il pezzo appena prima di quando lo si accende.
-    // Mentre il roll suona si continua a registrare (riaccendendolo subito dopo il pezzo è senza giunte) ma ci si
-    // ferma prima di sovrascrivere il pezzo più lungo che si può ripetere (0,3 della memoria, più un margine).
-    const auto cap = static_cast<int64_t>(catturaL_.size());
-    const auto margine = static_cast<int64_t>(0.3 * static_cast<double>(cap)) + incrocioMax_ + static_cast<int64_t>(0.1 * sr_);
-    if (!rollVivo_ || catturati_ + n <= rollAncora_ + cap - margine) {
-        for (int i = 0; i < n; ++i) {
-            const auto k = static_cast<size_t>((catturati_ + i) % cap);
-            catturaL_[k] = l[i];
-            catturaR_[k] = r[i];
+    if (insert) {  // cattura e ROLL: prima del fader (il roll resta legato al fader)
+        // Il deck viene registrato negli ultimi secondi: il ROLL ripete il pezzo appena prima di quando lo si accende.
+        // Mentre il roll suona si continua a registrare (riaccendendolo subito dopo il pezzo è senza giunte) ma ci si
+        // ferma prima di sovrascrivere il pezzo più lungo che si può ripetere (0,3 della memoria, più un margine).
+        const auto cap = static_cast<int64_t>(catturaL_.size());
+        const auto margine = static_cast<int64_t>(0.3 * static_cast<double>(cap)) + incrocioMax_ + static_cast<int64_t>(0.1 * sr_);
+        if (!rollVivo_ || catturati_ + n <= rollAncora_ + cap - margine) {
+            for (int i = 0; i < n; ++i) {
+                const auto k = static_cast<size_t>((catturati_ + i) % cap);
+                catturaL_[k] = l[i];
+                catturaR_[k] = r[i];
+            }
+            catturati_ += n;
         }
-        catturati_ += n;
-    }
 
-    // --- ROLL (prima degli altri effetti: l'eco ripete il roll). Si ripete il pezzo appena prima di quando lo si
-    // accende (INDIETRO: al contrario), ripartendo a tempo ogni `lunghezza`. Il tono cambia la velocità di lettura
-    // ma non il ritmo: in su il pezzo si ripete più volte dentro il giro, in giù se ne sente l'inizio, più lento.
-    // Ogni salto (ripartenza, giro del pezzo, cambio di lunghezza) è una dissolvenza a potenza costante tra due voci.
-    auto lunghezzaRoll = [&](float b) {
-        const int li = std::clamp(scelta[kRoll].load(std::memory_order_relaxed), 0, kNumRoll - 1);
-        const double l = std::clamp(static_cast<double>(kBattitiRoll[li] * b) * sr_, 4.0 * incrocioMin_, static_cast<double>(cap) * 0.3);
-        return l;
-    };
-    // DUB ROLL: come il roll, ma a ogni giro il pezzo si consuma (più basso, più scuro, più sottile) e lasciato il
-    // tasto la coda continua finché svanisce. Ripremuto (anche durante la coda) cattura un pezzo nuovo.
-    bool daCoda = false;
-    if (on[kRoll] && !rollPremuto_ && rollVivo_) {
-        // ripresa durante la coda: la voce che suonava (e quelle che già sfumavano) sfumano al livello che avevano,
-        // perché da qui il consumo torna a 1
-        for (auto& u : uscenti_) u.g0 *= consumo_;
-        Uscente* posto = &uscenti_[0];
-        for (auto& u : uscenti_) if (u.resto <= 0) { posto = &u; break; }
-        posto->v = voce_;
-        posto->resto = posto->durata = incrocioMax_;
-        posto->g0 = consumo_ * (entrata_ > 0 ? std::sin(0.5f * kPi * (1.0f - static_cast<float>(entrata_) / static_cast<float>(lungEntrata_))) : 1.0f);
-        rollVivo_ = false;
-        daCoda = true;
-    }
-    if (on[kRoll] && !rollVivo_) {
-        rollVivo_ = true;
-        consumo_ = 1.0f;
-        rollAncora_ = catturati_ - n;  // il pezzo finisce dove inizia questo blocco
-        voce_.ancora = rollAncora_;
-        voce_.pos = 0.0;
-        voce_.lunghezza = lunghezzaRoll(battito);
-        periodo_ = 0.0;
-        trascorsiRoll_ = 0.0;
-        entrata_ = lungEntrata_ = incrocioMax_;  // sempre in dissolvenza: niente click all'accensione
-        if (!daCoda) {
-            for (auto& u : uscenti_) u.resto = 0;
-            for (auto& f : rollLp_) f.azzera();
-            for (auto& f : rollHp_) f.azzera();
-            seccoRoll_ = 1.0f;
-            quanto_ = 0.0f;
-        }
-        rapporto_ = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
-    }
-    rollPremuto_ = on[kRoll];
-    if (rollVivo_) {
-        const double lunghezza = lunghezzaRoll(battito);
-        const bool indietro = p2[kRoll] >= 0.5f;
-        const double bersaglioRapporto = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
-        // tenuto il pezzo si ripete uguale (richiesta dell'utente); lasciato si consuma −2 dB a giro (la coda svanisce)
-        const float calo = on[kRoll] ? 1.0f : static_cast<float>(std::pow(0.8, 1.0 / std::max(1.0, lunghezza)));
-        // più si consuma, più è scuro e sottile: passa-basso 12 kHz → 500 Hz, passa-alto 40 Hz → 1 kHz
-        const float fr = static_cast<float>(sr_);
-        for (auto& f : rollLp_) f.imposta(500.0f * std::pow(24.0f, consumo_), 0.7f, fr);
-        for (auto& f : rollHp_) f.imposta(40.0f * std::pow(25.0f, 1.0f - consumo_), 0.7f, fr);
-        const float seccoBersaglio = on[kRoll] ? seccoDi(w[kRoll]) : 1.0f;  // lasciato, la traccia torna piena
-        for (int i = 0; i < n; ++i) {
-            rapporto_ = bersaglioRapporto + (rapporto_ - bersaglioRapporto) * kRampa_;
-            // dissolvenze a potenza costante (seno in entrata, coseno in uscita)
-            auto guadagnoEntrata = [&] {
-                return entrata_ > 0 ? std::sin(0.5f * kPi * (1.0f - static_cast<float>(entrata_) / static_cast<float>(lungEntrata_))) : 1.0f;
-            };
-            const float gv = guadagnoEntrata();
-            float sl = leggiRoll(voce_, rapporto_, indietro, true) * gv;
-            float sr = leggiRoll(voce_, rapporto_, indietro, false) * gv;
-            if (entrata_ > 0) --entrata_;
-            for (auto& u : uscenti_) {
-                if (u.resto <= 0) continue;
-                const float g = u.g0 * std::cos(0.5f * kPi * (1.0f - static_cast<float>(u.resto) / static_cast<float>(u.durata)));
-                sl += leggiRoll(u.v, rapporto_, indietro, true) * g;
-                sr += leggiRoll(u.v, rapporto_, indietro, false) * g;
-                u.v.pos += rapporto_;
-                --u.resto;
-            }
-            voce_.pos += rapporto_;
-            periodo_ += 1.0;
-            trascorsiRoll_ += 1.0;
-            // cambio di lunghezza (knob 1, o BPM che cambia di colpo): si riparte col pezzo nuovo; un BPM che cambia
-            // piano (pitch del deck) invece si segue senza ripartire
-            const bool cambiata = std::fabs(voce_.lunghezza - lunghezza) > 0.02 * lunghezza;
-            if (!cambiata) voce_.lunghezza = lunghezza;
-            const bool riparti = periodo_ >= lunghezza || cambiata;
-            // giro del pezzo (tono in su): se la ripartenza è vicina si aspetta lei, così due salti non si
-            // accavallano (la voce legge un attimo oltre la fine: c'è suono anche lì)
-            const double spazio = std::min(lunghezza, lunghezza / rapporto_);
-            const int incrocio = std::clamp(static_cast<int>(0.3 * spazio), incrocioMin_, incrocioMax_);
-            const bool giro = voce_.pos >= lunghezza && lunghezza - periodo_ >= 2.0 * incrocio;
-            if (riparti || giro) {
-                // la voce che suonava sfuma (in un posto libero, o al posto di quella più bassa)
-                Uscente* posto = &uscenti_[0];
-                for (auto& u : uscenti_) {
-                    if (u.resto <= 0) {
-                        posto = &u;
-                        break;
-                    }
-                    if (u.g0 * static_cast<float>(u.resto) / static_cast<float>(u.durata) <
-                        posto->g0 * static_cast<float>(posto->resto) / static_cast<float>(posto->durata))
-                        posto = &u;
-                }
-                posto->v = voce_;
-                posto->resto = posto->durata = incrocio;
-                posto->g0 = guadagnoEntrata();
-                entrata_ = lungEntrata_ = incrocio;
-                if (riparti) {
-                    // cambio di lunghezza: si resta a tempo (posizione nella griglia del pezzo nuovo dall'accensione)
-                    periodo_ = std::fmod(cambiata ? trascorsiRoll_ : periodo_, lunghezza);
-                    voce_.pos = cambiata ? std::fmod(periodo_ * rapporto_, lunghezza) : 0.0;
-                    voce_.lunghezza = lunghezza;
-                } else {
-                    voce_.pos = std::fmod(voce_.pos, lunghezza);
-                }
-            }
-            consumo_ *= calo;
-            // il consumo prima dei filtri: alla ripresa (consumo di nuovo 1) i filtri non vedono un salto di livello
-            sl *= consumo_;
-            sr *= consumo_;
-            float hp, scarto, xl, xr;
-            rollHp_[0].processa(sl, scarto, hp);
-            rollLp_[0].processa(hp, xl, scarto);
-            rollHp_[1].processa(sr, scarto, hp);
-            rollLp_[1].processa(hp, xr, scarto);
-            // appena acceso il pezzo è intatto, poi il filtro entra man mano che si consuma
-            quanto_ = verso(quanto_, 1.0f - consumo_, kRampa_);  // lisciato: alla ripresa il timbro torna senza scatto
-            xl = sl + (xl - sl) * quanto_;
-            xr = sr + (xr - sr) * quanto_;
-            wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
-            seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampa_);
-            const float bagnato = bagnatoDi(wet_[kRoll]);
-            l[i] = l[i] * seccoRoll_ + xl * bagnato;
-            r[i] = r[i] * seccoRoll_ + xr * bagnato;
-        }
-        if (!on[kRoll] && consumo_ < 1e-3f && seccoRoll_ > 0.999f) {  // la traccia è tornata con la rampa: niente scatto
+        // --- ROLL (prima degli altri effetti: l'eco ripete il roll). Si ripete il pezzo appena prima di quando lo si
+        // accende (INDIETRO: al contrario), ripartendo a tempo ogni `lunghezza`. Il tono cambia la velocità di lettura
+        // ma non il ritmo: in su il pezzo si ripete più volte dentro il giro, in giù se ne sente l'inizio, più lento.
+        // Ogni salto (ripartenza, giro del pezzo, cambio di lunghezza) è una dissolvenza a potenza costante tra due voci.
+        auto lunghezzaRoll = [&](float b) {
+            const int li = std::clamp(scelta[kRoll].load(std::memory_order_relaxed), 0, kNumRoll - 1);
+            const double l = std::clamp(static_cast<double>(kBattitiRoll[li] * b) * sr_, 4.0 * incrocioMin_, static_cast<double>(cap) * 0.3);
+            return l;
+        };
+        // DUB ROLL: come il roll, ma a ogni giro il pezzo si consuma (più basso, più scuro, più sottile) e lasciato il
+        // tasto la coda continua finché svanisce. Ripremuto (anche durante la coda) cattura un pezzo nuovo.
+        bool daCoda = false;
+        if (on[kRoll] && !rollPremuto_ && rollVivo_) {
+            // ripresa durante la coda: la voce che suonava (e quelle che già sfumavano) sfumano al livello che avevano,
+            // perché da qui il consumo torna a 1
+            for (auto& u : uscenti_) u.g0 *= consumo_;
+            Uscente* posto = &uscenti_[0];
+            for (auto& u : uscenti_) if (u.resto <= 0) { posto = &u; break; }
+            posto->v = voce_;
+            posto->resto = posto->durata = incrocioMax_;
+            posto->g0 = consumo_ * (entrata_ > 0 ? std::sin(0.5f * kPi * (1.0f - static_cast<float>(entrata_) / static_cast<float>(lungEntrata_))) : 1.0f);
             rollVivo_ = false;
-            seccoRoll_ = 1.0f;
-            for (auto& u : uscenti_) u.resto = 0;
+            daCoda = true;
+        }
+        if (on[kRoll] && !rollVivo_) {
+            rollVivo_ = true;
+            consumo_ = 1.0f;
+            rollAncora_ = catturati_ - n;  // il pezzo finisce dove inizia questo blocco
+            voce_.ancora = rollAncora_;
+            voce_.pos = 0.0;
+            voce_.lunghezza = lunghezzaRoll(battito);
+            periodo_ = 0.0;
+            trascorsiRoll_ = 0.0;
+            entrata_ = lungEntrata_ = incrocioMax_;  // sempre in dissolvenza: niente click all'accensione
+            if (!daCoda) {
+                for (auto& u : uscenti_) u.resto = 0;
+                for (auto& f : rollLp_) f.azzera();
+                for (auto& f : rollHp_) f.azzera();
+                seccoRoll_ = 1.0f;
+                quanto_ = 0.0f;
+            }
+            rapporto_ = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
+        }
+        rollPremuto_ = on[kRoll];
+        if (rollVivo_) {
+            const double lunghezza = lunghezzaRoll(battito);
+            const bool indietro = p2[kRoll] >= 0.5f;
+            const double bersaglioRapporto = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
+            // tenuto il pezzo si ripete uguale (richiesta dell'utente); lasciato si consuma −2 dB a giro (la coda svanisce)
+            const float calo = on[kRoll] ? 1.0f : static_cast<float>(std::pow(0.8, 1.0 / std::max(1.0, lunghezza)));
+            // più si consuma, più è scuro e sottile: passa-basso 12 kHz → 500 Hz, passa-alto 40 Hz → 1 kHz
+            const float fr = static_cast<float>(sr_);
+            for (auto& f : rollLp_) f.imposta(500.0f * std::pow(24.0f, consumo_), 0.7f, fr);
+            for (auto& f : rollHp_) f.imposta(40.0f * std::pow(25.0f, 1.0f - consumo_), 0.7f, fr);
+            const float seccoBersaglio = on[kRoll] ? seccoDi(w[kRoll]) : 1.0f;  // lasciato, la traccia torna piena
+            for (int i = 0; i < n; ++i) {
+                rapporto_ = bersaglioRapporto + (rapporto_ - bersaglioRapporto) * kRampa_;
+                // dissolvenze a potenza costante (seno in entrata, coseno in uscita)
+                auto guadagnoEntrata = [&] {
+                    return entrata_ > 0 ? std::sin(0.5f * kPi * (1.0f - static_cast<float>(entrata_) / static_cast<float>(lungEntrata_))) : 1.0f;
+                };
+                const float gv = guadagnoEntrata();
+                float sl = leggiRoll(voce_, rapporto_, indietro, true) * gv;
+                float sr = leggiRoll(voce_, rapporto_, indietro, false) * gv;
+                if (entrata_ > 0) --entrata_;
+                for (auto& u : uscenti_) {
+                    if (u.resto <= 0) continue;
+                    const float g = u.g0 * std::cos(0.5f * kPi * (1.0f - static_cast<float>(u.resto) / static_cast<float>(u.durata)));
+                    sl += leggiRoll(u.v, rapporto_, indietro, true) * g;
+                    sr += leggiRoll(u.v, rapporto_, indietro, false) * g;
+                    u.v.pos += rapporto_;
+                    --u.resto;
+                }
+                voce_.pos += rapporto_;
+                periodo_ += 1.0;
+                trascorsiRoll_ += 1.0;
+                // cambio di lunghezza (knob 1, o BPM che cambia di colpo): si riparte col pezzo nuovo; un BPM che cambia
+                // piano (pitch del deck) invece si segue senza ripartire
+                const bool cambiata = std::fabs(voce_.lunghezza - lunghezza) > 0.02 * lunghezza;
+                if (!cambiata) voce_.lunghezza = lunghezza;
+                const bool riparti = periodo_ >= lunghezza || cambiata;
+                // giro del pezzo (tono in su): se la ripartenza è vicina si aspetta lei, così due salti non si
+                // accavallano (la voce legge un attimo oltre la fine: c'è suono anche lì)
+                const double spazio = std::min(lunghezza, lunghezza / rapporto_);
+                const int incrocio = std::clamp(static_cast<int>(0.3 * spazio), incrocioMin_, incrocioMax_);
+                const bool giro = voce_.pos >= lunghezza && lunghezza - periodo_ >= 2.0 * incrocio;
+                if (riparti || giro) {
+                    // la voce che suonava sfuma (in un posto libero, o al posto di quella più bassa)
+                    Uscente* posto = &uscenti_[0];
+                    for (auto& u : uscenti_) {
+                        if (u.resto <= 0) {
+                            posto = &u;
+                            break;
+                        }
+                        if (u.g0 * static_cast<float>(u.resto) / static_cast<float>(u.durata) <
+                            posto->g0 * static_cast<float>(posto->resto) / static_cast<float>(posto->durata))
+                            posto = &u;
+                    }
+                    posto->v = voce_;
+                    posto->resto = posto->durata = incrocio;
+                    posto->g0 = guadagnoEntrata();
+                    entrata_ = lungEntrata_ = incrocio;
+                    if (riparti) {
+                        // cambio di lunghezza: si resta a tempo (posizione nella griglia del pezzo nuovo dall'accensione)
+                        periodo_ = std::fmod(cambiata ? trascorsiRoll_ : periodo_, lunghezza);
+                        voce_.pos = cambiata ? std::fmod(periodo_ * rapporto_, lunghezza) : 0.0;
+                        voce_.lunghezza = lunghezza;
+                    } else {
+                        voce_.pos = std::fmod(voce_.pos, lunghezza);
+                    }
+                }
+                consumo_ *= calo;
+                // il consumo prima dei filtri: alla ripresa (consumo di nuovo 1) i filtri non vedono un salto di livello
+                sl *= consumo_;
+                sr *= consumo_;
+                float hp, scarto, xl, xr;
+                rollHp_[0].processa(sl, scarto, hp);
+                rollLp_[0].processa(hp, xl, scarto);
+                rollHp_[1].processa(sr, scarto, hp);
+                rollLp_[1].processa(hp, xr, scarto);
+                // appena acceso il pezzo è intatto, poi il filtro entra man mano che si consuma
+                quanto_ = verso(quanto_, 1.0f - consumo_, kRampa_);  // lisciato: alla ripresa il timbro torna senza scatto
+                xl = sl + (xl - sl) * quanto_;
+                xr = sr + (xr - sr) * quanto_;
+                wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
+                seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampa_);
+                const float bagnato = bagnatoDi(wet_[kRoll]);
+                l[i] = l[i] * seccoRoll_ + xl * bagnato;
+                r[i] = r[i] * seccoRoll_ + xr * bagnato;
+            }
+            if (!on[kRoll] && consumo_ < 1e-3f && seccoRoll_ > 0.999f) {  // la traccia è tornata con la rampa: niente scatto
+                rollVivo_ = false;
+                seccoRoll_ = 1.0f;
+                for (auto& u : uscenti_) u.resto = 0;
+            }
         }
     }
+    if (!mandate) return;
 
     std::fill(wL_, wL_ + n, 0.0f);
     std::fill(wR_, wR_ + n, 0.0f);

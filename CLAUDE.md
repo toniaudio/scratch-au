@@ -442,6 +442,15 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   stato letto senza lock (niente scatti), permesso chiesto due volte. Limiti: solo la prima configurazione USB;
   UAC1 a frequenza continua senza controllo dell'intervallo; il MIDI della scheda non c'è mentre è attivo.
   Prova dell'utente (12/12) sul Pixel 8a con la Flow 8: FUNZIONA.
+- **DVS: calibra e suono metallico; FX dopo il fader** (12/12, prova dell'utente con la Flow 8 in diretto):
+  Calibra faceva diventare arancione l'anello coi canali scambiati (il guadagno `g_` non si invertiva). Suono "finto"
+  rallentando col vinile (KEY spento): tremolio della velocità quasi fisso in assoluto, quindi grande a velocità bassa
+  (0,1× → 3,3%); ora media mobile dell'incremento di fase su un ciclo del segnale (anello `somme_`), solo a velocità
+  stabile (nello scratch finestra minima, niente ritardo): 0,1× → 0,4%, scratch come prima.
+  FX "echo out" (scelta dell'utente: code che continuano): col mixer interno ECHO/TAPE/REVERB stanno DOPO fader e
+  crossfader (`Mixer::canali` → mandate → `Mixer::somma`; `Effetto::render(…, insert, mandate)`): abbassando il fader la
+  traccia sparisce e le code svaniscono da sole; il ROLL resta prima del mixer (legato al fader). L'effetto non passa
+  più da EQ/filtro del canale e non si sente in cuffia (come le Beat FX dei mixer). Mixer esterno: come prima.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

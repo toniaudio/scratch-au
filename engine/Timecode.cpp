@@ -99,6 +99,8 @@ void Timecode::azzeraStato() {
     dcP_ = dcS_ = 0.0f;
     fasePrima_ = 0.0f;
     omega1_ = omega2_ = 0.0f;
+    somme_.fill(0.0);
+    contati_ = 0;
     ampRif_ = 0.02f;
     ampMedia_ = ampQuad_ = 0.0f;
     qualita_ = 0.0f;
@@ -178,7 +180,19 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
             ultimoSilenzio_ = silenzio_;
             silenzio_ = 0;
         }
-        omega1_ += kOmega_ * (d - omega1_);
+        // finestra = un ciclo alla velocità attuale (min 16 campioni, max ~40 ms: sotto 1/20 di velocità), solo a
+        // velocità ferma: nello scratch il ritardo della media si sentirebbe, lì si usa il minimo
+        const double v2 = std::fabs(static_cast<double>(omega2_));
+        const bool stabile = std::fabs(static_cast<double>(omega1_ - omega2_)) < 0.02 * v2;
+        const double ciclo = stabile ? kDuePi / std::max(0.05 * static_cast<double>(radPerVelocita), v2) : 0.0;
+        const int finestra = static_cast<int>(std::clamp(std::lround(ciclo), 16L, static_cast<long>(kMedia - 1)));
+        const double prima = somme_[static_cast<size_t>(contati_ & (kMedia - 1))];
+        ++contati_;
+        somme_[static_cast<size_t>(contati_ & (kMedia - 1))] = prima + d;
+        const int presi = static_cast<int>(std::min<int64_t>(finestra, contati_));
+        const auto media = static_cast<float>((somme_[static_cast<size_t>(contati_ & (kMedia - 1))] -
+                                               somme_[static_cast<size_t>((contati_ - presi) & (kMedia - 1))]) / presi);
+        omega1_ += kOmega_ * (media - omega1_);
         omega2_ += kOmega_ * (omega1_ - omega2_);
         vel = omega2_ / radPerVelocita;
         if (f.faseInvertita) vel = -vel;
@@ -207,7 +221,10 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
                 sinE_ = static_cast<float>(std::clamp(sPS_ / (g_ * sPP_), -0.7, 0.7));
                 cosE_ = std::sqrt(1.0f - sinE_ * sinE_);
                 // il disco gira in avanti ma si legge all'indietro: canali scambiati
-                if (sVel_ < 0.0) scambia_ = !scambia_;
+                if (sVel_ < 0.0) {
+                    scambia_ = !scambia_;
+                    g_ = 1.0f / g_;  // misurato col secondario di prima: ora è il primario (l'angolo resta uguale)
+                }
                 calibratoLetto_.store(true);
                 invertiLetto_.store(scambia_);
             }

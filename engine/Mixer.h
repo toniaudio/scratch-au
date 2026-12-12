@@ -67,6 +67,11 @@ public:
     // crossfader (il campionatore fuori da One Deck).
     void render(float* aL, float* aR, float* bL, float* bR, float* uscita, int frame, float* cuffie = nullptr,
                 const float* extraL = nullptr, const float* extraR = nullptr);
+    // render() in due tempi, per gli FX dopo fader e crossfader: canali() = gain, EQ, filtro, volume e crossfader sul
+    // posto; somma() = somma, extra, master, limitatore e cuffie (i canali arrivano già col crossfader).
+    void canali(float* aL, float* aR, float* bL, float* bR, int frame);
+    void somma(const float* aL, const float* aR, const float* bL, const float* bR, float* uscita, int frame,
+               float* cuffie = nullptr, const float* extraL = nullptr, const float* extraR = nullptr);
     // Mixer esterno: i deck passano così come sono (sul posto, limitati a ±1); gain, EQ, filtri, volumi e crossfader
     // li fa il mixer vero. I meter dei canali restano vivi, quello del master va a zero.
     void senzaMixer(float* aL, float* aR, float* bL, float* bR, int frame);
