@@ -399,7 +399,9 @@ class ControlloreTest {
         assertEquals("1000 ms", testoFx(1, 0, 1f))
         assertEquals("1/32", testoFx(3, 0, 0f))
         assertEquals("1/1", testoFx(3, 0, 1f))
-        assertEquals("spento", testoFx(3, 1, 0f))
+        assertEquals("-12 st", testoFx(3, 1, 0f))
+        assertEquals("normale", testoFx(3, 1, 0.52f))
+        assertEquals("+12 st", testoFx(3, 1, 1f))
     }
 
     private fun cc(canale: Int, numero: Int, valore: Int) = c.midi(MessaggioMidi(SorgenteMidi(false, canale, numero), valore))
@@ -583,13 +585,11 @@ class ControlloreTest {
     fun barraDelTempoFxDaPotenziometro() {
         stato.midi.assegnazioni += Assegnazione(SorgenteMidi(false, 0, 12), AzioneMidi.FX_TEMPO, 0)
         val fx = stato.deck[0].fx
-        // la barra c'è solo nel REVERB (coda corta / media / lunga): sull'echo non cambia niente
+        // nessun effetto ha più la barra (la coda del reverb segue la stanza): non cambia niente
         cc(0, 12, 0); assertEquals(2, fx.scelta[0])
         c.fxTipo(0, 2)
-        cc(0, 12, 0); assertEquals(0, fx.scelta[2])
-        cc(0, 12, 64); assertEquals(1, fx.scelta[2])
-        cc(0, 12, 127); assertEquals(2, fx.scelta[2])
-        assertEquals(2, fx.scelta[0])
+        cc(0, 12, 127); assertEquals(0, fx.scelta[2])
+        assertTrue(EFFETTI.all { it.voci.isEmpty() })
     }
 
     @Test

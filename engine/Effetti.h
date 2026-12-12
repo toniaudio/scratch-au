@@ -20,9 +20,8 @@ enum TipoEffetto : int { kEcho = 0, kDub = 1, kReverb = 2, kRoll = 3 };  // kDub
 // BEAT ECHO: tempo in battiti (knob 2 a scatti: 1/8 · 3/16 · 1/4 · 1/2 · 1/1)
 constexpr int kNumBattute = 5;
 constexpr float kBattute[kNumBattute] = {0.125f, 0.1875f, 0.25f, 0.5f, 1.0f};
-// Riga in basso del REVERB: coda corta, media, lunga
-constexpr int kNumCode = 3;
 // ROLL: lunghezza in battiti (knob 1 a scatti: 1/32 … 1/1)
+float semitoniRoll(float param1);  // 0…1 → −12…+12 (con una zona morta al centro)
 constexpr int kNumRoll = 6;
 constexpr float kBattitiRoll[kNumRoll] = {0.03125f, 0.0625f, 0.125f, 0.25f, 0.5f, 1.0f};
 // TAPE: tempo libero dal BPM, 10…1000 ms (knob 1, scala logaritmica)
@@ -37,10 +36,10 @@ public:
 
     // Per tipo (indice TipoEffetto):
     std::atomic<bool> acceso[4];
-    std::atomic<float> dryWet[4];  // ECHO e REVERB (TAPE e ROLL hanno un livello fisso)
-    std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza · ROLL: passa-alto
+    std::atomic<float> dryWet[4];  // ECHO, REVERB e ROLL (il TAPE ha un livello fisso)
+    std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza (anche la coda) · ROLL: tono (semitoniRoll)
     std::atomic<float> param2[4];  // TAPE: macro feedback + passa-alto · REVERB: damp
-    std::atomic<int> scelta[4];    // ECHO indice in kBattute, REVERB coda, ROLL indice in kBattitiRoll
+    std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll
     std::atomic<float> secondiBattito{0.5f};  // durata di un battito (dal BPM e dal pitch del deck)
 
     // Thread audio: elabora sul posto un blocco stereo non interleaved.
@@ -117,7 +116,7 @@ private:
     double sr_ = 48000.0;
     float kRampa_ = 0.0f;   // smoothing per campione (~15 ms) di mandate e livelli
     float kTempo_ = 0.0f;   // smoothing del tempo di ritardo (~80 ms: cambiando tempo l'eco "scivola")
-    int incrocioMin_ = 0, incrocioMax_ = 0;  // dissolvenza ai salti del roll: 5 ms (meno sui pezzi cortissimi)
+    int incrocioMin_ = 0, incrocioMax_ = 0;  // dissolvenza ai salti del roll: fino a 10 ms (meno sui pezzi corti)
 
     // Mandate (quanto segnale entra nell'effetto), livelli e "vita" delle code
     float mandata_[3] = {0.0f, 0.0f, 0.0f};  // echo, dub, reverb
@@ -155,7 +154,7 @@ private:
         double pos = 0.0;        // dentro al pezzo, in campioni (oltre la fine solo mentre sfuma)
         double lunghezza = 1.0;  // del pezzo che legge (cambiando lunghezza quella vecchia sfuma col suo)
     };
-    float leggiRoll(const VoceRoll& v, bool sinistro) const;
+    float leggiRoll(const VoceRoll& v, double passo, bool indietro, bool sinistro) const;
     std::vector<float> catturaL_, catturaR_;  // ultimi secondi del deck
     int64_t catturati_ = 0;
     int64_t rollAncora_ = 0;   // il pezzo che si ripete è quello appena prima di qui
@@ -172,8 +171,7 @@ private:
     Uscente uscenti_[kUscenti];
     double periodo_ = 0.0;     // campioni dall'ultima ripartenza
     double trascorsiRoll_ = 0.0;  // campioni da quando il roll si è acceso
-    FiltroSVF rollHp_[2];      // knob 2: passa-alto sul loop (via la cassa nelle transizioni)
-    float hpRoll_ = 0.0f;      // knob 2 lisciato
+    double rapporto_ = 1.0;    // velocità di lettura (tono) lisciata
     bool rollVivo_ = false;
     float pesoRoll_ = 0.0f;
     float wL_[kPezzo], wR_[kPezzo];
