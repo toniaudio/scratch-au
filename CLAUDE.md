@@ -326,7 +326,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   drop); TAPE knob 1 = QUANTITÀ (dryWet = livello delle ripetizioni, pieno da 0,5, + param2 feedback/passa-alto
   insieme), knob 2 = tempo 10…1000 ms. Tasti: on/off a tempo (il roll cattura l'istante, le code svaniscono).
   POI (12/12, "alla Marco Carola", richiesta dell'utente): ROLL → **DUB ROLL**: ripete 1/2 battito (lunghezza
-  fissa, `scelta` = 4) che a ogni giro si consuma (calo 0,95/giro tenuto, 0,8 lasciato; passa-basso che chiude e
+  fissa, `scelta` = 4) che tenuto si ripete continuo (uguale, richiesta dell'utente), lasciato si consuma (0,8/giro; passa-basso che chiude e
   passa-alto che apre col consumo), lasciato continua la coda; knob 1 = dry/wet, knob 2 = tono ±12 st (centro =
   normale, `semitoniRoll`). Niente abbassamento automatico della traccia. Riacceso durante la coda: la coda sfuma
   (voce con la sua `ancora`) e riparte un pezzo nuovo.

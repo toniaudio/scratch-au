@@ -1747,13 +1747,14 @@ static void testEffetti() {
             for (size_t t = da + 600; t < da + lung; ++t) q += double(y[t]) * y[t];
             return q;
         };
-        verifica(rmsGiro(inizio + 6 * lung) < rmsGiro(inizio + 2 * lung) * 0.9, "dub roll: a ogni giro si consuma");
+        const double r6 = rmsGiro(inizio + 6 * lung) / rmsGiro(inizio + 2 * lung);
+        verifica(r6 > 0.95 && r6 < 1.05, "dub roll tenuto: si ripete continuo, senza calare");
         float coda = 0.0f, dopo = 0.0f;
         for (size_t t = fine + 600; t < fine + lung; ++t) coda = std::max(coda, std::fabs(y[t] - in[t]));
         for (size_t t = static_cast<size_t>(8.5 * sr); t < y.size(); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
         verifica(coda > 0.02f && dopo < 1e-3f, "dub roll lasciato: la coda continua, poi torna solo il deck");
     }
-    {  // DUB ROLL tenuto a lungo (25 s, oltre la memoria di 10 s): si consuma fino a sparire; poi si riparte
+    {  // DUB ROLL tenuto a lungo (25 s, oltre la memoria di 10 s): resta lo stesso pezzo; poi si riparte
         Effetto e;
         e.prepara(sr);
         e.secondiBattito = 0.5f;
@@ -1764,7 +1765,14 @@ static void testEffetti() {
         const size_t secondo = static_cast<size_t>(30 * sr);
         e.scelta[kRoll] = 3;
         const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = (i >= inizio && i < fine) || i >= secondo; });
-        verifica(tuttiFiniti(y) && piccoTra(y, 24.0, 25.9, sr) < 1e-3f, "dub roll tenuto 25 s: si consuma fino a sparire");
+        Somiglia uguale;
+        for (size_t t = static_cast<size_t>(24 * sr); t < static_cast<size_t>(25 * sr); ++t) {
+            const size_t dentro = (t - inizio) % lung;
+            if (dentro < 600) continue;
+            uguale.add(y[t], in[inizio - lung + dentro]);
+        }
+        verifica(tuttiFiniti(y) && uguale.r() > 0.99 && piccoTra(y, 24.0, 25.0, sr) > 0.3f * piccoTra(y, 1.2, 2.2, sr),
+                 "dub roll tenuto 25 s: ancora lo stesso pezzo, continuo");
         Somiglia nuovo;
         for (size_t t = secondo + lung; t < secondo + 3 * lung; ++t) {
             const size_t dentro = (t - secondo) % lung;

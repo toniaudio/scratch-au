@@ -264,8 +264,8 @@ void Effetto::pezzo(float* l, float* r, int n) {
         const double lunghezza = lunghezzaRoll(battito);
         const bool indietro = p2[kRoll] >= 0.5f;
         const double bersaglioRapporto = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
-        // consumo per campione: tenuto −0,45 dB a giro, lasciato −2 dB a giro (la coda svanisce in qualche secondo)
-        const float calo = static_cast<float>(std::pow(on[kRoll] ? 0.95 : 0.8, 1.0 / std::max(1.0, lunghezza)));
+        // tenuto il pezzo si ripete uguale (richiesta dell'utente); lasciato si consuma −2 dB a giro (la coda svanisce)
+        const float calo = on[kRoll] ? 1.0f : static_cast<float>(std::pow(0.8, 1.0 / std::max(1.0, lunghezza)));
         // più si consuma, più è scuro e sottile: passa-basso 12 kHz → 500 Hz, passa-alto 40 Hz → 1 kHz
         const float fr = static_cast<float>(sr_);
         for (auto& f : rollLp_) f.imposta(500.0f * std::pow(24.0f, consumo_), 0.7f, fr);
