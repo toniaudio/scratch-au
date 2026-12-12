@@ -457,6 +457,15 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   `Campionatore::inizio/fine` (secondi, fine 0 = fino alla fine, almeno 5 ms), fine tagliata in dissolvenza, giro del
   loop tagliato con incrocio (la voce vecchia continua come coda). Il file non cambia: salvato col pad
   ("campionatore" = `id:modo:inizio:fine`), vale solo se torna lo stesso suono. Niente zoom con due dita.
+- **Pulizia e debug generale** (12/12, richiesta dell'utente, voci tolte con il suo consenso): via Modo VELOCE/COMPATIBILE
+  (v[12] resta vuoto nelle opzioni salvate), diagnostica lunga (schede viste, ingressi di Android, descrittori USB), riga
+  REC delle opzioni, configurazione guidata X-Session (`PROCEDURA_XSESSION`: si usa la Configurazione completa), tono di
+  prova, `battitoA`, `InArrivo`. Revisione di tutto il codice, corretti: griglia non rimandata ricaricando lo stesso brano
+  (SYNC morto), deck bloccati in DVS se alla riapertura la scheda manca, REC fermato se l'uscita cambia frequenza (il
+  WAV avrebbe la frequenza sbagliata), suoni del campionatore persi se salvati durante il ripristino, pacchetti USB troppo
+  piccoli rifiutati. Lasciati (bassi o da decidere): SYNC con la guida in DVS usa il pitch del fader e non il vinile,
+  3 s di silenzio dopo ogni distacco di un dispositivo audio, caricamento che ferma un deck messo in Play nel primo
+  secondo, azzeramento delle code FX (~1,8 MB) in un blocco audio, click sostituendo un pad che suona.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

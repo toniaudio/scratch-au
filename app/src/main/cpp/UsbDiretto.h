@@ -33,6 +33,10 @@ public:
         fd_ = fd;
         s_ = djaaay::leggiDescrittoriUsb(descrittori, n);
         if (s_.uscita.interfaccia < 0) return "la scheda non ha uscite audio che conosco";
+        // un pacchetto deve contenere almeno un frame (descrittori strani: si scriverebbe fuori dal buffer)
+        if (s_.uscita.maxPacchetto < s_.uscita.canali * s_.uscita.byte ||
+            (s_.ingresso.interfaccia >= 0 && s_.ingresso.maxPacchetto < s_.ingresso.canali * s_.ingresso.byte))
+            return "la scheda dichiara pacchetti USB troppo piccoli";
         const int velocita = ioctl(fd_, USBDEVFS_GET_SPEED);
         alta_ = velocita >= USB_SPEED_HIGH || (velocita < 0 && s_.versione == 2);
         // la scheda si toglie ad Android (driver del kernel staccato): controllo prima, poi i flussi

@@ -117,6 +117,14 @@ public:
     }
 
 private:
+    // il WAV ha la frequenza scritta all'inizio: se l'uscita cambia frequenza la registrazione si chiude lì
+    void fermaRecSeCambia(int sr) {
+        if (motore.registratore.attiva() && static_cast<int>(motore.sampleRate()) != sr) {
+            motore.registratore.ferma();
+            registro().scrivi("REC fermato: la frequenza è cambiata (%d Hz)", sr);
+        }
+    }
+
     bool apriSenzaLock() {
         chiudiSenzaLock();
         oboe::AudioStreamBuilder b;
@@ -156,6 +164,7 @@ private:
                           stream_->getBufferSizeInFrames(), stream_->getBufferCapacityInFrames());
         canaliAperti_.store(stream_->getChannelCount());
         // il flusso non è ancora partito: si può preparare il motore senza disturbare il thread audio
+        fermaRecSeCambia(stream_->getSampleRate());
         motore.prepara(stream_->getSampleRate());
         caricoPicco_.store(0.0f);
         // strada lenta di Android (niente MMAP, blocchi grandi: succede a 4 canali sulla scheda USB): il suono lo
@@ -204,6 +213,7 @@ public:
         canali_ = 2;  // il pre-ascolto lo richiede l'app (impostaCuffie)
         usb_.canaliRender.store(2);
         canaliAperti_.store(2);
+        fermaRecSeCambia(usb_.frequenza());
         motore.prepara(usb_.frequenza());  // Oboe è chiuso e il thread della scheda non è ancora partito
         usb_.parti(motore);
         registro().scrivi("DIRETTO in funzione: %d Hz, %d uscite, %d ingressi", usb_.frequenza(), usb_.uscite(),

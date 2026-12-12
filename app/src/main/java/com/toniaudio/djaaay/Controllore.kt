@@ -210,7 +210,8 @@ class Controllore(
     /** App riaperta (col processo ancora vivo): pre-ascolto e ingresso del DVS si riaprono se erano in uso. */
     fun riapertura() {
         if (stato.opzioni.cuffie && !stato.cuffieAttive) attivaCuffie(true, silenzioso = true)
-        if (!stato.dvs.aperto && stato.deck.any { it.dvs }) apriIngressoDvs()
+        // scheda non più disponibile: i deck escono dal DVS (altrimenti restano fermi ad aspettare il vinile)
+        if (!stato.dvs.aperto && stato.deck.any { it.dvs } && !apriIngressoDvs()) chiudiIngressoDvs()
     }
 
     fun cueGiu(d: Int) = ponte.comando(d, Cmd.CUE_GIU)
@@ -707,6 +708,7 @@ class Controllore(
         deck.caricamento = 0f
         caricamenti[d] = scope.launch {
             var nelDeck = false
+            var grigliaMandata = false
             try {
                 piattaforma.carica(brano) { c ->
                     if (!nelDeck) {
@@ -726,7 +728,11 @@ class Controllore(
                     deck.bpm = g.bpm
                     deck.primoBattito = g.primo
                     deck.battiti = g.battiti
-                    if (grigliaNuova && g.bpm > 0) inviaGriglia(d)
+                    // al caricamento il motore azzera la griglia: va rimandata anche se è uguale (stesso brano ricaricato)
+                    if ((grigliaNuova || !grigliaMandata) && g.bpm > 0) {
+                        inviaGriglia(d)
+                        grigliaMandata = true
+                    }
                     deck.durata = c.durata
                     deck.caricamento = if (c.finito) null else c.progresso
                     if (c.finito) ricordaBrano(brano, g.bpm)
@@ -1609,6 +1615,8 @@ class Controllore(
         pad.durata = 0.0
         stato.campionatore.menu = null
         if (stato.campionatore.edit == i) stato.campionatore.edit = null
+        campioniSalvati[i] = null  // tolto dall'utente: non torna alla prossima apertura
+        tagliSalvati[i] = null
         campioneTaglio(i, 0f, 0f)
     }
 
@@ -1668,6 +1676,7 @@ class Controllore(
                         // il taglio salvato vale solo se torna lo stesso suono; un suono nuovo suona tutto
                         val t = tagliSalvati[i]?.takeIf { campioniSalvati[i] == brano.id }
                         tagliSalvati[i] = null
+                        campioniSalvati[i] = null
                         campioneTaglio(i, t?.first ?: 0f, t?.second ?: 0f)
                     }
                 }
@@ -1683,7 +1692,12 @@ class Controllore(
     private fun salvaCampionatore() {
         piattaforma.salvaPreferenza(
             "campionatore",
-            stato.campionatore.pad.joinToString(";") { "${it.brano?.id ?: -1}:${it.modo}:${it.inizio}:${it.fine}" },
+            stato.campionatore.pad.withIndex().joinToString(";") { (i, p) ->
+                // pad non ancora ripristinato (libreria da leggere, file non trovato): resta il suono salvato
+                val id = p.brano?.id ?: campioniSalvati[i] ?: -1
+                val t = if (p.brano == null) tagliSalvati[i] ?: (0f to 0f) else p.inizio to p.fine
+                "$id:${p.modo}:${t.first}:${t.second}"
+            },
         )
     }
 
