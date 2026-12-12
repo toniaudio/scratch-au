@@ -58,9 +58,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Crossfader corto** (curva taglio = netta: canale muto solo col crossfader in fondo dall'altra parte, appena si
   sposta di un passo è pieno; ~1 ms anti-click), lettere A/B ai lati, sotto SOLO il simbolo della curva (taglio ⊓, lineare ×, morbida) in grigio,
   stile scritte EQ; tocco = cambia curva. Inverti (hamster) nelle Opzioni / MIDI.
-- **FX**: un'unità per deck (FX · DECK A, FX · DECK B) nella sezione FX: scelta tra **ECHO, DUB DELAY, REVERB, ROLL**,
+- **FX**: un'unità per deck (FX · DECK A, FX · DECK B) nella sezione FX: **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
   solo **trackpad** (niente manopole né ON): dito giù = suona, su = svanisce con la coda; secondo dito = HOLD.
-  X = dry/wet, Y = parametro principale (roll: TONO, centro normale, ±12 st); riga tempo / coda / lunghezza del roll.
+  X = knob 1, Y = knob 2 (vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori, barra solo per la coda del reverb.
   **Effetti indipendenti** (richiesta 28/10): ognuno ha acceso e HOLD suoi, possono suonare insieme. **4 trackpad per
   deck** sempre presenti (telefono: in fila; tablet: 2×2), un dito per effetto; sopra ognuno il nome (pieno = suona,
   punto verde = HOLD, tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
@@ -307,6 +307,18 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   dell'utente a DRY/WET 50%: Freeverb originale ≈ 0 dB rispetto alla traccia, piastra ≈ −15…−17 dB (100%: ≈ −10…−11 dB;
   il tetto interviene solo da sicurezza). Pre-ritardo che cambia al massimo del 2% (niente tono che scivola muovendo la
   STANZA), decadimento lisciato. Test: RT60 corta < media < lunga, stereo largo (correlazione < 0,3).
+- **4 effetti "1 tasto + 2 knob"** (12/12, richiesta dell'utente; nomi neutri): ogni effetto ha 1 tasto MIDI
+  (tocco < 0,4 s = acceso/spento con la coda, resta acceso col punto HOLD; tenuto = finché premuto, `fxTasto`) e
+  2 knob (MIDI `FX_ECHO_1`…`FX_ROLL_2`, `AZIONI_KNOB_FX`; trackpad X = knob 1, Y = knob 2; `Controllore.fxKnob`
+  li traduce nei parametri del motore, `StatoFx.knob1/knob2` = posizione).
+  BEAT ECHO: knob 1 dry/wet, knob 2 tempo 1/8 · 3/16 · 1/4 · 1/2 · 1/1 battito a scatti, feedback fisso 0,65,
+  passa-banda 200 Hz–7 kHz sulle ripetizioni. TAPE (`kDub`): knob 1 tempo 10–1000 ms esponenziale (non a tempo),
+  lettura Hermite, il tempo scivola piano (~0,25 s, max 0,8 campioni/campione) = glissato da nastro senza click;
+  knob 2 = feedback fino a 0,95 (tanh) + passa-alto 30 Hz→1,4 kHz sulle ripetizioni; livello fisso. REVERB come
+  prima: knob 1 dry/wet, knob 2 STANZA; DAMP solo da MIDI generico, CODA = unica barra rimasta sullo schermo.
+  ROLL: knob 1 lunghezza 1/32…1/1 a scatti (si cambia mentre suona, incrocio ≤ 5 ms), knob 2 passa-alto
+  20 Hz→2,5 kHz; tolti tono e verso. Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 =
+  knob 1/2 dell'effetto scelto, FX_PARAM2 = damp, FX_TEMPO = coda: le assegnazioni salvate valgono ancora).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
