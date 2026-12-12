@@ -300,6 +300,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   corsa divisa in parti uguali). Riverbero "naturale e leggero, mai più forte della traccia": entrata 220 Hz–7 kHz,
   normalizzato con 8/(1−fb²), e tetto (inviluppi che calano col RT60 della coda, coda ≤ 0,7 × deck; lasciato il pad il
   riferimento cala soltanto). Prima: fino a +12 dB sui bassi; ora al massimo ≈ −2…−11 dB. Test con note tenute.
+  Poi (12/12, "più realistico, tipo Pioneer RMX-500"): Freeverb sostituito da una **piastra di Dattorro** (scritta da
+  noi dallo schema del 1997): pre-ritardo 5–50 ms (STANZA), 4 diffusori, anello a due metà con passa-tutto modulati
+  (0,9 Hz, ±16 campioni a 29761 Hz), DAMP = passa-basso nell'anello 12 kHz→1,5 kHz, CODA = decadimento 0,38/0,52/0,70
+  (RT60 ≈ 1,3/2/3,5 s, STANZA ±0,1), uscita da 7 punti per lato. Stesso filtro d'entrata e stesso tetto. Sui brani
+  dell'utente a DRY/WET 50%: Freeverb originale ≈ 0 dB rispetto alla traccia, piastra ≈ −11 dB (100%: ≈ −9 dB).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

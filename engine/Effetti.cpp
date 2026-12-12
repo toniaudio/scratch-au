@@ -10,14 +10,17 @@ namespace {
 constexpr double kMaxRitardo = 4.4;   // secondi (4 battiti fino a ~55 BPM)
 constexpr double kLinea = 4.7;        // la linea è un po' più lunga: c'è la modulazione del dub
 constexpr double kCattura = 10.0;     // secondi di deck tenuti per il ROLL (il pezzo più lungo è 1 battito)
-constexpr float kStanzaMax = 1.5f;    // la STANZA va da 0,5 a 1,5 volte le lunghezze di Freeverb
-constexpr float kCoda[kNumCode] = {0.76f, 0.86f, 0.94f};
+// decadimento dell'anello per coda corta / media / lunga (RT60 ≈ 1,3 · 2 · 3,5 s; la STANZA lo sposta di ±0,1)
+constexpr float kCoda[kNumCode] = {0.38f, 0.52f, 0.70f};
 constexpr int kVitaSecondi = 30;      // dopo lo spegnimento le code si elaborano al massimo per tanto
 
-// Freeverb, accordato a 44,1 kHz: lunghezze in campioni (il canale destro è allargato di 23)
-constexpr int kPettini[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
-constexpr int kPassaTutto[4] = {556, 441, 341, 225};
-constexpr int kAllarga = 23;
+// Piastra di Dattorro: lunghezze in campioni a 29761 Hz
+constexpr double kFsPiastra = 29761.0;
+constexpr int kDiffusori[4] = {142, 107, 379, 277};
+constexpr float kGDiffusori[4] = {0.75f, 0.75f, 0.625f, 0.625f};
+constexpr int kAp1[2] = {672, 908}, kD1[2] = {4453, 4217}, kAp2[2] = {1800, 2656}, kD2[2] = {3720, 3163};
+constexpr int kEscursione = 16;          // modulazione dei primi passa-tutto dell'anello
+constexpr double kGiroAnello = 21589.0;  // somma delle lunghezze dell'anello: il RT60 viene da qui
 
 // Saturazione morbida (approssimazione di tanh): il dub può andare in auto-oscillazione senza esplodere
 inline float satura(float x) {
@@ -67,15 +70,20 @@ void Effetto::prepara(double sampleRate) {
     const int linea = static_cast<int>(kLinea * sampleRate) + 8;
     eco_.prepara(linea);
     dub_.prepara(linea);
-    const double scala = sampleRate / 44100.0;
-    for (int ch = 0; ch < 2; ++ch) {
-        for (int k = 0; k < 8; ++k) {
-            auto& p = pettini_[ch][k];
-            p.base = static_cast<int>(std::max(1.0, (kPettini[k] + ch * kAllarga) * scala));
-            p.b.assign(static_cast<size_t>(p.base * kStanzaMax) + 2, 0.0f);
-        }
-        for (int k = 0; k < 4; ++k)
-            passaTutto_[ch][k].b.assign(static_cast<size_t>(std::max(1.0, (kPassaTutto[k] + ch * kAllarga) * scala)), 0.0f);
+    scalaRev_ = static_cast<float>(sampleRate / kFsPiastra);
+    auto lung = [&](int n) { return std::max(1, static_cast<int>(std::lround(n * scalaRev_))); };
+    preRev_.prepara(static_cast<int>(0.06 * sampleRate) + 2);
+    for (int k = 0; k < 4; ++k) {
+        diffusori_[k].n = lung(kDiffusori[k]);
+        diffusori_[k].r.prepara(diffusori_[k].n);
+    }
+    for (int h = 0; h < 2; ++h) {
+        anelloAp1_[h].n = lung(kAp1[h]);
+        anelloAp1_[h].r.prepara(anelloAp1_[h].n + lung(kEscursione) + 2);
+        anelloAp2_[h].n = lung(kAp2[h]);
+        anelloAp2_[h].r.prepara(anelloAp2_[h].n);
+        anelloD1_[h].prepara(lung(kD1[h]));
+        anelloD2_[h].prepara(lung(kD2[h]));
     }
     const auto cattura = static_cast<size_t>(kCattura * sampleRate);
     catturaL_.assign(cattura, 0.0f);
@@ -133,17 +141,18 @@ void Effetto::svuota(int e) {
         for (auto& f : dubLp_) f.azzera();
         for (auto& f : dubHp_) f.azzera();
     } else {
-        for (auto& c : pettini_)
-            for (auto& p : c) {
-                std::fill(p.b.begin(), p.b.end(), 0.0f);
-                p.memoria = 0.0f;
-                p.i = 0;
-            }
-        for (auto& c : passaTutto_)
-            for (auto& a : c) {
-                std::fill(a.b.begin(), a.b.end(), 0.0f);
-                a.i = 0;
-            }
+        preRev_.azzera();
+        for (auto& d : diffusori_) d.r.azzera();
+        for (int h = 0; h < 2; ++h) {
+            anelloAp1_[h].r.azzera();
+            anelloAp2_[h].r.azzera();
+            anelloD1_[h].azzera();
+            anelloD2_[h].azzera();
+            anelloLp_[h] = 0.0f;
+        }
+        preRitardo_ = -1.0f;
+        modS_ = 0.0;
+        modC_ = 1.0;
         revHp_.azzera();
         revLp_.azzera();
         invTraccia_ = invCoda_ = 0.0f;
@@ -341,37 +350,62 @@ void Effetto::pezzo(float* l, float* r, int n) {
                 }
                 break;
             }
-            default: {  // REVERB
-                stanza_ = 0.5f + p1[kReverb];
-                const float feedback = kCoda[std::clamp(scelta[kReverb].load(std::memory_order_relaxed), 0, kNumCode - 1)];
-                const float smorza = 0.6f * p2[kReverb];
-                int lunghezze[2][8];
-                for (int ch = 0; ch < 2; ++ch)
-                    for (int k = 0; k < 8; ++k)
-                        lunghezze[ch][k] = std::max(1, static_cast<int>(static_cast<float>(pettini_[ch][k].base) * stanza_));
-                // Volume: la potenza di 8 pettini con rumore bianco è 8 / (1 − feedback²): normalizzata, così a DRY/WET
-                // pieno la coda sta sotto la traccia qualunque sia la CODA. Entrata solo 220 Hz…7 kHz: più naturale.
+            default: {  // REVERB (piastra): STANZA = pre-ritardo e un po' di coda, DAMP = quanto si scuriscono le code
                 const float sr = static_cast<float>(sr_);
+                const float decad = std::clamp(
+                    kCoda[std::clamp(scelta[kReverb].load(std::memory_order_relaxed), 0, kNumCode - 1)] + (p1[kReverb] - 0.5f) * 0.2f,
+                    0.2f, 0.85f);
+                const float diff2 = std::clamp(decad + 0.15f, 0.25f, 0.5f);
+                const float smorza = std::exp(-2.0f * kPi * 12000.0f * std::pow(2.0f, -3.0f * p2[kReverb]) / sr);
+                const float preBersaglio = (0.005f + 0.045f * p1[kReverb]) * sr;  // 5…50 ms
+                if (preRitardo_ < 0.0f) preRitardo_ = preBersaglio;
+                const float escursione = static_cast<float>(kEscursione) * scalaRev_;
+                const double passoMod = 2.0 * 3.14159265358979 * 0.9 / sr_;
+                const double cw = std::cos(passoMod), sw = std::sin(passoMod);
+                // entrata solo 220 Hz…8 kHz: niente bassi che rimbombano, più pulito nel mix
                 revHp_.imposta(220.0f, 0.6f, sr);
-                revLp_.imposta(7000.0f, 0.6f, sr);
-                const float entrata = 0.6f / std::sqrt(8.0f / (1.0f - feedback * feedback));
-                // gli inviluppi calano come la coda (RT60 dal pettine medio): una coda normale non viene schiacciata
-                const float rt60 = -3.0f * (1350.0f / 44100.0f) * stanza_ / std::log10(feedback);
+                revLp_.imposta(8000.0f, 0.6f, sr);
+                constexpr float kEntrata = 1.6f, kUscita = 0.6f;
+                // tetto: gli inviluppi calano come la coda (RT60 dell'anello), così una coda normale non viene schiacciata
+                const float rt60 = static_cast<float>(3.0 * kGiroAnello / kFsPiastra) / (-4.0f * std::log10(decad));
                 const float cala = std::exp(-6.9078f / (rt60 * sr));
                 constexpr float kTetto = 0.7f;  // la coda resta almeno 3 dB sotto la traccia
+                const auto fine = [](const Ritardo& r) { return static_cast<int>(r.b.size()) - 2; };  // = la sua lunghezza
+                const auto T = [&](const Ritardo& r, int k) { return r.leggi(std::max(1, static_cast<int>(k * scalaRev_))); };
                 for (int i = 0; i < n; ++i) {
                     m = verso(m, bersaglio, kRampa_);
                     wet = verso(wet, w[kReverb], kRampa_);
+                    preRitardo_ = verso(preRitardo_, preBersaglio, kTempo_);
                     float lp, hp, x, scarto;
                     revHp_.processa(0.5f * (l[i] + r[i]), lp, hp);
                     revLp_.processa(hp, x, scarto);
-                    const float in = x * entrata * m;
-                    float out[2] = {0.0f, 0.0f};
-                    for (int ch = 0; ch < 2; ++ch) {
-                        for (int k = 0; k < 8; ++k) out[ch] += pettini_[ch][k].processa(in, lunghezze[ch][k], feedback, smorza);
-                        for (auto& a : passaTutto_[ch]) out[ch] = a.processa(out[ch]);
+                    preRev_.scrivi(x * kEntrata * m);
+                    float d = preRev_.leggiF(preRitardo_);
+                    for (int k = 0; k < 4; ++k) d = diffusori_[k].passa(d, diffusori_[k].r.leggi(diffusori_[k].n), kGDiffusori[k]);
+                    // oscillatore in quadratura: le due metà modulate in modo diverso
+                    const double s2 = modS_ * cw + modC_ * sw, c2 = modC_ * cw - modS_ * sw;
+                    modS_ = s2;
+                    modC_ = c2;
+                    const float mod[2] = {static_cast<float>(modS_), static_cast<float>(modC_)};
+                    // ogni metà riceve l'entrata più la fine dell'altra metà
+                    const float entra[2] = {d + decad * anelloD2_[1].leggi(fine(anelloD2_[1])),
+                                            d + decad * anelloD2_[0].leggi(fine(anelloD2_[0]))};
+                    for (int h = 0; h < 2; ++h) {
+                        auto& ap1 = anelloAp1_[h];
+                        const float a = ap1.passa(entra[h], ap1.r.leggiF(static_cast<float>(ap1.n) + escursione * mod[h]), -0.7f);
+                        const float dl = anelloD1_[h].leggi(fine(anelloD1_[h]));
+                        anelloD1_[h].scrivi(a);
+                        anelloLp_[h] = dl + (anelloLp_[h] - dl) * smorza;
+                        auto& ap2 = anelloAp2_[h];
+                        anelloD2_[h].scrivi(ap2.passa(anelloLp_[h] * decad, ap2.r.leggi(ap2.n), diff2));
                     }
-                    const float cl = out[0] * wet, cr = out[1] * wet;
+                    const float yl = kUscita * (T(anelloD1_[1], 266) + T(anelloD1_[1], 2974) - T(anelloAp2_[1].r, 1913) +
+                                                T(anelloD2_[1], 1996) - T(anelloD1_[0], 1990) - T(anelloAp2_[0].r, 187) -
+                                                T(anelloD2_[0], 1066));
+                    const float yr = kUscita * (T(anelloD1_[0], 353) + T(anelloD1_[0], 3627) - T(anelloAp2_[0].r, 1228) +
+                                                T(anelloD2_[0], 2673) - T(anelloD1_[1], 2111) - T(anelloAp2_[1].r, 335) -
+                                                T(anelloD2_[1], 121));
+                    const float cl = yl * wet, cr = yr * wet;
                     // tetto: la traccia è il deck mentre il reverb è acceso; lasciato il pad il riferimento cala solo
                     // come la coda (un break dopo non la schiaccia a scatti)
                     invTraccia_ = bersaglio > 0.0f ? std::max(std::max(std::fabs(l[i]), std::fabs(r[i])), invTraccia_ * cala)
@@ -381,8 +415,12 @@ void Effetto::pezzo(float* l, float* r, int n) {
                     tettoRev_ = verso(tettoRev_, tetto, tetto < tettoRev_ ? kAttaccoTetto_ : kRilascioTetto_);
                     wL_[i] += cl * tettoRev_;
                     wR_[i] += cr * tettoRev_;
-                    picco = std::max(picco, std::fabs(out[0]) + std::fabs(out[1]));
+                    picco = std::max(picco, std::fabs(yl) + std::fabs(yr));
                 }
+                // l'oscillatore resta sul cerchio (gli arrotondamenti lo farebbero crescere o calare piano piano)
+                const double raggio = std::sqrt(modS_ * modS_ + modC_ * modC_);
+                modS_ /= raggio;
+                modC_ /= raggio;
                 break;
             }
         }

@@ -5,6 +5,7 @@
 // Le regolazioni sono atomiche; render() gira nel thread audio e non alloca.
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <vector>
@@ -69,30 +70,44 @@ private:
         }
     };
 
-    // Riverbero tipo "Freeverb" (Jezar, pubblico dominio): 8 filtri a pettine + 4 passa-tutto per canale.
-    // La memoria è allocata per la stanza più grande; la STANZA sceglie quanta usarne.
-    struct Pettine {
+    // Riverbero "a piastra" (struttura pubblicata da J. Dattorro, 1997): pre-ritardo, 4 diffusori, poi un anello di due
+    // metà con passa-tutto modulati (la coda non suona metallica), smorzamento, e l'uscita presa in 7 punti per lato
+    // (stereo largo e denso).
+    struct Ritardo {
         std::vector<float> b;
-        int base = 1;  // lunghezza a stanza "normale"
-        int i = 0;
-        float memoria = 0.0f;
-        float processa(float x, int lunghezza, float feedback, float smorza) {
-            if (i >= lunghezza) i = 0;
-            const float y = b[static_cast<size_t>(i)];
-            memoria = y * (1.0f - smorza) + memoria * smorza;
-            b[static_cast<size_t>(i)] = x + memoria * feedback;
-            ++i;
-            return y;
+        int w = 0;
+        void prepara(int massimo) {
+            b.assign(static_cast<size_t>(std::max(1, massimo)) + 2, 0.0f);
+            w = 0;
+        }
+        void azzera() {
+            std::fill(b.begin(), b.end(), 0.0f);
+            w = 0;
+        }
+        // il campione scritto k campioni fa (1 = l'ultimo)
+        float leggi(int k) const {
+            int i = w - k;
+            if (i < 0) i += static_cast<int>(b.size());
+            return b[static_cast<size_t>(i)];
+        }
+        float leggiF(float k) const {
+            const int i = static_cast<int>(k);
+            const float f = k - static_cast<float>(i);
+            const float a = leggi(i);
+            return a + (leggi(i + 1) - a) * f;
+        }
+        void scrivi(float x) {
+            b[static_cast<size_t>(w)] = x;
+            if (++w >= static_cast<int>(b.size())) w = 0;
         }
     };
-    struct PassaTutto {
-        std::vector<float> b;
-        int i = 0;
-        float processa(float x) {
-            const float y = b[static_cast<size_t>(i)];
-            b[static_cast<size_t>(i)] = x + y * 0.5f;
-            if (++i >= static_cast<int>(b.size())) i = 0;
-            return y - x;
+    struct Diffusore {  // passa-tutto di Schroeder: `d` è l'uscita della sua linea (ritardo n, o modulato)
+        Ritardo r;
+        int n = 1;
+        float passa(float x, float d, float g) {
+            const float v = x + g * d;
+            r.scrivi(v);
+            return d - g * v;
         }
     };
 
@@ -116,9 +131,14 @@ private:
     FiltroSVF dubLp_[2], dubHp_[2];
     double faseWow_ = 0.0;
     // REVERB
-    Pettine pettini_[2][8];
-    PassaTutto passaTutto_[2][4];
-    float stanza_ = 1.0f;
+    Ritardo preRev_;
+    Diffusore diffusori_[4];
+    Diffusore anelloAp1_[2], anelloAp2_[2];  // [0] = metà sinistra, [1] = destra
+    Ritardo anelloD1_[2], anelloD2_[2];
+    float anelloLp_[2] = {0.0f, 0.0f};
+    float preRitardo_ = -1.0f;               // campioni, lisciato (< 0 = da impostare)
+    double modS_ = 0.0, modC_ = 1.0;         // oscillatore della modulazione (~1 Hz)
+    float scalaRev_ = 1.0f;                  // frequenza / 29761 Hz (quella delle lunghezze originali)
     // entrata filtrata (niente bassi che rimbombano, niente alti metallici) e tetto: la coda resta sotto la traccia (salvo i 3 ms dell'attacco)
     FiltroSVF revHp_, revLp_;
     float invTraccia_ = 0.0f, invCoda_ = 0.0f, tettoRev_ = 1.0f;
