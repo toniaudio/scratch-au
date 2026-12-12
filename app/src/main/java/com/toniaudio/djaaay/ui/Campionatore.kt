@@ -3,6 +3,7 @@ package com.toniaudio.djaaay.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -255,7 +256,7 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
                     detectTapGestures { o -> sposta(o.x, size.width.toFloat(), scegli = true, salva = true) }
                 }
                 .pointerInput(i) {
-                    androidx.compose.foundation.gestures.detectDragGestures(
+                    detectDragGestures(
                         onDragStart = { o -> sposta(o.x, size.width.toFloat(), scegli = true, salva = false) },
                         onDragEnd = { c.campioneTaglio(i, pad.inizio, pad.fine) },
                         onDragCancel = { c.campioneTaglio(i, pad.inizio, pad.fine) },
