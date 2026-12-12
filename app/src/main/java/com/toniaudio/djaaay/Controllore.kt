@@ -38,7 +38,6 @@ interface Piattaforma {
     fun avviaRec(): String?
     fun fermaRec()
     fun impostaBuffer(multiplo: Int)
-    fun impostaCondivisa(condivisa: Boolean)
     /** Collegamento USB diretto con la scheda `nome` (o la prima): [esito] = "" in funzione, altrimenti il problema. */
     fun apriUsbDiretto(nome: String, esito: (String) -> Unit)
     fun chiudiUsbDiretto()
@@ -1065,7 +1064,7 @@ class Controllore(
     }
 
     /** Configurazione guidata (X-Session Pro, o completa per controller come lo Zomo MC-1000): un controllo alla volta. */
-    fun proceduraInizia(procedura: List<Pair<AzioneMidi, Int>> = PROCEDURA_XSESSION) {
+    fun proceduraInizia(procedura: List<Pair<AzioneMidi, Int>>) {
         stato.opzioniAperte = false
         stato.midi.learn = false
         assegnatiProcedura.clear()
@@ -1724,24 +1723,12 @@ class Controllore(
     }
 
     fun aggiornaDiagnostica() {
-        // le schede che Android vede adesso (per capire i problemi con le schede USB)
-        val uscite = piattaforma.schedeUscita().joinToString { "${it.nome} (n. ${it.id}, ${it.canali} canali)" }
-        val ingressi = piattaforma.schedeIngresso().joinToString { "${it.nome} (n. ${it.id}, ${it.canali} canali)" }
-        val permesso = if (piattaforma.haPermessoIngresso()) "sì" else "no"
-        stato.diagnostica = piattaforma.diagnostica() +
-            "\n\nSCHEDE VISTE\nUscite USB: ${uscite.ifEmpty { "nessuna" }}\nIngressi: ${ingressi.ifEmpty { "nessuno" }}" +
-            "\nPermesso ingresso: $permesso"
+        stato.diagnostica = piattaforma.diagnostica()
     }
 
     fun impostaBuffer(multiplo: Int) {
         stato.opzioni.buffer = multiplo
         piattaforma.impostaBuffer(multiplo)
-        salvaOpzioni()
-    }
-
-    fun impostaCondivisa(condivisa: Boolean) {
-        stato.opzioni.condivisa = condivisa
-        piattaforma.impostaCondivisa(condivisa)
         salvaOpzioni()
     }
 
@@ -1774,7 +1761,7 @@ class Controllore(
             // il quinto valore era "scratch sulla waveform" (tolto): resta il posto, così le opzioni salvate si rileggono
             listOf(o.frizione, o.avvio, o.frenata, o.sensibilita, 0f, o.escursione.toFloat(),
                 o.buffer.toFloat(), stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
-                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, if (o.condivisa) 1f else 0f, if (o.usbDiretto) 1f else 0f).joinToString(","),
+                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, 0f /* v[12]: ex modo compatibile */, if (o.usbDiretto) 1f else 0f).joinToString(","),
         )
     }
 
@@ -1795,7 +1782,6 @@ class Controllore(
             o.cuffie = v[10] > 0.5f
         }
         if (v.size >= 12) o.mixerEsterno = v[11] > 0.5f
-        if (v.size >= 13) o.condivisa = v[12] > 0.5f
         if (v.size >= 14) o.usbDiretto = v[13] > 0.5f
     }
 }

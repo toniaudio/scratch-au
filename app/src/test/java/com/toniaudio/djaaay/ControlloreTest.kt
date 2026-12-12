@@ -103,7 +103,6 @@ class ControlloreTest {
         for (k in 1 until b.size) b[k] = b[k - 1] + 0.5 + 0.01 * k
         deck.battiti = b
         assertEquals(12.5, deck.battutaA(deck.tempoDellaBattuta(12.5)), 1e-9)
-        assertEquals(b[21] - b[20], deck.battitoA(b[20] + 0.1), 1e-9)
         // premuto un attimo prima della battuta 20: il loop parte da lì e dura 4 battute vere
         deck.posizione = b[20] - 0.03
         c.loopTocco(0)
@@ -472,7 +471,7 @@ class ControlloreTest {
 
     @Test
     fun proceduraGuidataUnControlloAllaVolta() {
-        c.proceduraInizia()
+        c.proceduraInizia(listOf(AzioneMidi.CROSSFADER to 0, AzioneMidi.VOLUME to 0, AzioneMidi.GAIN to 0, AzioneMidi.ALTI to 0))
         assertEquals(AzioneMidi.CROSSFADER to 0, stato.midi.bersaglio)
         cc(0, 8, 60)
         cc(0, 8, 61)  // il crossfader si sta ancora muovendo: non va al passo dopo

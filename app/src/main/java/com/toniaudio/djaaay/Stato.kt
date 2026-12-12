@@ -187,14 +187,6 @@ class StatoDeck(val indice: Int) {
         return b[i] + (x - i) * (b[i + 1] - b[i])
     }
 
-    /** Durata della battuta in corso alla posizione `t` (secondi del brano; 120 BPM se il tempo non è noto). */
-    fun battitoA(t: Double): Double {
-        if (battiti == null) return periodoFisso
-        val x = battutaA(t)
-        val i = kotlin.math.floor(x)
-        return tempoDellaBattuta(i + 1) - tempoDellaBattuta(i)
-    }
-
     /**
      * Durata di una battuta dove si trova la puntina (secondi del brano), in media su 16 battute come nel motore:
      * il BPM mostrato e il tempo degli effetti non ballano con le piccole imprecisioni delle singole battute.
@@ -264,7 +256,6 @@ class Opzioni {
     var escursione by mutableIntStateOf(8)  // pitch ±8, ±16, ±50 %
     var buffer by mutableIntStateOf(2)
     var usbDiretto by mutableStateOf(false)  // collegamento USB diretto (la scheda senza Android)
-    var condivisa by mutableStateOf(false)  // uscita in condiviso (niente MMAP esclusivo): più ritardo, più compatibile
     var unDeck by mutableStateOf(false)   // One Deck: deck A + campionatore al posto del deck B
     var cuffie by mutableStateOf(false)   // scheda a 4 uscite in uso (scelta salvata): pre-ascolto o mixer esterno
     var mixerEsterno by mutableStateOf(false)  // uscite 3-4: deck B (mixer esterno) invece delle cuffie

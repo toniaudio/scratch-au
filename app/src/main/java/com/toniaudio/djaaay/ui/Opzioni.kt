@@ -135,8 +135,6 @@ private fun SchedaGenerale(app: StatoApp, c: Controllore) {
                     colors = SwitchDefaults.colors(checkedTrackColor = Colori.Verde, checkedThumbColor = Color.White, uncheckedTrackColor = Colori.Linea),
                 )
             }
-            Titolo("REGISTRAZIONE")
-            Riga("REC", "il tasto REC sotto il master registra il mix in Musica/DVS") {}
         }
     }
 }
@@ -166,14 +164,6 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
             Text(
                 "Diretto = la scheda USB la usa solo DVS, senza Android: per quando Android non vede i suoi ingressi. " +
                     "Spegnendolo, se la scheda non suona staccala e ricollegala.",
-                color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
-            )
-            RigaScelta("Modo", listOf("VELOCE", "COMPATIBILE"), if (app.opzioni.condivisa) 1 else 0) {
-                c.impostaCondivisa(it == 1)
-            }
-            Text(
-                "Veloce = la scheda solo per DVS (MMAP esclusivo). Compatibile = condivisa con Android: più ritardo, " +
-                    "ma su alcuni telefoni serve per vedere gli ingressi della scheda.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )
             Titolo("MIXER")
@@ -248,15 +238,6 @@ private fun PreAscolto(app: StatoApp, c: Controllore) {
 }
 
 @Composable
-private fun InArrivo(titolo: String, testo: String) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text(titolo, color = Colori.Testo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(testo, color = Colori.Spento, fontSize = 11.sp)
-    }
-}
-
-@Composable
 private fun Titolo(testo: String) {
     Etichetta(testo, Colori.Neutro, 9.sp, Modifier.padding(top = 9.dp, bottom = 3.dp))
 }
@@ -304,7 +285,7 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Titolo("CONTROLLER")
-            Riga(midi.dispositivo ?: "Nessun controller", if (midi.dispositivo != null) "collegato via USB" else "collega l'X-Session Pro con il cavo USB (adattatore USB-C)") {
+            Riga(midi.dispositivo ?: "Nessun controller", if (midi.dispositivo != null) "collegato via USB" else "collega il controller con il cavo USB (adattatore USB-C)") {
                 if (midi.dispositivo != null) {
                     Row(
                         Modifier.background(Colori.Verde.copy(alpha = 0.15f), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
@@ -317,13 +298,10 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                 }
             }
             if (midi.ultimo.isNotEmpty()) Text("ultimo messaggio: ${midi.ultimo}", color = Colori.Spento, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-            Riga("Configurazione guidata", "X-Session Pro: muovi un controllo alla volta (2 minuti)") {
-                PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia() }
-            }
             Riga("Zomo MC-1000: mappatura pronta", "funzioni e luci già decise: tocchi ogni controllo una volta, nell'ordine (47 passi)") {
                 PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia(PROCEDURA_ZOMO) }
             }
-            Riga("Configurazione completa", "Zomo MC-1000 o altri: tutti i comandi dei 2 deck, jog e LED (salta quello che non c'è)") {
+            Riga("Configurazione completa", "qualsiasi controller (X-Session Pro, Zomo…): tutti i comandi dei 2 deck, jog e LED (salta quello che non c'è)") {
                 PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia(PROCEDURA_COMPLETA) }
             }
             Riga("Assegna comandi", "LEARN: tocchi un comando dell'app e muovi quello del controller") {

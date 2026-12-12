@@ -183,33 +183,6 @@ class LettoreMidi(private val controller: String = "") {
 }
 
 /**
- * Configurazione guidata per l'M-Audio X-Session Pro: si muove un controllo alla volta.
- * (Il manuale con i numeri CC non è disponibile qui: così la mappa viene giusta anche se il controller è stato
- * riprogrammato.) Ogni passo si può saltare.
- */
-val PROCEDURA_XSESSION: List<Pair<AzioneMidi, Int>> = buildList {
-    add(AzioneMidi.CROSSFADER to 0)
-    for (d in 0..1) {
-        add(AzioneMidi.VOLUME to d)
-        add(AzioneMidi.GAIN to d)
-        add(AzioneMidi.ALTI to d)
-        add(AzioneMidi.MEDI to d)
-        add(AzioneMidi.BASSI to d)
-        add(AzioneMidi.FILTRO to d)
-        add(AzioneMidi.PITCH to d)
-        add(AzioneMidi.PLAY to d)
-        add(AzioneMidi.CUE to d)
-        add(AzioneMidi.SYNC to d)
-        add(AzioneMidi.HOT_CUE_1 to d)
-        add(AzioneMidi.HOT_CUE_2 to d)
-        add(AzioneMidi.LOOP to d)
-        add(AzioneMidi.FX_ON to d)
-        add(AzioneMidi.FX_DRY_WET to d)
-    }
-    add(AzioneMidi.MASTER to 0)
-}
-
-/**
  * Configurazione guidata completa (es. Zomo MC-1000): tutti i comandi dei due deck e del mixer, uno alla volta.
  * Quello che il controller non ha si salta. I LED dei tasti si accendono mandando al controller lo stesso
  * messaggio del tasto (127 acceso, 0 spento), come fa la maggior parte dei controller DJ.

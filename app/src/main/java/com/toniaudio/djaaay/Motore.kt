@@ -9,8 +9,6 @@ object Motore {
     /** Apre l'audio (se è già aperto non fa niente, la musica non si interrompe). */
     external fun avvia(): Boolean
     external fun ferma()
-    external fun sampleRate(): Int
-    external fun tonoProva(acceso: Boolean)
 
     /** KEY: con il keylock acceso cambiando il pitch cambia solo la velocità, non il tono. deck 0 = A, 1 = B. */
     external fun keylock(deck: Int, acceso: Boolean)
@@ -19,7 +17,6 @@ object Motore {
 
     /** Buffer = multiplo × burst del dispositivo: più piccolo = meno ritardo, più grande = più stabile. */
     external fun impostaBuffer(multiplo: Int)
-    external fun impostaCondivisa(condivisa: Boolean)
     /** Collegamento USB diretto: la scheda la gestisce l'app (fd e descrittori della UsbDeviceConnection). "" = in funzione */
     external fun usbDirettoApri(fd: Int, descrittori: ByteArray): String
     external fun usbDirettoChiudi()

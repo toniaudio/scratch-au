@@ -119,15 +119,11 @@ public:
 private:
     bool apriSenzaLock() {
         chiudiSenzaLock();
-        // compatibile = niente MMAP nemmeno condiviso (vale per tutto il processo, anche l'ingresso DVS): sul Pixel
-        // "condiviso" usava ancora MMAP
-        const int32_t mmap = oboe::OboeExtensions::setMMapEnabled(!condivisa_);
-        if (condivisa_) registro().scrivi("USCITA MMAP spento: %s", mmap == 0 ? "ok" : "non concesso da Android");
         oboe::AudioStreamBuilder b;
         b.setDirection(oboe::Direction::Output)
             ->setAudioApi(oboe::AudioApi::AAudio)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-            ->setSharingMode(condivisa_ ? oboe::SharingMode::Shared : oboe::SharingMode::Exclusive)
+            ->setSharingMode(oboe::SharingMode::Exclusive)
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(canali_)  // frequenza non impostata: quella nativa (48 kHz), niente conversione
             ->setChannelConversionAllowed(canali_ == 2)  // a 4 canali servono proprio 4 uscite vere
@@ -259,15 +255,6 @@ public:
         multiploRichiesto_.store(multiplo_);
     }
 
-    // Opzioni › Audio › Modo: condiviso = niente MMAP esclusivo (su alcuni telefoni l'esclusivo nasconde gli ingressi)
-    void impostaCondivisa(bool condivisa) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (condivisa == condivisa_) return;
-        condivisa_ = condivisa;
-        registro().scrivi("USCITA modo %s", condivisa ? "condiviso" : "esclusivo");
-        if (stream_) apriSenzaLock();  // chiude e riapre (stessi canali e scheda)
-    }
-
     std::string diagnostica() {
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto& d : motore.deck) d.raccogliTracceVecchie();  // libera i brani sostituiti
@@ -315,31 +302,6 @@ public:
         return std::string(testo) + "\n\nREGISTRO\n" + registro().testo();
     }
 
-    // Brano di prova: 8 secondi di La a 440 Hz nel deck A, in loop (8 s = numero intero di periodi, niente salti)
-    void tonoProva(bool acceso) {
-        if (!tonoCaricato_) {
-            auto* t = new djaaay::Traccia();
-            t->sampleRate = 44100.0;
-            const int64_t n = 8 * 44100;
-            std::vector<int16_t> pcm(static_cast<size_t>(n) * 2);
-            for (int64_t i = 0; i < n; ++i) {
-                const auto v = static_cast<int16_t>(std::lround(12000.0 * std::sin(2.0 * M_PI * 440.0 * i / 44100.0)));
-                pcm[static_cast<size_t>(i) * 2] = pcm[static_cast<size_t>(i) * 2 + 1] = v;
-            }
-            t->aggiungi(pcm.data(), n, 2);
-            motore.deck[0].carica(t);
-            djaaay::ComandoDeck loop;
-            loop.tipo = djaaay::ComandoDeck::Loop;
-            loop.a = 0.0;
-            loop.b = 8.0;
-            motore.deck[0].invia(loop);
-            tonoCaricato_ = true;
-        }
-        djaaay::ComandoDeck play;
-        play.tipo = djaaay::ComandoDeck::Play;
-        play.a = acceso ? 1.0 : 0.0;
-        motore.deck[0].invia(play);
-    }
 
     bool avviaRegistrazione(int fd) {
         const int sr = sampleRate();
@@ -443,7 +405,6 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
     int multiplo_ = 2;
-    bool condivisa_ = false;
     std::atomic<int> multiploRichiesto_{2};
     int multiploApplicato_ = -1;  // solo thread audio (e apertura, a flusso fermo)
     std::unique_ptr<oboe::LatencyTuner> tuner_;
@@ -451,7 +412,6 @@ private:
     int canali_ = 2;    // 4 = pre-ascolto sulla scheda (master 1-2, cuffie 3-4)
     int deviceId_ = 0;  // 0 = uscita scelta da Android
     std::atomic<int> canaliAperti_{2};
-    bool tonoCaricato_ = false;
     std::atomic<float> caricoUltimo_{0.0f};
     std::atomic<float> caricoPicco_{0.0f};
     djaaay::Anticipo anticipo_;
@@ -659,14 +619,6 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_ferma(JNIEnv*, jobject) 
     uscita()->chiudi();
 }
 
-JNIEXPORT jint JNICALL Java_com_toniaudio_djaaay_Motore_sampleRate(JNIEnv*, jobject) {
-    return uscita()->sampleRate();
-}
-
-JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_tonoProva(JNIEnv*, jobject, jboolean acceso) {
-    uscita()->tonoProva(acceso == JNI_TRUE);
-}
-
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_keylock(JNIEnv*, jobject, jint deck, jboolean acceso) {
     if (deck >= 0 && deck < 2) uscita()->motore.deck[deck].keylock.store(acceso == JNI_TRUE);
 }
@@ -677,10 +629,6 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_pitch(JNIEnv*, jobject, 
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaBuffer(JNIEnv*, jobject, jint multiplo) {
     uscita()->impostaBuffer(multiplo);
-}
-
-JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaCondivisa(JNIEnv*, jobject, jboolean condivisa) {
-    uscita()->impostaCondivisa(condivisa);
 }
 
 JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_diagnostica(JNIEnv* env, jobject) {
