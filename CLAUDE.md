@@ -380,6 +380,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   mai dal thread audio) in coda a Opzioni › Audio › DIAGNOSTICA, con tasto **COPIA** (da incollare in chat). Uscita
   stereo (mixer interno) aperta sulla scheda USB scelta (`apriStereo`, `uscitaStereo`; prima: dove decideva Android);
   esclusiva che non si apre → condivisa. Flow 8 vista anche come MIDI: normale, nessun problema. In attesa del registro.
+  Registro dell'utente: la Flow 8 si scollega e ricollega (numero di dispositivo nuovo) ~1 s dopo l'apertura
+  dell'ingresso, con l'uscita in esclusivo (MMAP); la riapertura dell'ingresso finiva sul microfono del telefono (id 21).
+  Ora: con il DVS l'uscita passa in condiviso (`Uscita::usaCondivisa`, resta così fino al riavvio dell'app) e
+  l'ingresso aperto su un dispositivo diverso da quello chiesto si rifiuta ("la scheda non c'è più").
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la
