@@ -266,6 +266,8 @@ class Opzioni {
     var unDeck by mutableStateOf(false)   // One Deck: deck A + campionatore al posto del deck B
     var cuffie by mutableStateOf(false)   // scheda a 4 uscite in uso (scelta salvata): pre-ascolto o mixer esterno
     var mixerEsterno by mutableStateOf(false)  // uscite 3-4: deck B (mixer esterno) invece delle cuffie
+    var schedaUscita by mutableStateOf<String?>(null)  // nome della scheda a 4 uscite scelta (null = la prima)
+    var schedeUscita by mutableStateOf<List<SchedaAudio>>(emptyList())  // quelle collegate (non salvate)
 }
 
 /** Modi dei pad del campionatore (stesso ordine di ModoPad in engine/Campionatore.h). */

@@ -855,6 +855,23 @@ class ControlloreTest {
     }
 
     @Test
+    fun sceltaDellaSchedaDelleUscite() {
+        // mixer e controller con scheda a 4 uscite: si usa quella scelta, anche dopo il riavvio
+        piattaforma.schedeUscita = listOf(SchedaAudio(5, "Zomo MC-1000", 4, true), SchedaAudio(9, "DJ-Tech X10", 4, true))
+        c.mixerEsterno(true)
+        assertEquals(true to 5, piattaforma.cuffie)  // senza scelta la prima
+        c.dvsAggiornaSchede()
+        assertEquals(2, stato.opzioni.schedeUscita.size)
+        c.scegliSchedaUscita(stato.opzioni.schedeUscita[1])
+        assertEquals(true to 9, piattaforma.cuffie)
+        assertTrue(stato.cuffieAttive)
+        val altro = StatoApp()
+        Controllore(altro, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals("DJ-Tech X10", altro.opzioni.schedaUscita)
+        assertEquals(true to 9, piattaforma.cuffie)
+    }
+
+    @Test
     fun mixerEsternoSullaSchedaA4Uscite() {
         c.mixerEsterno(true)
         assertEquals(1f, ponte.mixer[ParMixer.ESTERNO to 0])

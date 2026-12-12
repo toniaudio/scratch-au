@@ -85,6 +85,7 @@ class Controllore(
         caricaMidi()
         caricaMappature()
         caricaDvs()
+        stato.opzioni.schedaUscita = piattaforma.leggiPreferenza("uscitaScheda")
         applicaDvs()
         caricaCampionatore()
         if (stato.opzioni.cuffie) attivaCuffie(true, silenzioso = true)
@@ -1188,6 +1189,7 @@ class Controllore(
     fun dvsAggiornaSchede() {
         // pre-ascolto scelto ma senza scheda: appena ne arriva una si riprova
         if (stato.opzioni.cuffie && !stato.cuffieAttive) attivaCuffie(true, silenzioso = true)
+        stato.opzioni.schedeUscita = piattaforma.schedeUscita()
         val dvs = stato.dvs
         dvs.schede = if (piattaforma.haPermessoIngresso()) piattaforma.schedeIngresso() else emptyList()
         val s = dvs.scheda
@@ -1364,6 +1366,17 @@ class Controllore(
         }
     }
 
+    /** Scheda a 4 uscite da usare (con più schede collegate): si riapre subito se è già in uso. */
+    fun scegliSchedaUscita(s: SchedaAudio) {
+        stato.opzioni.schedaUscita = s.nome
+        piattaforma.salvaPreferenza("uscitaScheda", s.nome)
+        if (stato.cuffieAttive) {
+            piattaforma.apriCuffie(false, 0)
+            stato.cuffieAttive = false
+            attivaCuffie(true)
+        }
+    }
+
     /** Scheda a 4 uscite: master sulle 1-2 e cuffie sulle 3-4, o (mixer esterno) deck A sulle 1-2 e deck B sulle 3-4. */
     fun attivaCuffie(acceso: Boolean, silenzioso: Boolean = false) {
         if (!acceso) {
@@ -1374,7 +1387,9 @@ class Controllore(
         }
         stato.opzioni.cuffie = true
         salvaOpzioni()
-        val scheda = piattaforma.schedeUscita().firstOrNull()
+        val schede = piattaforma.schedeUscita()
+        // quella scelta nelle opzioni (es. il mixer, non il controller); se non c'è, la prima
+        val scheda = schede.firstOrNull { it.nome == stato.opzioni.schedaUscita } ?: schede.firstOrNull()
         if (scheda == null) {
             if (!silenzioso) mostra("${nomeScheda()}: collega una scheda audio USB con 4 uscite")
             return

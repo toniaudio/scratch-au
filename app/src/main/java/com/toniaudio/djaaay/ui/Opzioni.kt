@@ -140,6 +140,7 @@ private fun SchedaGenerale(app: StatoApp, c: Controllore) {
 
 @Composable
 private fun SchedaAudio(app: StatoApp, c: Controllore) {
+    LaunchedEffect(Unit) { c.dvsAggiornaSchede() }
     LaunchedEffect(Unit) {
         while (true) {
             c.aggiornaDiagnostica()
@@ -158,6 +159,12 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
             )
             Titolo("MIXER")
             RigaScelta("Mixer", listOf("INTERNO", "ESTERNO"), if (app.opzioni.mixerEsterno) 1 else 0) { c.mixerEsterno(it == 1) }
+            val schede = app.opzioni.schedeUscita
+            if (schede.size > 1) {
+                // più schede a 4 uscite (es. mixer e controller): si sceglie quale usare
+                val scelta = schede.indexOfFirst { it.nome == app.opzioni.schedaUscita }.coerceAtLeast(0)
+                RigaScelta("Scheda", schede.map { it.nome.take(12) }, scelta, larghezzaVoce = 90.dp) { c.scegliSchedaUscita(schede[it]) }
+            }
             Text(
                 if (app.mixerEsternoAttivo) "Attivo: deck A sulle uscite 1–2, deck B sulle 3–4. Mixa sul tuo mixer."
                 else if (app.opzioni.mixerEsterno) "Collega una scheda audio USB con 4 uscite: deck A su 1–2, deck B su 3–4."

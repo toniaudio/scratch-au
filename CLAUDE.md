@@ -297,6 +297,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   · FX) e al centro della vista DECK solo viste + meter A/B (`CentroEsterno`). Il MIDI di quei comandi arriva al
   motore ma non si sente.
   Tornando a INTERNO si chiude l'uscita a 4 canali (anche il pre-ascolto).
+  Più schede a 4 uscite (12/12, es. mixer DJ-Tech X10 + Zomo MC-1000 che ha la sua scheda): Opzioni › Audio › riga
+  **Scheda** (compare con 2+ schede), `Opzioni.schedaUscita` = nome, preferenza "uscitaScheda"; se manca, la prima.
 - **FX: barra e riverbero** (12/12, richiesta dell'utente): la riga in basso di ogni effetto (tempo, coda, lunghezza)
   è una barra lineare a scatti (`BarraVoci` in PannelloFx.kt, tocco o trascinamento) + MIDI `FX_TEMPO` (potenziometro:
   corsa divisa in parti uguali). Riverbero "naturale e leggero, mai più forte della traccia": entrata 220 Hz–7 kHz (poi 300 Hz–7 kHz),
