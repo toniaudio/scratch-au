@@ -231,7 +231,61 @@ public:
     // 1 = 3-4, …), `giradischi2` = coppia del giradischi 2 (< 0 = nessuno). Restituisce "" se va, altrimenti il problema.
     std::string apri(int deviceId, int canali, int a, int giradischi2) {
         std::lock_guard<std::mutex> lock(mutex_);
+        riaperture_ = 0;
+        errore_ = "";
+        return apriSenzaLock(deviceId, canali, a, giradischi2);
+    }
+
+    void chiudi() {
+        std::lock_guard<std::mutex> lock(mutex_);
         chiudiSenzaLock();
+    }
+
+    bool aperto() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return stream_ != nullptr;
+    }
+
+    // perché l'ingresso si è chiuso da solo ("" = non si è chiuso da solo)
+    std::string errore() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return errore_;
+    }
+
+    oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* dati, int32_t frame) override {
+        djaaay::Motore& m = uscita()->motore;
+        m.ingresso[0].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), primo_);
+        if (secondo_ >= 0) m.ingresso[1].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), secondo_);
+        return oboe::DataCallbackResult::Continue;
+    }
+
+    // L'ingresso si è chiuso da solo. Spesso la scheda USB si "stacca" solo per un attimo: Android la riconfigura
+    // quando si apre l'ingresso o cambia l'uscita. Allora si riapre uguale (al massimo 3 volte di fila; il conto
+    // riparte se è andato per 10 s); se non si riapre, l'app lo vede dallo stato e lo dice col motivo.
+    void onErrorAfterClose(oboe::AudioStream* chiuso, oboe::Result r) override {
+        // se l'app sta già chiudendo (mutex occupato) non serve fare niente: e si evita di aspettarsi a vicenda
+        std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
+        if (!lock.owns_lock() || stream_.get() != chiuso) return;
+        stream_.reset();
+        errore_ = oboe::convertToText(r);
+        __android_log_print(ANDROID_LOG_WARN, kTag, "ingresso DVS chiuso: %s", errore_.c_str());
+        const auto adesso = std::chrono::steady_clock::now();
+        if (adesso - ultimaRiapertura_ > std::chrono::seconds(10)) riaperture_ = 0;
+        if (r != oboe::Result::ErrorDisconnected || riaperture_ >= 3) return;
+        ++riaperture_;
+        ultimaRiapertura_ = adesso;
+        const std::string e = apriSenzaLock(deviceId_, canali_, coppiaA_, coppiaB_);
+        if (e.empty()) errore_ = "";
+        else errore_ += ", riapertura: " + e;
+    }
+
+private:
+    std::string apriSenzaLock(int deviceId, int canali, int a, int giradischi2) {
+        chiudiSenzaLock();
+        deviceId_ = deviceId;
+        canali_ = canali;
+        coppiaA_ = a;
+        coppiaB_ = giradischi2;
         const int sr = uscita()->sampleRate();
         if (sr <= 0) return "l'audio di uscita non è attivo";
         a = std::max(0, a);
@@ -242,7 +296,8 @@ public:
         const int servono = std::max(primo_, secondo_) + 2;
         // tentativi: esclusivo con tutti gli ingressi, condiviso con tutti, condiviso con quelli che servono
         constexpr int kTentativi = 3;
-        for (int tentativo = 0; tentativo < kTentativi; ++tentativo) {
+        // dopo uno "stacco" si riapre subito in condiviso: l'esclusivo (MMAP) sulle schede USB è il più fragile
+        for (int tentativo = riaperture_ > 0 ? 1 : 0; tentativo < kTentativi; ++tentativo) {
             oboe::AudioStreamBuilder b;
             b.setDirection(oboe::Direction::Input)
                 ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
@@ -278,31 +333,6 @@ public:
         return "la scheda non si apre";
     }
 
-    void chiudi() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        chiudiSenzaLock();
-    }
-
-    bool aperto() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return stream_ != nullptr;
-    }
-
-    oboe::DataCallbackResult onAudioReady(oboe::AudioStream* s, void* dati, int32_t frame) override {
-        djaaay::Motore& m = uscita()->motore;
-        m.ingresso[0].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), primo_);
-        if (secondo_ >= 0) m.ingresso[1].scrivi(static_cast<const float*>(dati), frame, s->getChannelCount(), secondo_);
-        return oboe::DataCallbackResult::Continue;
-    }
-
-    // scheda scollegata: l'ingresso si chiude (l'app lo vede dallo stato e lo dice)
-    void onErrorAfterClose(oboe::AudioStream* chiuso, oboe::Result) override {
-        // se l'app sta già chiudendo (mutex occupato) non serve fare niente: e si evita di aspettarsi a vicenda
-        std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-        if (lock.owns_lock() && stream_.get() == chiuso) stream_.reset();
-    }
-
-private:
     void chiudiSenzaLock() {
         if (stream_) {
             stream_->stop();
@@ -314,6 +344,10 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::mutex mutex_;
     int primo_ = 0, secondo_ = -1;  // primo canale del giradischi 1 e del 2 (-1 = nessuno)
+    int deviceId_ = 0, canali_ = 0, coppiaA_ = 0, coppiaB_ = -1;  // ultima apertura (per riaprire uguale)
+    int riaperture_ = 0;
+    std::chrono::steady_clock::time_point ultimaRiapertura_{};
+    std::string errore_;
 };
 
 IngressoDvs* ingressoDvs() {
@@ -619,6 +653,11 @@ JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsApri(JNIEnv* env, 
 }
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_dvsChiudi(JNIEnv*, jobject) { ingressoDvs()->chiudi(); }
+
+// perché l'ingresso DVS si è chiuso da solo (testo di Oboe), "" = non si è chiuso da solo
+JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsErrore(JNIEnv* env, jobject) {
+    return env->NewStringUTF(ingressoDvs()->errore().c_str());
+}
 
 // 0 tipo di timecode, 1 45 giri, 2 assoluta, 3 sensibilità a disco fermo, 4 protezione salto puntina,
 // 5 livello d'ingresso (dB), 6 calibra, 7 azzera (6 e 7: v = giradischi 0/1). Il resto vale per tutti e due.

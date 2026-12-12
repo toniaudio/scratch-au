@@ -871,6 +871,31 @@ class ControlloreTest {
     }
 
     @Test
+    fun ingressoDvsCheSiStaccaSiRiapre() {
+        c.dvs(0)
+        assertTrue(stato.deck[0].dvs)
+        val prima = piattaforma.aperture
+        // la scheda si ripresenta con un altro numero: si riapre quella, il deck resta in DVS
+        piattaforma.schede = listOf(SchedaAudio(8, "Behringer UMC404HD", 4, true))
+        c.dvsAggiornaSchede()
+        assertEquals(8 to 0, piattaforma.ingressoAperto)
+        assertTrue(stato.dvs.aperto)
+        assertTrue(stato.deck[0].dvs)
+        // l'ingresso si chiude da solo: l'app lo riapre una volta e il deck resta in DVS
+        ponte.istantaneaDvs[4] = 0f
+        piattaforma.motivoChiusura = "ErrorDisconnected"
+        c.aggiornaDaMotore()
+        assertEquals(prima + 2, piattaforma.aperture)
+        assertTrue(stato.dvs.aperto)
+        assertTrue(stato.deck[0].dvs)
+        // si richiude subito: allora si spegne e si dice il motivo
+        c.aggiornaDaMotore()
+        assertEquals(false, stato.dvs.aperto)
+        assertEquals(false, stato.deck[0].dvs)
+        assertTrue(stato.messaggio!!.contains("ErrorDisconnected"))
+    }
+
+    @Test
     fun sceltaDellaSchedaDelleUscite() {
         // mixer e controller con scheda a 4 uscite: si usa quella scelta, anche dopo il riavvio
         piattaforma.schedeUscita = listOf(SchedaAudio(5, "Zomo MC-1000", 4, true), SchedaAudio(9, "DJ-Tech X10", 4, true))

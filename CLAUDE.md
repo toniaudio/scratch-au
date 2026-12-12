@@ -366,6 +366,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   che servono. Coppie che la scheda non ha o non apre: prima si toglie il giradischi 2, poi il giradischi 1 va sull'1-2,
   con un avviso (`inUso`/`inUsoB` = coppie aperte davvero). Opzioni › Audio elenca le schede con le loro uscite; per
   pre-ascolto e mixer esterno valgono quelle con 4+ uscite (o non dichiarate); con solo 2: "X ha 2 uscite, ne servono 4".
+  Prova dell'utente (12/12): "attivo la scheda in DVS e si scollega subito". Causa probabile: Android riconfigura la
+  scheda USB quando si apre l'ingresso (o cambia l'uscita) → l'ingresso si chiude con ErrorDisconnected e l'app lo
+  prendeva per una scheda staccata. Ora: `IngressoDvs::onErrorAfterClose` riapre uguale (in condiviso, max 3 volte di
+  fila, conto azzerato dopo 10 s); l'app riprova una volta ogni 10 s (`ultimaRiaperturaDvs`, ritrova la scheda per
+  nome se ha cambiato numero, anche in `dvsAggiornaSchede`); se non va spegne e mostra il motivo di Oboe (`dvsErrore`).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

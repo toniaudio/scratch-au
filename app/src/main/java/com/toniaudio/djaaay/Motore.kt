@@ -51,6 +51,8 @@ object Motore {
     // --- DVS: ingresso della scheda audio con `canali` ingressi (0 = non dichiarati); giradischi 1 sulla coppia `a`
     // (0 = ingressi 1-2, 1 = 3-4, …), giradischi 2 (deck B) sulla coppia `b` (< 0 = nessuno); "" = aperto, altrimenti il problema
     external fun dvsApri(deviceId: Int, canali: Int, a: Int, b: Int): String
+    /** Perché l'ingresso DVS si è chiuso da solo (testo di Oboe); "" = non si è chiuso da solo. */
+    external fun dvsErrore(): String
     external fun dvsChiudi()
     external fun impostaDvs(parametro: Int, valore: Float)
     external fun statoDvs(dest: FloatArray, giradischi: Int)

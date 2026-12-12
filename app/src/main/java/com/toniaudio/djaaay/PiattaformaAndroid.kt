@@ -251,6 +251,7 @@ class PiattaformaAndroid(
     }
 
     override fun apriIngresso(id: Int, canali: Int, a: Int, b: Int): String = Motore.dvsApri(id, canali, a, b)
+    override fun erroreIngresso(): String = Motore.dvsErrore()
 
     /** Canali della scheda come li dichiara Android (conteggi o maschere a indice); 0 = non dichiarati. */
     private fun canaliDi(d: AudioDeviceInfo) =

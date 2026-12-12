@@ -49,6 +49,8 @@ interface Piattaforma {
     /** "" se l'ingresso è aperto, altrimenti il problema. `canali` = ingressi della scheda (0 = non dichiarati),
      *  `a` / `b` = coppie dei giradischi 1 e 2 (0 = ingressi 1-2, 1 = 3-4, …; b < 0 = nessun giradischi 2). */
     fun apriIngresso(id: Int, canali: Int, a: Int, b: Int): String
+    /** Perché l'ingresso si è chiuso da solo ("" = non si è chiuso da solo). */
+    fun erroreIngresso(): String
     fun chiudiIngresso()
 
     // Pre-ascolto: schede con almeno 4 uscite; "" = uscita aperta a 4 canali (o tornata stereo)
@@ -1128,6 +1130,7 @@ class Controllore(
     // ------------------------------------------------------------------ DVS
     private val istantaneaDvs = FloatArray(8 + 2 * StatoDvs.PUNTI_SCOPE)
     private var deckInAttesaPermesso = -1
+    private var ultimaRiaperturaDvs: Long? = null  // System.nanoTime dell'ultima riapertura automatica dell'ingresso
 
     /** Tasto DVS del deck: il deck segue il vinile timecode (o torna normale). */
     fun dvs(d: Int) {
@@ -1212,8 +1215,15 @@ class Controllore(
         dvs.schede = if (piattaforma.haPermessoIngresso()) piattaforma.schedeIngresso() else emptyList()
         val s = dvs.scheda
         if (dvs.aperto && s != null && dvs.schede.none { it.id == s.id }) {
-            chiudiIngressoDvs()
-            mostra("DVS: la scheda audio è stata scollegata")
+            // Android a volte ripresenta la stessa scheda con un numero nuovo: si riapre quella, non si spegne tutto
+            val stessa = dvs.schede.firstOrNull { it.nome == s.nome }
+            if (stessa != null) {
+                dvs.scheda = stessa
+                riapriIngressoDvs()
+            } else {
+                chiudiIngressoDvs()
+                mostra("DVS: la scheda audio è stata scollegata")
+            }
         }
     }
 
@@ -1313,9 +1323,19 @@ class Controllore(
         if (!dvs.aperto) return
         ponte.statoDvs(istantaneaDvs, giradischiMostrato())
         if (istantaneaDvs[4] < 0.5f) {
-            // l'ingresso si è chiuso da solo (scheda scollegata)
+            // l'ingresso si è chiuso da solo e il motore non è riuscito a riaprirlo: si riprova dall'app (la scheda
+            // potrebbe essere tornata con un altro numero), una volta ogni 10 s; poi si spegne e si dice perché
+            val motivo = piattaforma.erroreIngresso()
+            val adesso = System.nanoTime()
+            val ultima = ultimaRiaperturaDvs
+            if (ultima == null || adesso - ultima > 10_000_000_000L) {
+                ultimaRiaperturaDvs = adesso
+                piattaforma.chiudiIngresso()
+                dvs.aperto = false
+                if (apriIngressoDvs()) return
+            }
             chiudiIngressoDvs()
-            return mostra("DVS: la scheda audio non risponde più")
+            return mostra("DVS: la scheda audio non risponde più" + if (motivo.isNotEmpty()) " ($motivo)" else "")
         }
         dvs.qualita = istantaneaDvs[0]
         dvs.velocita = istantaneaDvs[1]
