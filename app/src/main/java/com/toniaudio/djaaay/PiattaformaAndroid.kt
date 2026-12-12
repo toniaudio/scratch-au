@@ -320,6 +320,7 @@ class PiattaformaAndroid(
     // ------------------------------------------------------------------ collegamento USB diretto
     private var usbAperta: UsbDeviceConnection? = null
     private var nomeDiretto = "Scheda USB"
+    private var permessoInAttesa = false
 
     override fun apriUsbDiretto(nome: String, esito: (String) -> Unit) {
         val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -330,10 +331,13 @@ class PiattaformaAndroid(
         val d = schede.firstOrNull { val p = it.productName; !p.isNullOrBlank() && nome.contains(p) } ?: schede.firstOrNull()
             ?: return esito("nessuna scheda audio USB collegata")
         if (usb.hasPermission(d)) return esito(apriUsb(usb, d))
+        if (permessoInAttesa) return  // la richiesta è già sullo schermo: risponde quella
+        permessoInAttesa = true
         val azione = "${context.packageName}.PERMESSO_USB"
         val ricevitore = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 context.unregisterReceiver(this)
+                permessoInAttesa = false
                 esito(if (i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) apriUsb(usb, d) else "permesso USB non dato")
             }
         }

@@ -2718,6 +2718,20 @@ static void testDescrittoriUsb() {
                  b.uscita.maxPacchetto == 40 && b.ingresso.interfaccia < 0,
              "usb: uscita USB Audio 2 con feedback, nessun ingresso");
     verifica(leggiDescrittoriUsb(uac2.data(), 5).uscita.interfaccia < 0, "usb: descrittori troncati");
+    verifica(a.altre.size() == 1 && a.altre[0] == 3, "usb: il MIDI della scheda è tra le altre interfacce");
+    // USB Audio 1 asincrona: il feedback (3 byte) arriva prima dei dati ed è indicato dal bSynchAddress
+    const std::vector<uint8_t> sincro = {
+        9, 4, 0, 0, 0, 1, 1, 0, 0,
+        9, 4, 1, 1, 2, 1, 2, 0, 0,
+        7, 0x24, 1, 1, 1, 1, 0,
+        11, 0x24, 2, 1, 2, 3, 24, 1, 0x44, 0xAC, 0x00,                  // 2 canali, 3 byte, 44100
+        9, 5, 0x83, 0x01, 3, 0, 1, 1, 0,                                // feedback (usage 0, come USB 1.1)
+        9, 5, 0x03, 0x05, 0x26, 0x01, 1, 0, 0x83,                       // dati, bSynchAddress = 0x83
+    };
+    const SchedaUsb c = leggiDescrittoriUsb(sincro.data(), static_cast<int>(sincro.size()));
+    verifica(c.uscita.endpoint == 0x03 && c.uscita.feedback == 0x83 && c.uscita.maxFeedback == 3 &&
+                 c.uscita.byte == 3 && c.ingresso.interfaccia < 0,
+             "usb: feedback USB Audio 1 dal bSynchAddress, non preso per un ingresso");
 }
 
 int main() {

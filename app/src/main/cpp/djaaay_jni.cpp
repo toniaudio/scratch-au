@@ -227,14 +227,12 @@ public:
     }
 
     // 0 spento, 1 in funzione, -1 interrotto (scheda staccata); poi frequenza, uscite, ingressi
-    std::vector<int> statoDiretto() {
-        std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<int> statoDiretto() {  // senza lock: lo legge l'interfaccia a ogni fotogramma
         if (!diretto_) return {0, 0, 0, 0};
         return {usb_.attivo() ? 1 : -1, usb_.frequenza(), usb_.uscite(), usb_.ingressi()};
     }
 
     bool direttoAttivo() {
-        std::lock_guard<std::mutex> lock(mutex_);
         return diretto_ && usb_.attivo();
     }
     std::string erroreDiretto() { return usb_.errore(); }
@@ -463,7 +461,7 @@ private:
     std::atomic<bool> prioritaOk_{false};
     std::thread produttore_;
     UsbDiretto usb_;
-    bool diretto_ = false;  // sotto mutex_: Oboe chiuso, suona il thread della scheda
+    std::atomic<bool> diretto_{false};  // scritto sotto mutex_: Oboe chiuso, suona il thread della scheda
 };
 
 Uscita* uscita() {

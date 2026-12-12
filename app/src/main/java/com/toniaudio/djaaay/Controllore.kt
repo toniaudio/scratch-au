@@ -178,7 +178,7 @@ class Controllore(
         stato.cuffieAttive = false
         uscitaStereo = Int.MIN_VALUE  // si riapre comunque
         uscitaSullaScheda()
-        if (stato.deck.any { it.dvs }) {
+        if (stato.dvs.aperto || stato.deck.any { it.dvs }) {
             stato.dvs.aperto = true  // (l'ingresso vecchio non c'è più) si riapre su quello giusto
             riapriIngressoDvs()
         }

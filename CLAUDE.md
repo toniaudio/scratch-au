@@ -424,6 +424,24 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   dell'utente: sul Pixel l'esclusivo MMAP nasconde gli ingressi → Opzioni › Audio › **Modo VELOCE / COMPATIBILE**
   (`Opzioni.condivisa`, salvata in v[12], JNI `impostaCondivisa`: uscita Shared, si riapre subito). Sul Pixel restava
   MMAP sì (MMAP condiviso) → in compatibile anche `OboeExtensions::setMMapEnabled(false)` (per tutto il processo). Da provare.
+- **Collegamento USB diretto** (12/12, richiesta dell'utente dopo che il Pixel con Android 17 non elencava più NESSUN
+  ingresso USB, nemmeno col ripristino di fabbrica; lo stesso APK su un Samsung A41 vede l'ingresso della Flow 8):
+  Opzioni › Audio › **Collegamento ANDROID / DIRETTO** (`Opzioni.usbDiretto`, v[13]). Driver NOSTRO (niente libusb,
+  scelta dell'utente): Kotlin (`PiattaformaAndroid.apriUsbDiretto`) chiede il permesso USB (PendingIntent esplicito +
+  ricevitore non esportato), `openDevice`, passa fd + `rawDescriptors` a `Motore.usbDirettoApri`. Nativo:
+  `engine/DescrittoriUsb.h` (USB Audio 1 e 2: alternativa con più canali, PCM 2/3/4 byte, feedback da "usage" o dal
+  bSynchAddress, clock UAC2, altre interfacce come il MIDI; test in test_motore) e `app/src/main/cpp/UsbDiretto.h`
+  (usbfs: DISCONNECT del driver, CLAIM di controllo e flussi, frequenza 48k/44,1k valida per uscita e ingresso con
+  SET_CUR sull'endpoint UAC1 o sul clock UAC2, SETINTERFACE, thread nice −19 con 3 URB isocroni da ~2 ms per lato,
+  feedback esplicito / implicito (pacchetti d'uscita = quelli dell'ingresso, asincrona senza feedback) / nominale).
+  `Uscita::apriDiretto` chiude Oboe e il motore lo fa girare il thread USB (render a 2 o 4 canali: pre-ascolto e mixer
+  esterno valgono come prima, `impostaCuffie`); `chiudiDiretto` restituisce la scheda (RELEASE, DISCONNECT/CONNECT
+  anche del MIDI) e riapre Oboe. Per il DVS la scheda diretta è `ID_DIRETTO` (−2) in testa agli elenchi
+  (`IngressoDvs::apriDiretto`). Scheda staccata → `statoUsbDiretto` −1 → si spegne e lo dice. Revisione: feedback a 3 byte
+  rifiutato dal kernel (corretto con il wMaxPacketSize vero), feedback UAC1 non riconosciuto, MIDI che non tornava,
+  stato letto senza lock (niente scatti), permesso chiesto due volte. Limiti: solo la prima configurazione USB;
+  UAC1 a frequenza continua senza controllo dell'intervallo; il MIDI della scheda non c'è mentre è attivo.
+  NON ancora provato su una scheda vera.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
   tempo alla prima volta, rianalisi a ogni cambio dell'algoritmo). L'utente ha scelto di NO: resta l'analisi al caricamento.
 - iOS valutato (28/10): fattibile (motore C++ riusabile, UI con Compose Multiplatform), ma con Apple ID gratuito la

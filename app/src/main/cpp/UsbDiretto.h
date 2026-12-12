@@ -45,10 +45,14 @@ public:
             if (ioctl(fd_, USBDEVFS_CLAIMINTERFACE, &num) == 0) prese_.push_back(i);
             else if (i != s_.controllo) return rilascia("non riesco a prendere la scheda (" + std::string(strerror(errno)) + ")");
         }
-        // frequenza: 48 kHz se c'è, altrimenti 44,1 o la prima dichiarata
-        const auto& fr = s_.uscita.frequenze;
-        frequenza_ = fr.empty() || std::count(fr.begin(), fr.end(), 48000) ? 48000
-                     : std::count(fr.begin(), fr.end(), 44100) ? 44100 : fr.front();
+        // frequenza: 48 kHz se uscita e ingresso la accettano, altrimenti 44,1 o la prima dell'uscita
+        // shortcut: USB Audio 1 a frequenza continua (elenco vuoto) si prova 48 kHz senza guardare l'intervallo
+        auto va = [&](int f) {
+            for (const auto* e : {&s_.uscita.frequenze, &s_.ingresso.frequenze})
+                if (!e->empty() && !std::count(e->begin(), e->end(), f)) return false;
+            return true;
+        };
+        frequenza_ = va(48000) ? 48000 : va(44100) ? 44100 : s_.uscita.frequenze.empty() ? 48000 : s_.uscita.frequenze.front();
         if (s_.versione == 2) {
             for (int clock : s_.orologi) {
                 uint8_t v[4] = {uint8_t(frequenza_), uint8_t(frequenza_ >> 8), uint8_t(frequenza_ >> 16), 0};
@@ -88,6 +92,7 @@ public:
     void ferma() {
         if (thread_.joinable()) {
             fermare_ = true;
+            for (Urb& x : urb_) ioctl(fd_, USBDEVFS_DISCARDURB, x.u());  // tornano subito (errore = non in volo)
             thread_.join();
         }
         attivo_ = false;
@@ -155,6 +160,12 @@ private:
             unsigned int num = static_cast<unsigned int>(i);
             ioctl(fd_, USBDEVFS_RELEASEINTERFACE, &num);
         }
+        if (prese_.empty()) return errore;  // già restituita
+        for (int i : s_.altre) {  // es. il MIDI: lo si stacca perché il driver lo riprenda insieme al resto
+            usbdevfs_ioctl stacca{i, USBDEVFS_DISCONNECT, nullptr};
+            ioctl(fd_, USBDEVFS_IOCTL, &stacca);
+        }
+        for (int i : s_.altre) prese_.push_back(i);
         for (int i : prese_) {  // il driver di Android riprende la scheda
             usbdevfs_ioctl collega{i, USBDEVFS_CONNECT, nullptr};
             ioctl(fd_, USBDEVFS_IOCTL, &collega);
@@ -207,7 +218,7 @@ private:
             ingressoF_.assign(static_cast<size_t>(pi * (i.maxPacchetto / std::max(1, frameIngresso_)) * i.canali), 0.0f);
         }
         if (o.feedback >= 0)
-            for (int k = 0; k < 2; ++k) urb_.push_back(nuovo(UrbFeedback, o.feedback, 1, 4));
+            for (int k = 0; k < 2; ++k) urb_.push_back(nuovo(UrbFeedback, o.feedback, 1, o.maxFeedback));
         renderF_.assign(static_cast<size_t>(pacchetti_ * maxFrame * 4), 0.0f);
     }
 
