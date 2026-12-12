@@ -21,6 +21,10 @@ enum TipoEffetto : int { kEcho = 0, kDub = 1, kReverb = 2, kRoll = 3 };  // kDub
 constexpr int kNumBattute = 5;
 constexpr float kBattute[kNumBattute] = {0.125f, 0.1875f, 0.25f, 0.5f, 1.0f};
 // ROLL: lunghezza in battiti (knob 1 a scatti: 1/32 … 1/1)
+// Dry/wet di tutti gli effetti: fino al 70% la traccia resta piena e l'effetto sale fino a pari volume, dal 70% al
+// 100% la traccia sfuma (al 100% solo effetto).
+inline float bagnatoDi(float w) { return std::min(1.0f, std::max(0.0f, w) / 0.7f); }
+inline float seccoDi(float w) { return w <= 0.7f ? 1.0f : std::max(0.0f, (1.0f - w) / 0.3f); }
 float semitoniRoll(float param1);  // 0…1 → −12…+12 (con una zona morta al centro)
 constexpr int kNumRoll = 6;
 constexpr float kBattitiRoll[kNumRoll] = {0.03125f, 0.0625f, 0.125f, 0.25f, 0.5f, 1.0f};
@@ -36,7 +40,7 @@ public:
 
     // Per tipo (indice TipoEffetto):
     std::atomic<bool> acceso[4];
-    std::atomic<float> dryWet[4];  // ECHO, REVERB, ROLL · TAPE: livello delle ripetizioni (pieno da 0,5 in su)
+    std::atomic<float> dryWet[4];  // fino a 0,7 effetto che sale a pari volume, poi cala la traccia (bagnatoDi/seccoDi); TAPE: + feedback
     std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza (anche la coda) · ROLL: tono (semitoniRoll)
     std::atomic<float> param2[4];  // TAPE: macro feedback + passa-alto · REVERB: damp
     std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll
@@ -153,6 +157,7 @@ private:
     struct VoceRoll {
         double pos = 0.0;        // dentro al pezzo, in campioni (oltre la fine solo mentre sfuma)
         double lunghezza = 1.0;  // del pezzo che legge (cambiando lunghezza quella vecchia sfuma col suo)
+        int64_t ancora = 0;      // fine del pezzo nella memoria (ripremendo, la voce vecchia sfuma sul suo)
     };
     float leggiRoll(const VoceRoll& v, double passo, bool indietro, bool sinistro) const;
     std::vector<float> catturaL_, catturaR_;  // ultimi secondi del deck
@@ -173,7 +178,11 @@ private:
     double trascorsiRoll_ = 0.0;  // campioni da quando il roll si è acceso
     double rapporto_ = 1.0;    // velocità di lettura (tono) lisciata
     bool rollVivo_ = false;
-    float pesoRoll_ = 0.0f;
+    bool rollPremuto_ = false;   // per riconoscere una nuova pressione (anche durante la coda)
+    float consumo_ = 1.0f;       // DUB ROLL: livello del pezzo che si consuma a ogni giro
+    float seccoRoll_ = 1.0f;     // quanta traccia passa sotto il dub roll (lisciato)
+    FiltroSVF rollLp_[2], rollHp_[2];
+    float seccoFx_ = 1.0f;       // quanta traccia passa sotto echo / tape / reverb (lisciato)
     float wL_[kPezzo], wR_[kPezzo];
 };
 

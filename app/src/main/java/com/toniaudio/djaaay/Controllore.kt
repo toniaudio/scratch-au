@@ -416,7 +416,7 @@ class Controllore(
     /**
      * Knob `k` (0 = knob 1, 1 = knob 2) dell'effetto `t` (trackpad: X = knob 1, Y = knob 2; MIDI). Cosa comanda:
      * BEAT ECHO dry/wet · tempo a scatti, TAPE quantità (livello + feedback + filtro insieme) · tempo 10…1000 ms,
-     * REVERB dry/wet · stanza, ROLL dry/wet · lunghezza con la salita di tono in fondo (macroRoll).
+     * REVERB dry/wet · stanza, DUB ROLL dry/wet · tono ±12 st (centro = normale).
      */
     fun fxKnob(d: Int, t: Int, k: Int, valore: Float) {
         val fx = stato.deck[d].fx
@@ -428,8 +428,7 @@ class Controllore(
             0, 4, 6 -> dw(v)
             1 -> sceltaFx(d, t, scatto(v, BATTUTE_ECHO.size))
             2 -> { dw(v); fx.param2[t] = v; ponte.impostaFx(d, ParFx.PARAM2, t, v) }
-            7 -> macroRoll(v).let { (lung, tono) -> sceltaFx(d, t, lung); p1(tono) }
-            else -> p1(v)  // TAPE tempo, REVERB stanza
+            else -> p1(v)  // TAPE tempo, REVERB stanza, DUB ROLL tono
         }
     }
 

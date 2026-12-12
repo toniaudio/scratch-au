@@ -1426,6 +1426,13 @@ static std::vector<float> passaEffetto(Effetto& e, const std::vector<float>& in,
     return l;
 }
 
+// Somiglianza tra due segnali (correlazione, 1 = stessa forma anche se uno è più basso)
+struct Somiglia {
+    double xy = 0, xx = 0, yy = 0;
+    void add(float a, float b) { xy += double(a) * b; xx += double(a) * a; yy += double(b) * b; }
+    double r() const { return xy / std::sqrt(xx * yy + 1e-30); }
+};
+
 static float piccoTra(const std::vector<float>& v, double da, double a, double sr) {
     float p = 0.0f;
     for (size_t i = static_cast<size_t>(da * sr); i < std::min(v.size(), static_cast<size_t>(a * sr)); ++i)
@@ -1502,6 +1509,27 @@ static void testEffetti() {
         const float prima = piccoTra(y, 0.05 + 0.1875 * 0.5 - 0.004, 0.05 + 0.1875 * 0.5 + 0.006, sr);
         const float tra = piccoTra(y, 0.06, 0.05 + 0.1875 * 0.5 - 0.006, sr);
         verifica(prima > 0.3f && tra < 0.02f, "beat echo: 3/16 di battito");
+    }
+    {  // dry/wet: al 70% traccia piena e prima ripetizione a pari volume, al 100% solo effetto (niente traccia)
+        float secco[2], eco[2];
+        int k = 0;
+        for (const float dw : {0.7f, 1.0f}) {
+            Effetto e;
+            e.prepara(sr);
+            e.scelta[kEcho] = 3;  // 1/2 di 0,5 s = 0,25 s
+            e.secondiBattito = 0.5f;
+            e.dryWet[kEcho] = dw;
+            e.acceso[kEcho] = true;
+            std::vector<float> in(static_cast<size_t>(sr), 0.0f);
+            for (size_t i = static_cast<size_t>(0.05 * sr); i < static_cast<size_t>(0.2 * sr); ++i)
+                in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 1000.0 * static_cast<double>(i) / sr));
+            const auto y = passaEffetto(e, in, [](size_t) {});
+            secco[k] = piccoTra(y, 0.1, 0.15, sr);
+            eco[k++] = piccoTra(y, 0.33, 0.43, sr);
+        }
+        char testo[120];
+        std::snprintf(testo, sizeof testo, "dry/wet: 70%% = traccia %.2f ed eco %.2f pari, 100%% = traccia %.3f", secco[0], eco[0], secco[1]);
+        verifica(secco[0] > 0.48f && eco[0] > 0.8f * secco[0] && eco[0] < 1.1f * secco[0] && secco[1] < 0.01f && eco[1] > 0.4f, testo);
     }
     {  // BEAT ECHO: il passa-banda nel giro lascia fuori i bassi (una cassa a 50 Hz quasi non si ripete)
         float eco[2];
@@ -1634,7 +1662,7 @@ static void testEffetti() {
             e.prepara(sr);
             e.param2[kReverb] = 0.0f;
             e.param1[kReverb] = 0.5f * static_cast<float>(coda);  // stanza piccola · media · grande
-            e.dryWet[kReverb] = 1.0f;
+            e.dryWet[kReverb] = 0.7f;  // traccia piena, effetto al massimo
             e.acceso[kReverb] = true;
             const auto y = passaEffetto(e, in, [](size_t) {});
             std::vector<float> coda_(y.size());
@@ -1657,7 +1685,7 @@ static void testEffetti() {
             Effetto e;
             e.prepara(sr);
             e.param1[kReverb] = 0.5f * static_cast<float>(coda);
-            e.dryWet[kReverb] = 1.0f;
+            e.dryWet[kReverb] = 0.7f;  // traccia piena, effetto al massimo
             e.acceso[kReverb] = true;
             const auto y = passaEffetto(e, in, [](size_t) {});
             std::vector<float> c(y.size());
@@ -1696,28 +1724,36 @@ static void testEffetti() {
     };
     verifica(semitoniRoll(0.5f) == 0.0f && semitoniRoll(0.52f) == 0.0f && semitoniRoll(1.0f) == 12.0f &&
                  semitoniRoll(0.0f) == -12.0f, "roll: knob 2 → tono (centro fermo, ±12 semitoni)");
-    {  // ROLL: si ripete a tempo il quarto di battito appena prima, poi si torna al deck
+    {  // DUB ROLL: si ripete a tempo il quarto di battito appena prima, ogni giro più basso; lasciato, la coda
+       // continua sopra la traccia e poi finisce
         Effetto e;
         e.prepara(sr);
         e.secondiBattito = 0.5f;
         e.scelta[kRoll] = 3;  // 1/4 → 0,125 s
         e.dryWet[kRoll] = 1.0f;
-        const auto in = rumore(3.0, 7);
+        const auto in = rumore(10.0, 7);
         const size_t inizio = static_cast<size_t>(sr), fine = static_cast<size_t>(2 * sr);
         const size_t lung = static_cast<size_t>(0.125 * sr);
         const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= inizio && i < fine; });
-        float errore = 0.0f;
-        for (size_t t = inizio + lung; t < fine - lung; ++t) {
+        Somiglia errore;
+        for (size_t t = inizio + lung; t < inizio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
             if (dentro < 600) continue;  // dissolvenza al giro
-            errore = std::max(errore, std::fabs(y[t] - in[inizio - lung + dentro]));
+            errore.add(y[t], in[inizio - lung + dentro]);
         }
-        verifica(tuttiFiniti(y) && errore < 1e-3f, "roll: si ripete a tempo il pezzo appena prima");
-        float dopo = 0.0f;
-        for (size_t t = fine + static_cast<size_t>(0.15 * sr); t < y.size(); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
-        verifica(dopo < 1e-3f, "roll spento: torna il deck");
+        verifica(tuttiFiniti(y) && errore.r() > 0.99, "dub roll: si ripete a tempo il pezzo appena prima");
+        auto rmsGiro = [&](size_t da) {
+            double q = 0;
+            for (size_t t = da + 600; t < da + lung; ++t) q += double(y[t]) * y[t];
+            return q;
+        };
+        verifica(rmsGiro(inizio + 6 * lung) < rmsGiro(inizio + 2 * lung) * 0.9, "dub roll: a ogni giro si consuma");
+        float coda = 0.0f, dopo = 0.0f;
+        for (size_t t = fine + 600; t < fine + lung; ++t) coda = std::max(coda, std::fabs(y[t] - in[t]));
+        for (size_t t = static_cast<size_t>(8.5 * sr); t < y.size(); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
+        verifica(coda > 0.02f && dopo < 1e-3f, "dub roll lasciato: la coda continua, poi torna solo il deck");
     }
-    {  // ROLL tenuto a lungo (25 s, oltre la memoria di 10 s): ripete sempre lo stesso pezzo, pulito; poi si riparte
+    {  // DUB ROLL tenuto a lungo (25 s, oltre la memoria di 10 s): si consuma fino a sparire; poi si riparte
         Effetto e;
         e.prepara(sr);
         e.secondiBattito = 0.5f;
@@ -1728,20 +1764,14 @@ static void testEffetti() {
         const size_t secondo = static_cast<size_t>(30 * sr);
         e.scelta[kRoll] = 3;
         const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = (i >= inizio && i < fine) || i >= secondo; });
-        float errore = 0.0f;
-        for (size_t t = fine - static_cast<size_t>(3 * sr); t < fine - lung; ++t) {
-            const size_t dentro = (t - inizio) % lung;
-            if (dentro < 600) continue;
-            errore = std::max(errore, std::fabs(y[t] - in[inizio - lung + dentro]));
-        }
-        verifica(tuttiFiniti(y) && errore < 1e-3f, "roll tenuto 25 s: ripete sempre il pezzo giusto (niente sgranature)");
-        float nuovo = 0.0f;
-        for (size_t t = secondo + lung; t < secondo + 4 * lung; ++t) {
+        verifica(tuttiFiniti(y) && piccoTra(y, 24.0, 25.9, sr) < 1e-3f, "dub roll tenuto 25 s: si consuma fino a sparire");
+        Somiglia nuovo;
+        for (size_t t = secondo + lung; t < secondo + 3 * lung; ++t) {
             const size_t dentro = (t - secondo) % lung;
             if (dentro < 600) continue;
-            nuovo = std::max(nuovo, std::fabs(y[t] - in[secondo - lung + dentro]));
+            nuovo.add(y[t], in[secondo - lung + dentro]);
         }
-        verifica(nuovo < 1e-3f, "roll riacceso dopo: ripete il pezzo nuovo");
+        verifica(nuovo.r() > 0.99, "dub roll riacceso dopo: ripete il pezzo nuovo");
     }
     {  // ROLL al contrario (parametro 2, da MIDI)
         Effetto e;
@@ -1753,13 +1783,13 @@ static void testEffetti() {
         const auto in = rumore(2.0, 11);
         const size_t inizio = static_cast<size_t>(sr), lung = static_cast<size_t>(0.125 * sr);
         const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= inizio; });
-        float errore = 0.0f;
-        for (size_t t = inizio + lung; t < inizio + 6 * lung; ++t) {
+        Somiglia errore;
+        for (size_t t = inizio + lung; t < inizio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
             if (dentro < 600) continue;
-            errore = std::max(errore, std::fabs(y[t] - in[inizio - 1 - dentro]));
+            errore.add(y[t], in[inizio - 1 - dentro]);
         }
-        verifica(tuttiFiniti(y) && errore < 1e-3f, "roll al contrario: il pezzo prima, letto all'indietro");
+        verifica(tuttiFiniti(y) && errore.r() > 0.99, "roll al contrario: il pezzo prima, letto all'indietro");
     }
     // Tono del roll su un La: un'ottava su = 880 Hz, un'ottava giù = 220 Hz, e il ritmo resta quello
     for (const float y1 : {1.0f, 0.0f}) {
@@ -1798,7 +1828,9 @@ static void testEffetti() {
         float salto = 0.0f;
         for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
         // un 441 Hz a 0,4 cambia al massimo di 0,023 per campione; a +12 il doppio
-        verifica(tuttiFiniti(y) && salto < 0.08f, "roll: niente click (corto, tono che cambia, lunghezza che cambia)");
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "roll: niente click (corto, tono che cambia, lunghezza che cambia: %.3f)", salto);
+        verifica(tuttiFiniti(y) && salto < 0.08f, testo);
     }
     {  // ROLL spento e riacceso subito (tocco del tasto): il pezzo nuovo non ha giunte, niente click a ogni giro
         Effetto e;
@@ -1820,19 +1852,22 @@ static void testEffetti() {
         e.prepara(sr);
         e.secondiBattito = 0.5f;
         e.scelta[kRoll] = 3;
+        e.dryWet[kRoll] = 1.0f;  // solo effetto
         const auto in = rumore(3.0, 21);
         const size_t inizio = static_cast<size_t>(sr), cambio = static_cast<size_t>(1.15 * sr), lung = static_cast<size_t>(0.0625 * sr);
         const auto y = passaEffetto(e, in, [&](size_t i) {
             e.acceso[kRoll] = i >= inizio;
             e.scelta[kRoll] = i < cambio ? 3 : 2;
         });
-        float errore = 0.0f;
-        for (size_t t = cambio + lung; t < static_cast<size_t>(2.5 * sr); ++t) {
+        Somiglia errore;
+        for (size_t t = cambio + lung; t < cambio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
             if (dentro < 600) continue;
-            errore = std::max(errore, std::fabs(y[t] - in[inizio - lung + dentro]));
+            errore.add(y[t], in[inizio - lung + dentro]);
         }
-        verifica(tuttiFiniti(y) && errore < 1e-3f, "roll: lunghezza cambiata mentre suona, resta a tempo");
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "roll: lunghezza cambiata mentre suona, resta a tempo (%.3f)", errore.r());
+        verifica(tuttiFiniti(y) && errore.r() > 0.95, testo);
     }
     {  // Sul rumore (suono "vero", non un tono puro) le dissolvenze a potenza costante non fanno buchi di volume
         Effetto e;
@@ -1848,9 +1883,9 @@ static void testEffetti() {
             for (size_t i = i0; i < i1; ++i) q += v[i] * v[i];
             return std::sqrt(q / static_cast<double>(i1 - i0));
         };
-        const double riferimento = rms(in, 0.5, 2.9);
+        // il dub roll si consuma: si confronta ogni pezzetto da 4 ms col volume medio dei 30 ms attorno
         double minimo = 1.0;
-        for (double t = 0.7; t < 2.9; t += 0.004) minimo = std::min(minimo, rms(y, t, t + 0.004) / riferimento);
+        for (double t = 0.55; t < 0.85; t += 0.004) minimo = std::min(minimo, rms(y, t, t + 0.004) / rms(y, t - 0.013, t + 0.017));
         char testo[80];
         std::snprintf(testo, sizeof testo, "roll: niente buchi di volume ai giri (minimo %.0f%%)", 100.0 * minimo);
         verifica(tuttiFiniti(y) && minimo > 0.5, testo);

@@ -318,13 +318,21 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   lettura Hermite, il tempo scivola piano (~0,25 s, max 0,8 campioni/campione) = glissato da nastro senza click;
   knob 2 = feedback fino a 0,95 (tanh) + passa-alto 30 Hz→1,4 kHz sulle ripetizioni; livello fisso. REVERB:
   knob 1 dry/wet, knob 2 STANZA = pre-ritardo E coda (decadimento 0,30 + 0,45 × stanza, RT60 ≈ 1…4 s, fluido;
-  barra CODA tolta, richiesta dell'utente), entrata 300 Hz–7 kHz; DAMP solo da MIDI generico.
+  barra CODA tolta, richiesta dell'utente), entrata 300 Hz–10 kHz (10 kHz dal 12/12 sera); DAMP solo da MIDI generico.
   ROLL (l'utente ha preferito quello di prima dopo il confronto audio): knob 1 lunghezza 1/32…1/1 a scatti, knob 2
   tono ±12 st (`semitoniRoll`, zona morta al centro), incrocio fino a 10 ms; al contrario da FX_PARAM2; dry/wet nel
   motore. POI (12/12, "macro", scelta dell'utente): ROLL knob 1 = dry/wet, knob 2 = `macroRoll` (primi 3/4 della
   corsa lunghezza 1/1 → 1/16 a scatti col tono normale, ultimo quarto 1/32 col tono che sale a +12: salita prima del
   drop); TAPE knob 1 = QUANTITÀ (dryWet = livello delle ripetizioni, pieno da 0,5, + param2 feedback/passa-alto
   insieme), knob 2 = tempo 10…1000 ms. Tasti: on/off a tempo (il roll cattura l'istante, le code svaniscono).
+  POI (12/12, "alla Marco Carola", richiesta dell'utente): ROLL → **DUB ROLL**: ripete 1/2 battito (lunghezza
+  fissa, `scelta` = 4) che a ogni giro si consuma (calo 0,95/giro tenuto, 0,8 lasciato; passa-basso che chiude e
+  passa-alto che apre col consumo), lasciato continua la coda; knob 1 = dry/wet, knob 2 = tono ±12 st (centro =
+  normale, `semitoniRoll`). Niente abbassamento automatico della traccia. Riacceso durante la coda: la coda sfuma
+  (voce con la sua `ancora`) e riparte un pezzo nuovo.
+  **Legge del dry/wet per tutti gli FX** (`bagnatoDi`/`seccoDi`, Effetti.h): 0–70% traccia piena e effetto che
+  sale fino a pari volume, 70–100% cala la traccia, 100% = solo effetto (TAPE: livello pieno da 0,7). La traccia
+  segue l'effetto acceso col dry/wet più alto; spento, torna piena (rampa 15 ms).
   Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,
   FX_PARAM2 = damp / roll al contrario, FX_TEMPO = non usato: le assegnazioni salvate valgono ancora).
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

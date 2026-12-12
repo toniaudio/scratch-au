@@ -297,9 +297,9 @@ class ControlloreTest {
         assertTrue(fx.accesi[3])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 0)])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 3)])
-        assertEquals(0.9f, fx.knob2[3])  // il dito comanda solo il roll (Y = lunghezza, qui la salita: 1/32 e tono su)
-        assertEquals(0, fx.scelta[3])
-        assertEquals(0.8f, fx.param1[3], 1e-6f)
+        assertEquals(0.9f, fx.knob2[3])  // il dito comanda solo il dub roll (X = dry/wet, Y = tono)
+        assertEquals(0.8f, fx.dryWet[3], 1e-6f)
+        assertEquals(0.9f, fx.param1[3], 1e-6f)
         assertEquals(0.5f, fx.knob2[0])
         c.fxTrackpadSu(0, 3)
         assertEquals(false, fx.accesi[3])
@@ -401,12 +401,10 @@ class ControlloreTest {
         assertEquals("100 ms", testoFx(1, 1, 0.5f))
         assertEquals("1000 ms", testoFx(1, 1, 1f))
         assertEquals("50%", testoFx(1, 0, 0.5f))
-        // roll: lunghezza 1/1 → 1/16 nei primi 3/4, poi 1/32 col tono che sale
-        assertEquals("1/1", testoFx(3, 1, 0f))
-        assertEquals("1/4", testoFx(3, 1, 0.375f))
-        assertEquals("1/16", testoFx(3, 1, 0.74f))
-        assertEquals("1/32", testoFx(3, 1, 0.76f))
-        assertEquals("1/32 +12 st", testoFx(3, 1, 1f))
+        // dub roll: tono ±12 st, centro normale
+        assertEquals("-12 st", testoFx(3, 1, 0f))
+        assertEquals("normale", testoFx(3, 1, 0.5f))
+        assertEquals("+12 st", testoFx(3, 1, 1f))
     }
 
     private fun cc(canale: Int, numero: Int, valore: Int) = c.midi(MessaggioMidi(SorgenteMidi(false, canale, numero), valore))
@@ -618,10 +616,9 @@ class ControlloreTest {
         cc(1, 24, 0); assertEquals(0f, fx.dryWet[2])                           // reverb dry/wet
         cc(1, 25, 127); assertEquals(1f, fx.param1[2])                         // reverb stanza
         cc(1, 26, 0); assertEquals(0f, fx.dryWet[3])                           // roll dry/wet
-        cc(1, 27, 0); assertEquals(5, fx.scelta[3])                            // roll 1/1
-        assertEquals(0.5f, fx.param1[3])                                       // tono normale
-        cc(1, 27, 127); assertEquals(0, fx.scelta[3])                          // in fondo: 1/32…
-        assertEquals(1f, fx.param1[3])                                         // …e +12
+        cc(1, 27, 0); assertEquals(0f, fx.param1[3])                           // dub roll tono -12
+        cc(1, 27, 127); assertEquals(1f, fx.param1[3])                         // tono +12
+        assertEquals(4, fx.scelta[3])                                          // lunghezza fissa 1/2
         assertEquals(0, fx.tipo)  // le manopole non cambiano l'effetto scelto
     }
 
@@ -798,12 +795,11 @@ class ControlloreTest {
         assertTrue(stato.deck[0].fx.acceso)
         c.fxTrackpadSu(0, 1)
         assertEquals(false, stato.deck[0].fx.acceso)
-        // ROLL: X = dry/wet, Y = lunghezza (1/4 a 0,375)
+        // DUB ROLL: X = dry/wet, Y = tono
         c.fxTipo(0, 3)
         c.fxTrackpadGiu(0, 3, 0.6f, 0.375f)
         assertEquals(0.6f, stato.deck[0].fx.dryWet[3])
-        assertEquals(3, stato.deck[0].fx.scelta[3])
-        assertEquals(0.5f, stato.deck[0].fx.param1[3])
+        assertEquals(0.375f, stato.deck[0].fx.param1[3])
         assertTrue(stato.deck[0].fx.acceso)
         c.fxTrackpadSu(0, 3)
         assertEquals(false, stato.deck[0].fx.acceso)
