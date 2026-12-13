@@ -151,7 +151,8 @@ fun tipoDaSegnale(nota: Boolean, valore: Int, prima: Int?, attuale: TipoControll
     nota -> TipoControllo.TASTO
     attuale == TipoControllo.ENCODER -> attuale
     prima == null -> if (valore in 1..126) attuale ?: TipoControllo.MANOPOLA else attuale
-    valore == prima -> if (valore != 0) TipoControllo.ENCODER else attuale
+    // un tasto che manda solo 127 a ogni pressione resta tasto
+    valore == prima -> if (valore == 0 || (valore == 127 && attuale == TipoControllo.TASTO)) attuale else TipoControllo.ENCODER
     // solo 0 e 127: tasto (una manopola già vista resta manopola anche se va da un capo all'altro)
     (valore == 0 || valore == 127) && (prima == 0 || prima == 127) -> if (attuale == TipoControllo.MANOPOLA) attuale else TipoControllo.TASTO
     else -> TipoControllo.MANOPOLA

@@ -818,6 +818,7 @@ class Controllore(
         stato.midi.collegati += nomi
         if (stato.midi.scelto?.let { it in stato.midi.controller } != true) stato.midi.scelto = stato.midi.controller.firstOrNull()
         ledInviati.clear()  // controller nuovo: i LED si rimandano tutti
+        ultimoValore.clear()  // un controller che rimanda le posizioni al collegamento non sembra un encoder
     }
 
     private fun jog(d: Int, a: Assegnazione, valore: Int) {
@@ -1040,7 +1041,8 @@ class Controllore(
             AzioneMidi.JOG -> jog(d, a, valore)
             AzioneMidi.SHIFT -> Unit  // in midi(): vale per il suo controller
             AzioneMidi.LOOP_MANOPOLA -> if (tipo == TipoControllo.MANOPOLA) {
-                loopLunghezza(d, (v * (LUNGHEZZE_LOOP.size - 1)).roundToInt() - stato.deck[d].loopIndice)
+                val verso = (v * (LUNGHEZZE_LOOP.size - 1)).roundToInt() - stato.deck[d].loopIndice
+                if (verso != 0) loopLunghezza(d, verso)
             } else {
                 passi().let { if (it != 0) loopLunghezza(d, if (it > 0) 1 else -1) }
             }
@@ -1133,6 +1135,7 @@ class Controllore(
     /** Toglie le assegnazioni di un controller (null = tutte). */
     fun midiAzzera(controller: String? = null) {
         // anche quelle di prima "per tutti i controller": nella scheda del controller si vedono come sue
+        stato.midi.tipi.keys.removeAll { controller == null || it.controller == controller || it.controller.isEmpty() }
         if (controller == null) stato.midi.assegnazioni.clear()
         else stato.midi.assegnazioni.removeAll { it.sorgente.controller == controller || it.sorgente.controller.isEmpty() }
         salvaMidi()
@@ -1177,6 +1180,7 @@ class Controllore(
     /** Tipi dei controlli scritti nel testo; per le voci di prima senza tipo, quello che il comando voleva. */
     private fun leggiTipi(testo: String): Map<SorgenteMidi, TipoControllo> {
         val tipi = HashMap<SorgenteMidi, TipoControllo>()
+        val vecchioFormato = "tipo " !in testo  // salvato prima che i tipi esistessero
         for (riga in testo.split(';', '\n')) {
             val (codice, resto) = riga.trim().split('=').takeIf { it.size == 2 } ?: continue
             if (codice.startsWith("tipo ")) {
@@ -1189,7 +1193,7 @@ class Controllore(
                     "FX_SCELTA", "LOOP_MANOPOLA", "LIB_NAVIGA" -> TipoControllo.ENCODER  // prima erano solo encoder
                     else -> null
                 }
-                if (vecchio != null) tipi.getOrPut(k) { vecchio }
+                if (vecchio != null && (vecchioFormato || azione in AZIONI_VECCHIE)) tipi.getOrPut(k) { vecchio }
             }
         }
         return tipi
@@ -1273,6 +1277,7 @@ class Controllore(
             stato.midi.assegnazioni.removeAll { it.sorgente.controller == controller || (it.sorgente.controller.isEmpty() && it.sorgente in controlli) }
         }
         stato.midi.assegnazioni += nuove
+        stato.midi.tipi.keys.removeAll { k -> nuove.any { it.sorgente == k } }  // i controlli si riconoscono da capo
         for ((k, t) in leggiTipi(voci)) stato.midi.tipi[if (controller == null) k else k.copy(controller = controller)] = t
         jogCentrato.clear()
         salvaMidi()

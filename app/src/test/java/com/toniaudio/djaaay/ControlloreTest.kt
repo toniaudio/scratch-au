@@ -1262,6 +1262,7 @@ class ControlloreTest {
         assertEquals(E, tipoDaSegnale(false, 80, 20, E))     // e resta encoder
         assertEquals(M, tipoDaSegnale(false, 50, 127, T))    // un tasto che manda valori di mezzo è una manopola
         assertEquals(M, tipoDaSegnale(false, 127, 0, M))     // fader da un capo all'altro: resta fader
+        assertEquals(T, tipoDaSegnale(false, 127, 127, T))   // tasto in CC che manda solo 127
     }
 
     @Test
