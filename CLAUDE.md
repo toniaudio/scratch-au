@@ -580,6 +580,16 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (mix) scivolano piano (test 120→126: 36 ms in 55 s) → un tocco su SYNC. Revisione: richiesta annullata anche con la
   guida col dito / in DVS / loop corto (chi segue in onda), griglia nuova col SYNC acceso = aggancio (si allinea al
   Play), tasto MIDI senza rilascio = ogni pressione è un tocco.
+- **Kick che si perdono in SYNC + waveform a tempo** (13/12, prova dell'utente con due brani Papa Nugs, file solo nello
+  scratchpad): "Back To School" riceveva una griglia VARIABILE falsa (nei break la ricerca perdeva/aggiungeva battute:
+  fino a 200 ms fuori), quindi il SYNC inseguiva battute sbagliate. Ora `fissaSuiKick` (Analisi.cpp), prima del
+  passaggio alla griglia variabile: a gruppi di 16 battute, se nei gruppi con kick la griglia fissa sta sui kick
+  (mediana ≤ 8 ms) e nei gruppi senza kick le battute trovate non cadono su kick altrove (controtempi esclusi), la
+  griglia resta fissa. File di analisi v9 (i brani si rianalizzano una volta). Risultati: Papa 132,0004 e 139,9997 fissi,
+  kick entro 3 ms; Martinez e Toma invariati; il test "tempo che cambia del 3%" resta variabile. Il test sintetico col
+  break di basso in levare passava anche prima (il caso vero non si riproduce in sintetico).
+  Waveform: la scala segue il tempo del deck (`pxAlSecondo` diviso `1 + pitch`): un battito occupa la stessa larghezza
+  sui due deck a tempo, waveform e griglia si "stirano" insieme.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

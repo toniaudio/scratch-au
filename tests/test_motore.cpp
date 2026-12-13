@@ -573,6 +573,29 @@ static double frequenza(const std::vector<float>& stereo, double sr) {
 }
 
 // Brano di silenzio con un "colpo" (5 ms di 2 kHz) ogni mezzo secondo: serve a misurare l'allineamento nel tempo
+// Brano a 140 BPM fisso con kick e, nel mezzo, 30 s di break con solo un basso in levare (55 Hz): l'analisi non deve
+// prendere i controtempi del break per una deriva (griglia variabile sbagliata)
+static Traccia* kickConBreak(double secondi, double sr = 44100.0) {
+    auto* t = new Traccia();
+    t->sampleRate = sr;
+    const int64_t n = static_cast<int64_t>(secondi * sr);
+    const double battito = 60.0 / 140.0;
+    std::vector<int16_t> buf(static_cast<size_t>(n) * 2, 0);
+    for (int64_t i = 0; i < n; ++i) {
+        const double s = i / sr, inBattito = std::fmod(s - 0.1 + 10 * battito, battito);
+        const bool rottura = s > 60.0 && s < 90.0;
+        double x = 0.0;
+        if (!rottura && inBattito < 0.25)
+            x += 0.8 * std::sin(2.0 * M_PI * (50.0 + 100.0 * std::exp(-inBattito / 0.03)) * inBattito) * std::exp(-inBattito / 0.15);
+        const double levare = inBattito - 0.5 * battito;
+        if (levare >= 0.0 && levare < 0.2) x += 0.5 * std::sin(2.0 * M_PI * 55.0 * levare) * std::min(1.0, levare / 0.005) * std::exp(-levare / 0.1);
+        x += 0.03 * std::sin(2.0 * M_PI * 6000.0 * s) * (std::fmod(s, battito / 4) < 0.01 ? 1.0 : 0.0);  // charleston
+        buf[static_cast<size_t>(i) * 2] = buf[static_cast<size_t>(i) * 2 + 1] = static_cast<int16_t>(std::tanh(x) * 26000.0);
+    }
+    t->aggiungi(buf.data(), n, 2);
+    return t;
+}
+
 static Traccia* colpi(double secondi, double sr = 48000.0) {
     auto* t = new Traccia();
     t->sampleRate = sr;
@@ -1115,6 +1138,17 @@ static void testBpm() {
         std::snprintf(testo, sizeof testo, "tempo che cambia del 3%% (120 → 123,5): griglia %s, peggiore %.1f ms",
                       g.variabile() ? "variabile" : "FISSA", peggiore * 1000.0);
         verifica(g.variabile() && peggiore < 0.015, testo);
+        delete t;
+    }
+    {
+        // 140 BPM fisso con un break di solo basso in levare: le battute trovate nel break cadono sui controtempi,
+        // ma non è una deriva → griglia fissa
+        Traccia* t = kickConBreak(180.0);
+        const Tempo tempo = analizzaTempo(*t);
+        char testo[120];
+        std::snprintf(testo, sizeof testo, "break di basso in levare: %.3f BPM, griglia %s", tempo.bpm,
+                      tempo.battiti.empty() ? "fissa" : "VARIABILE");
+        verifica(tempo.battiti.empty() && std::fabs(tempo.bpm - 140.0) < 0.05, testo);
         delete t;
     }
     {

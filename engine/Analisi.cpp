@@ -719,25 +719,34 @@ static bool fissaSuiKick(const Traccia& t, double primo, double periodo, const s
     const auto k0 = static_cast<int64_t>(std::ceil((0.05 - primo) / periodo));
     int gruppiConKick = 0;
     size_t v = 0;
-    for (int64_t da = k0; primo + static_cast<double>(da + 16) * periodo < durata; da += 16) {
-        const double inizio = primo + static_cast<double>(da) * periodo, fine = inizio + 16.0 * periodo;
+    // gruppi di 16 battute; l'ultimo (8…15 battute, es. un finale che rallenta) conta in proporzione
+    for (int64_t da = k0; primo + static_cast<double>(da + 8) * periodo < durata; da += 16) {
+        int64_t a = da + 16;
+        while (a > da && primo + static_cast<double>(a) * periodo >= durata) --a;
+        const auto battute = static_cast<size_t>(a - da);
+        const double inizio = primo + static_cast<double>(da) * periodo, fine = primo + static_cast<double>(a) * periodo;
         std::vector<double> scarti;
-        for (int64_t k = da; k < da + 16; ++k) {
+        for (int64_t k = da; k < a; ++k) {
             const double p = primo + static_cast<double>(k) * periodo;
             const double x = attaccoKick(t, p * t.sampleRate);
             if (x >= 0.0) scarti.push_back(x / t.sampleRate - p);
         }
-        if (scarti.size() >= 8) {
+        if (2 * scarti.size() >= battute) {
             std::nth_element(scarti.begin(), scarti.begin() + static_cast<long>(scarti.size() / 2), scarti.end());
             if (std::fabs(scarti[scarti.size() / 2]) > 0.008) return false;
             ++gruppiConKick;
             continue;
         }
-        int altrove = 0;
+        size_t altrove = 0;
         while (v < vere.size() && vere[v] < inizio) ++v;
-        for (size_t j = v; j < vere.size() && vere[j] < fine; ++j)
-            if (attaccoKick(t, vere[j] * t.sampleRate) >= 0.0) ++altrove;
-        if (altrove >= 8) return false;
+        for (size_t j = v; j < vere.size() && vere[j] < fine; ++j) {
+            // niente battute sui controtempi: nei break le battute trovate cadono lì e il basso in levare sembra un
+            // kick; una deriva vera (anche un cambio di tempo brusco) passa prima da scarti più piccoli e si ferma lì
+            double scarto = vere[j] - primo;
+            scarto -= std::round(scarto / periodo) * periodo;
+            if (std::fabs(scarto) <= 0.35 * periodo && attaccoKick(t, vere[j] * t.sampleRate) >= 0.0) ++altrove;
+        }
+        if (2 * altrove >= battute) return false;
     }
     return gruppiConKick >= 4;
 }
