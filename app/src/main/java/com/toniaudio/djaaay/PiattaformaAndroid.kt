@@ -357,5 +357,21 @@ class PiattaformaAndroid(
 
     override fun esportaFile(nomeFile: String, testo: String) = esporta(nomeFile, testo)
 
+    // mappature MIDI: un file .txt per mappatura nella cartella interna dell'app (files/mappature)
+    private val cartellaMappature get() = File(context.filesDir, "mappature").apply { mkdirs() }
+
+    override fun leggiMappature(): List<Pair<String, String>> =
+        cartellaMappature.listFiles { f -> f.name.endsWith(".txt") }.orEmpty().mapNotNull { f ->
+            val testo = runCatching { f.readText() }.getOrNull() ?: return@mapNotNull null
+            val nome = testo.lineSequence().firstOrNull { it.startsWith("# nome:") }?.substringAfter(':')?.trim()
+                ?.takeIf { it.isNotEmpty() } ?: f.name.removeSuffix(".txt")
+            nome to testo
+        }
+
+    override fun scriviMappatura(nome: String, testo: String?): Boolean {
+        val f = File(cartellaMappature, "${nomeFileSicuro(nome)}.txt")
+        return runCatching { if (testo == null) f.delete() else f.writeText(testo) }.isSuccess
+    }
+
     override fun scegliFile() = scegli()
 }

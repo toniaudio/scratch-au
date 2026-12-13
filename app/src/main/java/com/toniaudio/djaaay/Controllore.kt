@@ -66,6 +66,10 @@ interface Piattaforma {
 
     // Mappature MIDI su file: il sistema chiede dove salvare / quale file aprire (poi Controllore.mappaturaImporta)
     fun esportaFile(nomeFile: String, testo: String)
+    /** Mappature MIDI salvate come file nella cartella interna dell'app: (nome, testo del file). */
+    fun leggiMappature(): List<Pair<String, String>>
+    /** Scrive (o, con testo null, cancella) il file della mappatura `nome`; false = non riuscito. */
+    fun scriviMappatura(nome: String, testo: String?): Boolean
     fun scegliFile()
 }
 
@@ -95,6 +99,7 @@ class Controllore(
         caricaMidi()
         caricaMappature()
         caricaDvs()
+        stato.midi.scelto = stato.midi.controller.firstOrNull()
         stato.opzioni.schedaUscita = piattaforma.leggiPreferenza("uscitaScheda")
         applicaDvs()
         caricaCampionatore()
@@ -809,6 +814,9 @@ class Controllore(
         for (n in nomi) if (n !in collegati) mostra("Controller MIDI collegato: $n")
         collegati = nomi.toList()
         stato.midi.dispositivo = nomi.joinToString(" + ").ifEmpty { null }
+        stato.midi.collegati.clear()
+        stato.midi.collegati += nomi
+        if (stato.midi.scelto?.let { it in stato.midi.controller } != true) stato.midi.scelto = stato.midi.controller.firstOrNull()
         ledInviati.clear()  // controller nuovo: i LED si rimandano tutti
     }
 
@@ -897,6 +905,14 @@ class Controllore(
         ultimoValore[s] = m.valore
         val midi = stato.midi
         midi.ultimo = (if (collegati.size > 1) "${s.controller} · " else "") + "${s.testo} = ${m.valore}"
+        // nelle opzioni si vede la scheda del controller mosso, con il comando evidenziato; contano il tasto premuto
+        // e la manopola mossa davvero (≥ 3 passi, o una manopola infinita che ripete il valore), non il tremolio
+        val mosso = if (s.nota) m.valore > 0 else prima == null || abs(m.valore - prima) >= 3 || m.valore == prima
+        if (mosso) {
+            midi.toccato = s
+            midi.tocchi++
+            if (s.controller.isNotEmpty() && midi.scelto != s.controller) midi.scelto = s.controller
+        }
         val bersaglio = midi.bersaglio
         if (bersaglio != null) {
             // LEARN: il primo controllo mosso (tasto premuto o manopola girata) va al comando scelto;
@@ -1078,9 +1094,16 @@ class Controllore(
         salvaMidi()
     }
 
-    fun midiAzzera() {
-        stato.midi.assegnazioni.clear()
+    /** Toglie le assegnazioni di un controller (null = tutte). */
+    fun midiAzzera(controller: String? = null) {
+        // anche quelle di prima "per tutti i controller": nella scheda del controller si vedono come sue
+        if (controller == null) stato.midi.assegnazioni.clear()
+        else stato.midi.assegnazioni.removeAll { it.sorgente.controller == controller || it.sorgente.controller.isEmpty() }
         salvaMidi()
+    }
+
+    fun midiScegliController(nome: String) {
+        stato.midi.scelto = nome
     }
 
     /** Configurazione guidata (X-Session Pro, o completa per controller come lo Zomo MC-1000): un controllo alla volta. */
@@ -1130,23 +1153,36 @@ class Controllore(
     }
 
     // ------------------------------------------------------------------ Mappature salvate (nome + assegnazioni)
+    // Un file per mappatura nella cartella interna dell'app (stesso formato dell'esportazione).
     private fun caricaMappature() {
-        val testo = piattaforma.leggiPreferenza("mappature") ?: return
-        for (riga in testo.split('\n')) {
-            val (nome, voci) = riga.split('\t').takeIf { it.size == 2 } ?: continue
-            stato.midi.mappature += nome to voci
+        // quelle salvate nelle preferenze dalle versioni di prima diventano file
+        piattaforma.leggiPreferenza("mappature")?.takeIf { it.isNotEmpty() }?.let { vecchie ->
+            var tutte = true
+            for (riga in vecchie.split('\n')) {
+                val (nome, voci) = riga.split('\t').takeIf { it.size == 2 } ?: continue
+                tutte = piattaforma.scriviMappatura(nome, testoFileMappatura(nome, voci)) && tutte
+            }
+            if (tutte) piattaforma.salvaPreferenza("mappature", "")  // se un file non si scrive si riprova al prossimo avvio
+        }
+        for ((nome, testo) in piattaforma.leggiMappature().sortedBy { it.first.lowercase() }) {
+            val voci = leggiAssegnazioni(testo)
+            if (voci.isNotEmpty()) stato.midi.mappature += nome to testoAssegnazioni(voci)
         }
     }
 
-    private fun salvaMappature() =
-        piattaforma.salvaPreferenza("mappature", stato.midi.mappature.joinToString("\n") { "${it.first}\t${it.second}" })
+    private fun testoFileMappatura(nome: String, voci: String) =
+        "$INTESTAZIONE_MAPPATURA\n# nome: $nome\n" + testoAssegnazioni(leggiAssegnazioni(voci), "\n") + "\n"
 
-    /** Salva le assegnazioni attuali con un nome (lo stesso nome la sostituisce). */
-    fun mappaturaSalva(nome: String) {
+    /**
+     * Salva con un nome le assegnazioni di un controller (null = tutte); lo stesso nome la sostituisce.
+     * Le assegnazioni "per tutti i controller" (di prima) vanno con quelle del controller.
+     */
+    fun mappaturaSalva(nome: String, controller: String? = null) {
         val pulito = nome.filter { it >= ' ' }.trim().take(40)
         if (pulito.isEmpty()) return mostra("Scrivi un nome per la mappatura")
-        if (stato.midi.assegnazioni.isEmpty()) return mostra("Nessun comando assegnato da salvare")
-        aggiungiMappatura(pulito, testoAssegnazioni(stato.midi.assegnazioni))
+        val voci = stato.midi.assegnazioni.filter { controller == null || it.sorgente.controller == controller || it.sorgente.controller.isEmpty() }
+        if (voci.isEmpty()) return mostra("Nessun comando assegnato da salvare")
+        aggiungiMappatura(pulito, testoAssegnazioni(voci))
         mostra("Mappatura salvata: $pulito")
     }
 
@@ -1154,32 +1190,41 @@ class Controllore(
         val m = stato.midi.mappature
         val i = m.indexOfFirst { it.first == nome }
         if (i >= 0) m[i] = nome to voci else m += nome to voci
-        salvaMappature()
+        piattaforma.scriviMappatura(nome, testoFileMappatura(nome, voci))
     }
 
-    /** Le assegnazioni della mappatura prendono il posto di quelle attuali. */
-    fun mappaturaCarica(nome: String) {
+    /**
+     * Carica una mappatura. Con `controller`: tutta la mappatura va a quel controller (anche se è stata fatta con
+     * un altro) e prende il posto delle sue assegnazioni. Senza: ogni comando torna al suo controller e si
+     * sostituiscono solo i comandi dei controller della mappatura.
+     */
+    fun mappaturaCarica(nome: String, controller: String? = null) {
         val voci = stato.midi.mappature.firstOrNull { it.first == nome }?.second ?: return
-        val nuove = leggiAssegnazioni(voci)
-        // si sostituiscono solo i comandi dei controller della mappatura (gli altri controller restano come sono)
-        val controller = nuove.map { it.sorgente.controller }.toSet()
-        stato.midi.assegnazioni.removeAll { "" in controller || it.sorgente.controller.isEmpty() || it.sorgente.controller in controller }
+        val lette = leggiAssegnazioni(voci)
+        val nuove = if (controller == null) lette else lette.map { it.copy(sorgente = it.sorgente.copy(controller = controller)) }.distinct()
+        if (controller == null) {
+            val dei = nuove.map { it.sorgente.controller }.toSet()
+            stato.midi.assegnazioni.removeAll { "" in dei || it.sorgente.controller.isEmpty() || it.sorgente.controller in dei }
+        } else {
+            // anche quelle "per tutti" sugli stessi controlli: altrimenti un tasto farebbe due volte la stessa cosa
+            val controlli = nuove.map { it.sorgente.copy(controller = "") }.toSet()
+            stato.midi.assegnazioni.removeAll { it.sorgente.controller == controller || (it.sorgente.controller.isEmpty() && it.sorgente in controlli) }
+        }
         stato.midi.assegnazioni += nuove
         ledInviati.clear()
         jogCentrato.clear()
         encoder.clear()
         salvaMidi()
-        mostra("Mappatura caricata: $nome (${nuove.size} comandi)")
+        mostra("Mappatura caricata: $nome (${nuove.size} comandi)" + if (controller != null) " su $controller" else "")
     }
 
     fun mappaturaCancella(nome: String) {
-        if (stato.midi.mappature.removeAll { it.first == nome }) salvaMappature()
+        if (stato.midi.mappature.removeAll { it.first == nome }) piattaforma.scriviMappatura(nome, null)
     }
 
     fun mappaturaEsporta(nome: String) {
         val voci = stato.midi.mappature.firstOrNull { it.first == nome }?.second ?: return
-        val testo = "$INTESTAZIONE_MAPPATURA\n# nome: $nome\n" + testoAssegnazioni(leggiAssegnazioni(voci), "\n") + "\n"
-        piattaforma.esportaFile("DVS - ${nome.replace(Regex("[\\\\/:*?\"<>|]"), "_")}.txt", testo)
+        piattaforma.esportaFile("DVS - ${nomeFileSicuro(nome)}.txt", testoFileMappatura(nome, voci))
     }
 
     fun mappaturaImportaScegli() = piattaforma.scegliFile()
@@ -1191,7 +1236,7 @@ class Controllore(
         val nome = testo.lineSequence().firstOrNull { it.startsWith("# nome:") }?.substringAfter(':')?.filter { it >= ' ' }?.trim()?.take(40)
             ?.takeIf { it.isNotEmpty() } ?: nomeFile.substringBeforeLast('.').removePrefix("DVS - ").trim().take(40).ifEmpty { "Importata" }
         aggiungiMappatura(nome, testoAssegnazioni(voci))
-        mappaturaCarica(nome)
+        mappaturaCarica(nome, stato.midi.scelto)  // sul controller scelto (il file può venire da un altro)
     }
 
     // ------------------------------------------------------------------ DVS

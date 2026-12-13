@@ -269,7 +269,45 @@ class StatoMidi {
     var passo by mutableIntStateOf(0)
     var ultimo by mutableStateOf("")                  // ultimo messaggio ricevuto (per vedere che arriva)
     val mappature = mutableStateListOf<Pair<String, String>>()  // mappature salvate: nome → assegnazioni
+    val collegati = mutableStateListOf<String>()      // controller collegati adesso
+    var scelto by mutableStateOf<String?>(null)       // controller mostrato nelle opzioni (la sua scheda)
+    var toccato by mutableStateOf<SorgenteMidi?>(null)  // ultimo controllo mosso: si evidenzia nell'elenco
+    var tocchi by mutableIntStateOf(0)                // cambia a ogni messaggio (per l'evidenziazione)
+
+    /** Controller da mostrare: i collegati e quelli che hanno assegnazioni (anche se ora staccati). */
+    val controller: List<String>
+        get() = (collegati + assegnazioni.map { it.sorgente.controller }.filter { it.isNotEmpty() }).distinct()
 }
+
+/** Gruppi dell'elenco delle assegnazioni, nell'ordine in cui si vedono. */
+val GRUPPI_MIDI = listOf("TRASPORTO", "PITCH E JOG", "HOT CUE", "LOOP", "EFFETTI", "MIXER", "CUFFIE", "LIBRERIA", "CAMPIONATORE")
+
+fun gruppoMidi(a: AzioneMidi): String = when {
+    a.name.startsWith("CAMPIONE") -> "CAMPIONATORE"
+    a.name.startsWith("LIB_") -> "LIBRERIA"
+    a.name.startsWith("FX_") -> "EFFETTI"
+    a.name.startsWith("LOOP") -> "LOOP"
+    a.name.startsWith("HOT_CUE") || a.name.startsWith("CANCELLA_CUE") -> "HOT CUE"
+    a.name.startsWith("PITCH") || a.name.startsWith("JOG") -> "PITCH E JOG"
+    a == AzioneMidi.CUFFIA || a == AzioneMidi.MIX_CUFFIE || a == AzioneMidi.VOLUME_CUFFIE -> "CUFFIE"
+    a in setOf(AzioneMidi.PLAY, AzioneMidi.CUE, AzioneMidi.SYNC, AzioneMidi.KEY, AzioneMidi.DVS, AzioneMidi.SLIP,
+        AzioneMidi.QUANTIZE, AzioneMidi.SHIFT) -> "TRASPORTO"
+    else -> "MIXER"
+}
+
+/** Righe dell'elenco delle assegnazioni: titolo del gruppo (azione null) o comando con il suo deck. */
+val RIGHE_MIDI: List<Pair<String, Pair<AzioneMidi, Int>?>> = buildList {
+    for (g in GRUPPI_MIDI) {
+        add(g to null)
+        for (a in AzioneMidi.entries.filter { gruppoMidi(it) == g }) {
+            add(g to (a to 0))
+            if (a.perDeck) add(g to (a to 1))
+        }
+    }
+}
+
+/** Il nome di una mappatura usabile come nome di file (niente / \\ : * ? " < > |). */
+fun nomeFileSicuro(nome: String) = nome.replace(Regex("[\\\\/:*?\"<>|]"), "_")
 
 /** Prima riga dei file di mappatura esportati. */
 const val INTESTAZIONE_MAPPATURA = "# DVS mappatura MIDI"

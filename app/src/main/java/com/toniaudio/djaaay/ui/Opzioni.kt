@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,7 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.toniaudio.djaaay.AzioneMidi
+import com.toniaudio.djaaay.Assegnazione
+import com.toniaudio.djaaay.RIGHE_MIDI
+import com.toniaudio.djaaay.SorgenteMidi
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.PROCEDURA_COMPLETA
 import com.toniaudio.djaaay.PROCEDURA_ZOMO
@@ -275,39 +278,48 @@ private fun RigaScelta(nome: String, voci: List<String>, scelta: Int, larghezzaV
 @Composable
 private fun SchedaMidi(app: StatoApp, c: Controllore) {
     val midi = app.midi
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    val scelto = midi.scelto
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        // 1) i controller: tocco = la sua scheda
+        Column(Modifier.width(170.dp).verticalScroll(rememberScrollState())) {
             Titolo("CONTROLLER")
-            Riga(midi.dispositivo ?: "Nessun controller", if (midi.dispositivo != null) "collegato via USB" else "collega il controller con il cavo USB (adattatore USB-C)") {
-                if (midi.dispositivo != null) {
-                    Row(
-                        Modifier.background(Colori.Verde.copy(alpha = 0.15f), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(6.dp).background(Colori.Verde, RoundedCornerShape(3.dp)))
-                        Spacer(Modifier.width(5.dp))
-                        Text("collegato", color = Colori.Verde, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
+            if (midi.controller.isEmpty()) {
+                Text("Nessun controller. Collegalo con il cavo USB (adattatore USB-C).", color = Colori.Spento, fontSize = 10.sp)
+            }
+            for (n in midi.controller) {
+                val collegato = n in midi.collegati
+                Row(
+                    Modifier.fillMaxWidth().height(30.dp)
+                        .background(if (n == scelto) Colori.Pannello else Color.Transparent, RoundedCornerShape(7.dp))
+                        .border(1.dp, if (n == scelto) Colori.Linea else Color.Transparent, RoundedCornerShape(7.dp))
+                        .pointerInput(n) { detectTapGestures { c.midiScegliController(n) } }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(7.dp).background(if (collegato) Colori.Verde else Colori.Scuro, RoundedCornerShape(4.dp)))
+                    Spacer(Modifier.width(7.dp))
+                    Text(n, color = if (collegato) Colori.Testo else Colori.Spento, fontSize = 10.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text("${midi.assegnazioni.count { it.sorgente.controller == n }}", color = Colori.Spento, fontSize = 9.sp)
                 }
             }
-            if (midi.ultimo.isNotEmpty()) Text("ultimo messaggio: ${midi.ultimo}", color = Colori.Spento, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-            Riga("Zomo MC-1000: mappatura pronta", "funzioni e luci già decise: tocchi ogni controllo una volta, nell'ordine (47 passi)") {
-                PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia(PROCEDURA_ZOMO) }
-            }
-            Riga("Configurazione completa", "qualsiasi controller (X-Session Pro, Zomo…): tutti i comandi dei 2 deck, jog e LED (salta quello che non c'è)") {
-                PulsanteOpzioni("INIZIA", acceso = false) { c.proceduraInizia(PROCEDURA_COMPLETA) }
-            }
-            Riga("Assegna comandi", "LEARN: tocchi un comando dell'app e muovi quello del controller") {
-                PulsanteOpzioni("LEARN", acceso = true) { c.learnAttiva(true) }
-            }
-            Riga("Togli tutte le assegnazioni", null) {
-                PulsanteOpzioni("Azzera", acceso = false) { c.midiAzzera() }
-            }
+            Titolo("ASSEGNA")
+            PulsanteOpzioni("LEARN", acceso = true, larghezza = 160.dp) { c.learnAttiva(true) }
+            Text("tocchi un comando dell'app (o nell'elenco) e muovi quello del controller", color = Colori.Spento, fontSize = 9.sp,
+                modifier = Modifier.padding(top = 3.dp, bottom = 8.dp))
+            PulsanteOpzioni("CONFIGURAZIONE COMPLETA", acceso = false, larghezza = 160.dp) { c.proceduraInizia(PROCEDURA_COMPLETA) }
+            Text("tutti i comandi dei 2 deck, uno alla volta (salta quello che non c'è)", color = Colori.Spento, fontSize = 9.sp,
+                modifier = Modifier.padding(top = 3.dp, bottom = 8.dp))
+            PulsanteOpzioni("ZOMO MC-1000", acceso = false, larghezza = 160.dp) { c.proceduraInizia(PROCEDURA_ZOMO) }
+            Text("funzioni già decise: tocchi ogni controllo una volta (47 passi)", color = Colori.Spento, fontSize = 9.sp,
+                modifier = Modifier.padding(top = 3.dp))
+        }
+        // 2) mappature salvate nell'app: si caricano sul controller scelto
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Titolo("MAPPATURE")
-            var nome by remember { mutableStateOf(midi.dispositivo ?: "") }
-            Riga("Salva con nome", "le assegnazioni di adesso") {
+            var nome by remember(scelto) { mutableStateOf(scelto ?: "") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.width(110.dp).height(26.dp)
+                    Modifier.weight(1f).height(26.dp)
                         .background(Colori.Pannello, RoundedCornerShape(7.dp))
                         .border(1.dp, Colori.Linea, RoundedCornerShape(7.dp))
                         .padding(horizontal = 8.dp),
@@ -323,45 +335,82 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                PulsanteOpzioni("SALVA", acceso = false) { c.mappaturaSalva(nome) }
+                PulsanteOpzioni("SALVA", acceso = false, larghezza = 62.dp) { c.mappaturaSalva(nome, scelto) }
             }
-            Riga("Importa da file", "un file .txt esportato da DVS") {
-                PulsanteOpzioni("IMPORTA", acceso = false) { c.mappaturaImportaScegli() }
-            }
+            Text(
+                if (scelto != null) "salva le assegnazioni di $scelto; CARICA le mette su $scelto" else "salva tutte le assegnazioni",
+                color = Colori.Spento, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp, bottom = 4.dp),
+            )
             if (midi.mappature.isEmpty()) Text("Nessuna mappatura salvata", color = Colori.Spento, fontSize = 10.sp)
             for ((n, voci) in midi.mappature) {
-                Riga(n, "${voci.count { it == ';' } + 1} comandi") {
-                    PulsanteOpzioni("CARICA", acceso = false, larghezza = 62.dp) { c.mappaturaCarica(n) }
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(n, color = Colori.Testo, fontSize = 10.5.sp, maxLines = 1)
+                        Text("${voci.count { it == ';' } + 1} comandi", color = Colori.Spento, fontSize = 8.5.sp)
+                    }
+                    PulsanteOpzioni("CARICA", acceso = false, larghezza = 56.dp) { c.mappaturaCarica(n, scelto) }
                     Spacer(Modifier.width(4.dp))
-                    PulsanteOpzioni("ESPORTA", acceso = false, larghezza = 66.dp) { c.mappaturaEsporta(n) }
+                    PulsanteOpzioni("ESPORTA", acceso = false, larghezza = 60.dp) { c.mappaturaEsporta(n) }
                     Spacer(Modifier.width(4.dp))
                     PulsanteOpzioni("✕", acceso = false, larghezza = 26.dp) { c.mappaturaCancella(n) }
                 }
             }
-            Titolo("COMANDI ASSEGNABILI")
-            Text(
-                "Tutti quelli nell'elenco a destra: toccane uno e muovi il controllo. Ci sono anche quelli senza tasto " +
-                    "sullo schermo (libreria su/giù/scorri/carica, effetto successivo).",
-                color = Colori.Spento, fontSize = 10.sp,
-            )
+            Spacer(Modifier.height(6.dp))
+            Riga("Importa da file", "un file .txt esportato da DVS") {
+                PulsanteOpzioni("IMPORTA", acceso = false, larghezza = 66.dp) { c.mappaturaImportaScegli() }
+            }
+            Riga(if (scelto != null) "Togli le assegnazioni di $scelto" else "Togli tutte le assegnazioni", null) {
+                PulsanteOpzioni("AZZERA", acceso = false, larghezza = 66.dp) { c.midiAzzera(scelto) }
+            }
         }
-        Column(Modifier.weight(1f)) {
-            Titolo("ASSEGNAZIONI")
-            Column(Modifier.fillMaxSize().border(1.dp, Colori.Linea, RoundedCornerShape(8.dp))) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Etichetta("FUNZIONE", Colori.Spento, 8.sp, Modifier.weight(1f))
-                    Etichetta("CONTROLLER", Colori.Spento, 8.sp, Modifier.weight(1f))
+        // 3) le assegnazioni del controller scelto, a gruppi; il controllo mosso si evidenzia
+        Column(Modifier.weight(1.3f)) {
+            Titolo(if (scelto != null) "ASSEGNAZIONI · $scelto" else "ASSEGNAZIONI")
+            fun diQuesto(a: Assegnazione) = scelto == null || a.sorgente.controller == scelto || a.sorgente.controller.isEmpty()
+            val lista = rememberLazyListState()
+            var evidenziato by remember { mutableStateOf<SorgenteMidi?>(null) }
+            val tocchiAllApertura = remember { midi.tocchi }
+            LaunchedEffect(midi.tocchi) {
+                if (midi.tocchi == tocchiAllApertura) return@LaunchedEffect  // solo i controlli mossi con la scheda aperta
+                val t = midi.toccato ?: return@LaunchedEffect
+                evidenziato = t
+                val riga = RIGHE_MIDI.indexOfFirst { (_, r) ->
+                    r != null && midi.assegnazioni.any { it.azione == r.first && it.deck == r.second && diQuesto(it) && it.sorgente.corrisponde(t) }
                 }
-                val righe = AzioneMidi.entries.flatMap { a -> if (a.perDeck) listOf(a to 0, a to 1) else listOf(a to 0) }
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(righe) { (azione, deck) ->
-                        val assegnata = midi.assegnazioni.firstOrNull { it.azione == azione && it.deck == deck }
-                        val inAttesa = midi.bersaglio == (azione to deck)
+                if (riga >= 0) lista.animateScrollToItem((riga - 2).coerceAtLeast(0))
+                delay(2000)
+                evidenziato = null
+            }
+            val t = evidenziato
+            if (t != null) {
+                val usato = midi.assegnazioni.any { diQuesto(it) && it.sorgente.corrisponde(t) }
+                Text(
+                    t.testo + if (usato) " · evidenziato nell'elenco" else " · non assegnato",
+                    color = if (usato) Colori.Verde else Colori.Spento, fontSize = 9.sp, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(bottom = 3.dp),
+                )
+            }
+            Column(Modifier.fillMaxSize().border(1.dp, Colori.Linea, RoundedCornerShape(8.dp))) {
+                LazyColumn(Modifier.fillMaxSize(), state = lista) {
+                    items(RIGHE_MIDI) { (gruppo, riga) ->
+                        if (riga == null) {
+                            Etichetta(gruppo, Colori.Spento, 8.sp, Modifier.fillMaxWidth().padding(start = 10.dp, top = 8.dp, bottom = 2.dp))
+                            return@items
+                        }
+                        val (azione, deck) = riga
+                        val assegnate = midi.assegnazioni.filter { it.azione == azione && it.deck == deck && diQuesto(it) }.sortedBy { it.shift }
+                        val inAttesa = midi.bersaglio == riga
+                        val acceso = t != null && assegnate.any { it.sorgente.corrisponde(t) }
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .height(26.dp)
-                                .background(if (inAttesa) Colori.Verde.copy(alpha = 0.15f) else Color.Transparent)
+                                .background(
+                                    when {
+                                        inAttesa || acceso -> Colori.Verde.copy(alpha = 0.18f)
+                                        else -> Color.Transparent
+                                    },
+                                )
                                 .pointerInput(azione, deck) { detectTapGestures { c.learnScegli(azione, deck) } }
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -370,16 +419,16 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                             Text(
                                 when {
                                     inAttesa -> "muovi il controllo…"
-                                    assegnata != null -> (if (assegnata.shift) "SHIFT + " else "") + assegnata.sorgente.testo
+                                    assegnate.isNotEmpty() -> assegnate.joinToString(" / ") { (if (it.shift) "SHIFT + " else "") + it.sorgente.testo }
                                     else -> "—"
                                 },
-                                color = if (inAttesa) Colori.Verde else if (assegnata != null) Colori.Neutro else Colori.Scuro,
+                                color = if (inAttesa || acceso) Colori.Verde else if (assegnate.isNotEmpty()) Colori.Neutro else Colori.Scuro,
                                 fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1,
                             )
                             Box(
-                                Modifier.size(22.dp).pointerInput(assegnata) { detectTapGestures { assegnata?.let { c.midiRimuovi(it) } } },
+                                Modifier.size(22.dp).pointerInput(assegnate) { detectTapGestures { assegnate.forEach { c.midiRimuovi(it) } } },
                                 contentAlignment = Alignment.Center,
-                            ) { if (assegnata != null) Text("✕", color = Colori.Spento, fontSize = 10.sp) }
+                            ) { if (assegnate.isNotEmpty()) Text("✕", color = Colori.Spento, fontSize = 10.sp) }
                         }
                     }
                 }

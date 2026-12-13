@@ -490,6 +490,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   intero; lo spegnimento del loop è subito; niente keylock sui pad; la fase non si riallinea se il deck salta; il pad in
   attesa della battuta non si illumina; la griglia dell'EDIT è fissa (niente griglia variabile). Deck che si ferma: il
   tocco in attesa parte subito, il pad che suona tiene la sua velocità; la coda di ripartenza va alla stessa velocità.
+- **Sezione MIDI per controller** (13/12, richiesta dell'utente): Opzioni › MIDI in 3 colonne: CONTROLLER (collegati con
+  LED verde + quelli che hanno solo assegnazioni, tocco = scelto, `StatoMidi.scelto/collegati/controller`), LEARN /
+  configurazione completa / Zomo; MAPPATURE = un file .txt per mappatura in `files/mappature` (`Piattaforma.leggiMappature/
+  scriviMappatura`, quelle vecchie nella preferenza "mappature" passano ai file al primo avvio), SALVA = assegnazioni del
+  controller scelto (+ quelle vecchie "per tutti"), CARICA e IMPORTA = sul controller scelto (sorgenti riportate a lui,
+  tolte le sue e quelle "per tutti" sugli stessi controlli), AZZERA del controller; ASSEGNAZIONI del controller scelto
+  a gruppi (`GRUPPI_MIDI`/`RIGHE_MIDI`). Muovendo un controllo (tasto premuto o manopola ≥ 3 passi, non il tremolio) si
+  passa alla scheda del suo controller e la riga si evidenzia in verde per 2 s con scorrimento (`toccato`/`tocchi`).
 - **Timecode diverso per giradischi** (13/12, richiesta dell'utente: un disco Serato e uno Traktor): con il giradischi 2
   scelto, Opzioni › DVS mostra Timecode e Giri per ognuno (`StatoDvs.tipoB/giri45B`, ParDvs 8/9 → `timecode[1]`,
   salvati in v[8]/v[9]; i salvataggi vecchi copiano l'1). Test: assoluta con Serato sull'1 e Traktor sul 2.

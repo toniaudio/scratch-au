@@ -68,6 +68,12 @@ class PonteFinto : Ponte {
 
 class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
     val preferenze = mutableMapOf<String, String>()
+    val mappature = linkedMapOf<String, String>()  // la cartella delle mappature
+    override fun leggiMappature() = mappature.toList()
+    override fun scriviMappatura(nome: String, testo: String?): Boolean {
+        if (testo == null) mappature.remove(nome) else mappature[nome] = testo
+        return true
+    }
     var caricati = mutableListOf<Pair<Long, Int>>()
     var rec = false
 

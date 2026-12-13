@@ -1169,4 +1169,49 @@ class ControlloreTest {
             byteArrayOf(0x0A, 0x32, 0x2F) + "/data/app/x/lib/arm64/libdjaaay.so".toByteArray() + byteArrayOf(0x0A) + "\"_ZN6djaaay4Deck6renderEPfi".toByteArray()
         assertEquals("SIGSEGV\nFORTIFY: mutex rotto\n_ZN6djaaay4Deck6renderEPfi", righeTombstone(dati))
     }
+
+    @Test
+    fun schedaPerControllerEMappatureSuFile() {
+        fun da(controller: String, numero: Int, v: Int) = c.midi(MessaggioMidi(SorgenteMidi(true, 0, numero, controller), v))
+        c.midiCollegato("X-Session", "Zomo")
+        assertEquals(listOf("X-Session", "Zomo"), stato.midi.collegati.toList())
+        assertEquals("X-Session", stato.midi.scelto)
+        c.learnScegli(AzioneMidi.PLAY, 0); da("X-Session", 31, 127); da("X-Session", 31, 0)
+        c.learnScegli(AzioneMidi.CUE, 0); da("X-Session", 32, 127); da("X-Session", 32, 0)
+        c.learnScegli(AzioneMidi.SYNC, 1); da("Zomo", 40, 127); da("Zomo", 40, 0)
+        // muovere un controllo dello Zomo mostra la sua scheda e lo evidenzia
+        val prima = stato.midi.tocchi
+        da("Zomo", 40, 127)
+        assertEquals("Zomo", stato.midi.scelto)
+        assertEquals(SorgenteMidi(true, 0, 40, "Zomo"), stato.midi.toccato)
+        assertTrue(stato.midi.tocchi > prima)
+        // la mappatura dell'X-Session (solo i suoi comandi) va in un file e si carica sullo Zomo
+        c.mappaturaSalva("Base", "X-Session")
+        assertTrue(piattaforma.mappature["Base"]!!.contains("N0.31@X-Session=PLAY,0"))
+        assertFalse(piattaforma.mappature["Base"]!!.contains("SYNC"))
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 31), AzioneMidi.KEY, 0)  // vecchia "per tutti", stesso tasto
+        c.mappaturaCarica("Base", "Zomo")
+        val zomo = stato.midi.assegnazioni.filter { it.sorgente.controller == "Zomo" }.map { it.azione to it.sorgente.numero }.toSet()
+        assertEquals(setOf(AzioneMidi.PLAY to 31, AzioneMidi.CUE to 32), zomo)  // il SYNC di prima dello Zomo è sostituito
+        assertEquals(2, stato.midi.assegnazioni.count { it.sorgente.controller == "X-Session" })  // l'X-Session non cambia
+        assertTrue(stato.midi.assegnazioni.none { it.sorgente.controller.isEmpty() })  // niente doppio comando sul 31
+        // azzera solo un controller
+        c.midiAzzera("Zomo")
+        assertTrue(stato.midi.assegnazioni.all { it.sorgente.controller == "X-Session" })
+        // riaprendo l'app le mappature si rileggono dalla cartella
+        val altro = StatoApp()
+        Controllore(altro, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(listOf("Base"), altro.midi.mappature.map { it.first })
+    }
+
+    @Test
+    fun mappatureVecchieDiventanoFile() {
+        val p = PiattaformaFinta()
+        p.preferenze["mappature"] = "Vecchia\tN0.31=PLAY,0;C0.7=VOLUME,1"
+        val s = StatoApp()
+        Controllore(s, PonteFinto(), p, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(listOf("Vecchia"), s.midi.mappature.map { it.first })
+        assertTrue(p.mappature["Vecchia"]!!.startsWith(INTESTAZIONE_MAPPATURA))
+        assertEquals("", p.preferenze["mappature"])
+    }
 }
