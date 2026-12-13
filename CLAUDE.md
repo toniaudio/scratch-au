@@ -596,9 +596,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   hot cue/salti, CUE, caricamento, SYNC spento, DVS; cambiare la lunghezza lo tiene; un allineamento SYNC durante il
   loop sposta anche il rientro. Senza SYNC il loop si spegne come prima. Test `testSincroUscitaLoop`.
 - **CUE sulla waveform** (13/12): riga bianca leggera con triangolino bianco in basso nel punto del CUE.
-- **Filtro con risonanza "Pioneer"** (13/12, scelta dell'utente: bozzo forte solo sopra i bassi): Q 1,9 (≈ +6 dB sul
-  taglio, test +5,6 dB) con il taglio sopra 400 Hz, Butterworth sotto 200 Hz (kick sempre entro ~3 ms), raccordo in mezzo.
-- **EQ: taglio bassi/medi a 180 Hz** (13/12, l'utente: "toglie troppo anche sui medi"; prima 250 Hz), sempre LR4 24 dB/ottava (provato a chiedere 12 dB e poi tenuto 24). Medi/alti a 2,5 kHz. L'analisi (waveform) resta a 250 Hz.
+- **Filtro con risonanza** (13/12, scelta dell'utente: bozzo solo sopra i bassi; prima +6 dB, "troppo aggressivo" → +2 dB
+  fisso): Q 1,13 con il taglio sopra 400 Hz, Butterworth sotto 200 Hz (kick sempre entro ~3 ms), raccordo in mezzo.
+- **EQ: taglio bassi/medi a 220 Hz** (13/12, l'utente: "toglie troppo anche sui medi"; prima 250, poi 180), sempre LR4 24 dB/ottava (12 dB scartato: kill meno netto e medi più toccati). Medi/alti a 2,5 kHz. L'analisi (waveform) resta a 250 Hz.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

@@ -40,7 +40,7 @@ void Mixer::prepara(double sampleRate) {
     sr_ = static_cast<float>(sampleRate);
     for (auto& s : st_) {
         for (int c = 0; c < 2; ++c) {
-            s.eq[c].imposta(180.0f, 2500.0f, sr_);  // bassi a 180 Hz (scelta dell'utente; prima 250)
+            s.eq[c].imposta(220.0f, 2500.0f, sr_);  // bassi a 220 Hz (scelta dell'utente; prima 250, poi 180)
             s.eq[c].azzera();
             s.filtro[c].azzera();
         }
@@ -76,9 +76,9 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
     } else {
         s.passaAlto = vuoleAlto;  // stesso filtro: cambia solo l'uscita usata, a volume zero
         s.fc = vuoleAlto ? 20.0f * std::pow(400.0f, quanto) : 20000.0f * std::pow(0.003f, quanto);
-        // risonanza "Pioneer" (Q 1,9 ≈ +6 dB sul taglio) sopra 400 Hz; sotto 200 Hz Butterworth: sui bassi farebbe
-        // "suonare" il filtro e il kick arriverebbe tardi (fino a 30 ms contro l'altro deck: sembra fuori SYNC)
-        s.q = 0.7071f + 1.2f * std::clamp((s.fc - 200.0f) / 200.0f, 0.0f, 1.0f);
+        // risonanza leggera (Q 1,13: bozzo di +2 dB appena sotto il taglio) sopra 400 Hz; sotto 200 Hz Butterworth:
+        // sui bassi farebbe "suonare" il filtro e il kick arriverebbe tardi (fino a 30 ms: sembra fuori SYNC)
+        s.q = 0.7071f + 0.42f * std::clamp((s.fc - 200.0f) / 200.0f, 0.0f, 1.0f);
         obiettivoMix = quanto > 0.0f ? 1.0f : 0.0f;
     }
     const bool passaAlto = s.passaAlto;

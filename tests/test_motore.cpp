@@ -437,7 +437,7 @@ static void testMixer() {
         verifica(neutro > 0.45f && kill < 0.1f * neutro, testo);
     }
 
-    // BASSI in kill: i medi restano (taglio a 180 Hz, 12 dB/ottava)
+    // BASSI in kill: i medi restano (taglio a 220 Hz)
     for (double hz : {500.0, 1000.0}) {
         Motore m;
         m.prepara(48000.0);
@@ -456,7 +456,7 @@ static void testMixer() {
     }
 
     // EQ al centro: volume invariato anche sulle frequenze di confine tra le bande
-    for (double hz : {100.0, 180.0, 300.0, 1000.0, 2500.0}) {
+    for (double hz : {100.0, 220.0, 300.0, 1000.0, 2500.0}) {
         Motore m;
         m.prepara(48000.0);
         m.deck[0].avvioSecondi = 0.0f;
@@ -524,7 +524,7 @@ static void testMixer() {
         }
     }
 
-    // Risonanza sul taglio: LP a 2 kHz, una sinusoide a 2 kHz esce ~+6 dB (il "bozzo" dei filtri Pioneer)
+    // Risonanza sul taglio: LP a 2 kHz, una sinusoide a 2 kHz esce ~+1 dB (= Q; il bozzo è +2 dB poco sotto)
     {
         auto picco = [](float filtro) {
             Mixer mx;
@@ -544,8 +544,8 @@ static void testMixer() {
         };
         const double db = 20.0 * std::log10(picco(-(0.02f + 0.98f * 0.3964f)) / picco(0.0f));
         char testo[80];
-        std::snprintf(testo, sizeof testo, "filtro LP: risonanza sul taglio %+.1f dB (+5…+7)", db);
-        verifica(db > 5.0 && db < 7.0, testo);
+        std::snprintf(testo, sizeof testo, "filtro LP: risonanza sul taglio %+.1f dB (+0,7…+1,4)", db);
+        verifica(db > 0.7 && db < 1.4, testo);
     }
 
     // Filtro che salta da passa-basso a passa-alto (es. da MIDI): niente click
