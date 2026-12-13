@@ -204,7 +204,9 @@ void Deck::applica(const ComandoDeck& c) {
                 vel_ = 0.0;
                 scivola_ = false;
             } else if (!motore_) {
-                // da fermo: qui c'è il nuovo cue; tenendo premuto si ascolta da qui
+                // da fermo: qui c'è il nuovo cue (con QUANTIZE sulla battuta più vicina); tenendo premuto si ascolta
+                if (c.a > 0.5 && griglia_ != nullptr && traccia_ != nullptr)
+                    salta(std::max(0.0, griglia_->tempoDi(std::round(griglia_->battutaA(pos_ / sr))) * sr));
                 cue_ = pos_;
                 anteprimaCue_ = true;
                 motore_ = true;
@@ -301,6 +303,15 @@ void Deck::applica(const ComandoDeck& c) {
         case ComandoDeck::Griglia:
             if (griglia_ && !grigliaDaLiberare_.inviaSenzaLock(griglia_)) {
                 // coda piena: meglio perdere memoria che liberarla nel thread audio
+            }
+            // auto cue: la prima griglia del brano appena caricato, deck fermo e mai mosso → cue sulla prima battuta
+            if (griglia_ == nullptr && c.griglia != nullptr && traccia_ != nullptr && !motore_ && !tocco_ &&
+                pos_ == 0.0 && cue_ == 0.0) {
+                const double t = c.griglia->tempoDi(std::ceil(c.griglia->battutaA(0.0) - 1e-9)) * sr;
+                if (t > 0.0 && t < static_cast<double>(traccia_->lunghezza())) {
+                    cue_ = t;
+                    salta(t);
+                }
             }
             griglia_ = c.griglia;
             break;

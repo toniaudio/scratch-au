@@ -175,6 +175,25 @@ static void testCueLoop() {
     d.invia(cmd(ComandoDeck::Vai, 29.5));
     gira(m, 1.0);
     verifica(!d.inPlay() && vicino(d.posizioneSecondi(), 30.0, 1e-3), "a fine brano il deck si ferma");
+
+    // come i CDJ: auto cue sulla prima battuta al caricamento, CUE con QUANTIZE sulla battuta più vicina
+    d.carica(sinusoide(440.0, 30.0));
+    auto* g = new Griglia();
+    g->periodo = 0.5;
+    g->primo = 0.3;  // battute a 0,3 · 0,8 · 1,3 …
+    d.impostaGriglia(g);
+    gira(m, 0.05);
+    verifica(vicino(d.cueSecondi(), 0.3, 1e-6) && vicino(d.posizioneSecondi(), 0.3, 1e-3),
+             "auto cue: brano caricato, cue e puntina sulla prima battuta");
+    d.invia(cmd(ComandoDeck::Vai, 1.15));
+    d.invia(cmd(ComandoDeck::CueGiu, 1.0));
+    d.invia(cmd(ComandoDeck::CueSu));
+    gira(m, 0.05);
+    verifica(vicino(d.cueSecondi(), 1.3, 1e-6) && vicino(d.posizioneSecondi(), 1.3, 1e-3),
+             "CUE con QUANTIZE: il cue va sulla battuta più vicina");
+    d.impostaGriglia(new Griglia(*g));  // griglia rimandata (es. corretta a mano): il cue non si sposta
+    gira(m, 0.05);
+    verifica(vicino(d.cueSecondi(), 1.3, 1e-6), "griglia rimandata: niente auto cue");
 }
 
 static void testRevisione() {

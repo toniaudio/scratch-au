@@ -230,7 +230,7 @@ class Controllore(
         if (!stato.dvs.aperto && stato.deck.any { it.dvs } && !apriIngressoDvs()) chiudiIngressoDvs()
     }
 
-    fun cueGiu(d: Int) = ponte.comando(d, Cmd.CUE_GIU)
+    fun cueGiu(d: Int) = ponte.comando(d, Cmd.CUE_GIU, if (stato.deck[d].quantize) 1.0 else 0.0)  // Q: cue sulla battuta
     fun cueSu(d: Int) = ponte.comando(d, Cmd.CUE_SU)
 
     fun toccoInizio(d: Int) = ponte.comando(d, Cmd.TOCCO_INIZIO)
@@ -899,7 +899,7 @@ class Controllore(
         val deck = stato.deck[a.deck]
         return when (a.azione) {
             AzioneMidi.PLAY -> deck.inPlay
-            AzioneMidi.CUE -> deck.brano != null && !deck.inPlay && abs(deck.posizione - deck.cue) < 0.02
+            AzioneMidi.CUE -> luceCue(deck, System.nanoTime() / 250_000_000L % 2 == 0L)
             AzioneMidi.SYNC -> deck.sincro
             AzioneMidi.KEY -> deck.keylock
             AzioneMidi.SLIP -> deck.slip
@@ -1984,3 +1984,7 @@ class Controllore(
         if (v.size >= 14) o.usbDiretto = v[13] > 0.5f
     }
 }
+
+/** Luce del CUE come sui CDJ: fissa da fermo sul cue, lampeggia (`lampo`) da fermo altrove, spenta in play. */
+fun luceCue(deck: StatoDeck, lampo: Boolean): Boolean =
+    deck.brano != null && !deck.inPlay && (abs(deck.posizione - deck.cue) < 0.02 || lampo)

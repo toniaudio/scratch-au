@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +34,7 @@ import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.LUNGHEZZE_LOOP
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.etichettaLoop
+import com.toniaudio.djaaay.luceCue
 
 /** Un deck: disco, trasporto, pad e pitch. Il deck B è lo specchio del deck A. La libreria si apre qui dentro. */
 @Composable
@@ -70,8 +74,10 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Assegnabile(app, c, AzioneMidi.CUE, d, Modifier.weight(1f).height(m.tasto)) {
-                        Tasto(Modifier.fillMaxSize(), onPremi = { c.cueGiu(d) }, onRilascia = { c.cueSu(d) }) {
-                            Etichetta("CUE", Colori.Testo, m.testoTasto)
+                        val lampo by produceState(false) { while (true) { delay(250); value = !value } }
+                        val luce = luceCue(deck, lampo)
+                        Tasto(Modifier.fillMaxSize(), acceso = luce, onPremi = { c.cueGiu(d) }, onRilascia = { c.cueSu(d) }) {
+                            Etichetta("CUE", if (luce) Colori.Sfondo else Colori.Testo, m.testoTasto)
                         }
                     }
                     Assegnabile(app, c, AzioneMidi.PLAY, d, Modifier.weight(1f).height(m.tasto)) {
