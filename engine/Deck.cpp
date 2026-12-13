@@ -124,7 +124,9 @@ bool Deck::loopCorto() const {
 void Deck::spostaDiBattute(double battute) {
     const double sr = traccia_->sampleRate;
     const double qui = griglia_->battutaA(pos_ / sr);
+    const double prima = pos_;
     salta(griglia_->tempoDi(qui + battute) * sr);
+    if (rientroLoop_) rientro_ += pos_ - prima;  // allineato durante il loop: anche il rientro si sposta
 }
 
 // Colpo vero vicino (vedi attaccoKick, Analisi.cpp): il loop riparte con tutto il colpo
@@ -176,7 +178,7 @@ void Deck::applica(const ComandoDeck& c) {
             griglia_ = nullptr;
             pos_ = 0.0;
             vel_ = 0.0;
-            motore_ = anteprimaCue_ = scivola_ = tocco_ = loop_ = inOmbra_ = false;
+            motore_ = anteprimaCue_ = scivola_ = tocco_ = loop_ = inOmbra_ = rientroLoop_ = false;
             cue_ = 0.0;
             cueToccato_ = false;
             sfumaRestanti_ = 0;
@@ -195,7 +197,7 @@ void Deck::applica(const ComandoDeck& c) {
             }
             break;
         case ComandoDeck::CueGiu:
-            inOmbra_ = false;
+            inOmbra_ = rientroLoop_ = false;
             cueToccato_ = true;
             if (motore_ && !anteprimaCue_) {
                 // in play: torna al cue e si ferma
@@ -224,7 +226,7 @@ void Deck::applica(const ComandoDeck& c) {
             }
             break;
         case ComandoDeck::Vai:
-            inOmbra_ = false;
+            inOmbra_ = rientroLoop_ = false;
             if (c.b > 0.5 && griglia_ != nullptr) {
                 // QUANTIZE in play: si arriva sulla battuta di `a` con lo stesso scarto dalla battuta che ha la puntina
                 // adesso (calcolato qui, nel blocco in cui il salto avviene: il ritmo non si sposta)
@@ -275,7 +277,19 @@ void Deck::applica(const ComandoDeck& c) {
             // il keylock legge in anticipo: riparte solo se la lettura anticipata ha già passato la fine del loop
             // vecchio (girando nel loop) o di quello nuovo; altrimenti niente cambia per lui (niente buco)
             const bool attraversa = loopToccaAnticipo();
+            const bool eraLoop = loop_;
             loop_ = c.b > c.a;
+            // SYNC: mentre il loop suona il brano scorre "sotto"; spento il loop si rientra lì, a tempo con la guida
+            if (loop_ && !eraLoop && sincroPrima_ && !dvs.load(std::memory_order_relaxed)) {
+                rientroLoop_ = true;
+                rientro_ = inOmbra_ ? ombra_ : pos_;
+            }
+            if (!loop_ && rientroLoop_) {
+                rientroLoop_ = false;
+                const double fine = traccia_ ? static_cast<double>(traccia_->lunghezza()) : rientro_;
+                salta(std::min(rientro_, fine));
+                if (inOmbra_) ombra_ = pos_;
+            }
             loopInizio_ = c.a * sr;
             loopFine_ = c.b * sr;
             if (loop_ && c.aggancia) {
@@ -380,6 +394,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
     if (sincroOra && !sincroPrima_) allinea_ = true;
     sincroPrima_ = sincroOra;
     if (!sincroOra) rapportoSincro_ = rapportoBase_ = 0.0;
+    if (rientroLoop_ && (!sincroOra || timecode)) rientroLoop_ = false;  // SYNC spento: il loop si spegne come sempre
     const double velNormale = base_ * rapportoMotore();
     pitchEffettivo_.store(static_cast<float>(rapportoBase() - 1.0), std::memory_order_relaxed);
 
@@ -500,6 +515,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         const double primaOmbra = ombra_;
         pos_ += vel_;
         if (inOmbra_) ombra_ += velMotore;
+        if (rientroLoop_) rientro_ += tocco_ || scivola_ ? velMotore : vel_;  // anche avvio e frenata, come il brano
         if (loop_) {
             const double lunghezza = loopFine_ - loopInizio_;
             // SLIP: anche il brano "sotto" gira nel loop (la velocità di motore non è mai all'indietro)

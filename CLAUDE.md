@@ -590,6 +590,12 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   break di basso in levare passava anche prima (il caso vero non si riproduce in sintetico).
   Waveform: la scala segue il tempo del deck (`pxAlSecondo` diviso `1 + pitch`): un battito occupa la stessa larghezza
   sui due deck a tempo, waveform e griglia si "stirano" insieme.
+- **Uscita dal loop a tempo in SYNC** (13/12, scelta dell'utente: "rientra dove sarebbe, solo in SYNC", tutti i loop
+  1/32…32): loop acceso con SYNC acceso → il brano scorre "sotto" (`Deck::rientro_`, alla velocità vera del deck:
+  frenate e avvii contano, nello scratch quella di motore come lo SLIP); spento il loop si salta lì. Annullato da
+  hot cue/salti, CUE, caricamento, SYNC spento, DVS; cambiare la lunghezza lo tiene; un allineamento SYNC durante il
+  loop sposta anche il rientro. Senza SYNC il loop si spegne come prima. Test `testSincroUscitaLoop`.
+- **CUE sulla waveform** (13/12): riga bianca leggera con triangolino bianco in basso nel punto del CUE.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

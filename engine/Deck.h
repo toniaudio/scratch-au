@@ -161,6 +161,8 @@ private:
     double loopInizio_ = 0.0, loopFine_ = 0.0;
     bool inOmbra_ = false;      // SLIP: scratch in corso, il brano "vero" scorre in ombra_
     double ombra_ = 0.0;
+    bool rientroLoop_ = false;  // loop acceso in SYNC: spegnendolo si va a rientro_ (dove sarebbe il brano senza loop)
+    double rientro_ = 0.0;
     double anticipoKey_ = 0.0;  // di quanto si legge avanti per il keylock (frame del brano)
     static constexpr int kStoriaKey = 256;
     double velKey_[kStoriaKey] = {};  // velocità di lettura del keylock per ogni blocco recente

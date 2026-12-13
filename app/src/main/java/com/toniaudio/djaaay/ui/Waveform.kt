@@ -205,6 +205,15 @@ private fun DrawScope.disegnaGriglia(deck: StatoDeck, pxAlSecondo: Float, altezz
         drawLine(Colori.Verde, Offset(a, 0f), Offset(a, altezza), 2.dp.toPx())
         drawLine(Colori.Verde, Offset(b, 0f), Offset(b, altezza), 2.dp.toPx())
     }
+    // CUE: riga bianca leggera con un triangolino in basso (la puntina è una riga piena, gli hot cue hanno la bandierina in alto)
+    if (deck.brano != null) {
+        val x = xDi(deck.cue)
+        drawLine(Color.White.copy(alpha = 0.55f), Offset(x, 0f), Offset(x, altezza), 1.5.dp.toPx())
+        val triangolo = Path().apply {
+            moveTo(x, altezza - 8.dp.toPx()); lineTo(x + 6.dp.toPx(), altezza); lineTo(x - 6.dp.toPx(), altezza); close()
+        }
+        drawPath(triangolo, Color.White)
+    }
     deck.hotCue.forEachIndexed { i, punto ->
         if (punto != null) {
             val x = xDi(punto)
