@@ -40,7 +40,7 @@ void costruisciLivelli(Waveform& w) {
 }
 
 const char kFirma[4] = {'D', 'V', 'S', 'W'};
-constexpr uint32_t kVersioneFile = 8;  // 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti · 7: break senza cassa · 8: griglia fissa sui kick
+constexpr uint32_t kVersioneFile = 9;  // 9: deriva confermata sui kick veri · 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti · 7: break senza cassa · 8: griglia fissa sui kick
 
 }  // namespace
 
@@ -709,6 +709,39 @@ double attaccoKick(const Traccia& t, double pos) {
 }
 
 
+// La griglia fissa sta sui kick veri? A gruppi di 16 battute: dove i kick ci sono (almeno metà delle battute) lo scarto
+// mediano dalla griglia deve stare entro 8 ms; dove non ci sono si guardano le battute trovate (`vere`) dello stesso
+// tratto: se i kick stanno lì, il brano ha davvero cambiato tempo; se non ci sono nemmeno lì è un break senza cassa.
+// Serve a non prendere per "deriva" le battute che la ricerca generale perde nei break (una battuta persa = una
+// griglia variabile sbagliata anche di 200 ms).
+static bool fissaSuiKick(const Traccia& t, double primo, double periodo, const std::vector<double>& vere) {
+    const double durata = t.secondi() - 0.05;
+    const auto k0 = static_cast<int64_t>(std::ceil((0.05 - primo) / periodo));
+    int gruppiConKick = 0;
+    size_t v = 0;
+    for (int64_t da = k0; primo + static_cast<double>(da + 16) * periodo < durata; da += 16) {
+        const double inizio = primo + static_cast<double>(da) * periodo, fine = inizio + 16.0 * periodo;
+        std::vector<double> scarti;
+        for (int64_t k = da; k < da + 16; ++k) {
+            const double p = primo + static_cast<double>(k) * periodo;
+            const double x = attaccoKick(t, p * t.sampleRate);
+            if (x >= 0.0) scarti.push_back(x / t.sampleRate - p);
+        }
+        if (scarti.size() >= 8) {
+            std::nth_element(scarti.begin(), scarti.begin() + static_cast<long>(scarti.size() / 2), scarti.end());
+            if (std::fabs(scarti[scarti.size() / 2]) > 0.008) return false;
+            ++gruppiConKick;
+            continue;
+        }
+        int altrove = 0;
+        while (v < vere.size() && vere[v] < inizio) ++v;
+        for (size_t j = v; j < vere.size() && vere[j] < fine; ++j)
+            if (attaccoKick(t, vere[j] * t.sampleRate) >= 0.0) ++altrove;
+        if (altrove >= 8) return false;
+    }
+    return gruppiConKick >= 4;
+}
+
 // Griglia fissa sui kick: dalla griglia trovata sugli attacchi (precisa a qualche ms) si cerca l'inizio vero del kick
 // vicino a ogni battuta di tutto il brano e si calcola la retta (minimi quadrati, scartando i colpi fuori posto) che
 // passa per tutti: BPM esatto (non al centesimo: su 6 minuti 0,01 BPM sono ~30 ms di scivolamento) e fase
@@ -905,6 +938,8 @@ static Tempo tempoDaCurva(const std::vector<float>& grezza, double finestreAlSec
         fuori = std::fabs(scarto) > 0.020 ? fuori + 1 : 0;
         maxFuori = std::max(maxFuori, fuori);
     }
+    // tempo costante: se i kick veri stanno sulla griglia fissa, la "deriva" è delle battute trovate, non del brano
+    if (maxFuori >= 16 && costante && fissaSuiKick(traccia, tempo.primoBattito, battito, vere)) maxFuori = 0;
     if (maxFuori >= 16 && vere.size() >= 32) {
         std::vector<double> intervalli;
         for (size_t k = 1; k < vere.size(); ++k) intervalli.push_back(vere[k] - vere[k - 1]);

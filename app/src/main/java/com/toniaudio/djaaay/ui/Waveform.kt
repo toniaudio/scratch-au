@@ -122,7 +122,9 @@ fun WaveformDeck(
             return@Canvas
         }
         // mentre il brano si decodifica la waveform cresce (il brano si può già suonare)
-        val pxAlSecondo = size.width / zoomSecondi
+        // scala a tempo reale: col pitch (o col SYNC) l'onda si stringe o si allarga, così le battute dei due deck hanno
+        // la stessa distanza sullo schermo; il pitch, non la velocità istantanea (scratch e frenate non la fanno ballare)
+        val pxAlSecondo = size.width / zoomSecondi * (1f + deck.pitch).coerceAtLeast(0.25f)
         disegnaOnda(deck, wf, pxAlSecondo, altezza)
         disegnaGriglia(deck, pxAlSecondo, altezza)
         // la parte già suonata è più scura
