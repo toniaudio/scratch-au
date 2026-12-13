@@ -859,18 +859,24 @@ class Controllore(
         }
         val invia = inviaMidi ?: return
         if (stato.midi.dispositivo == null) return
+        // prima: controlli rimasti senza un comando con la luce (tolti, azzerati, mappatura nuova) → luce spenta;
+        // lo stesso tasto con un altro nome di controller ("" = tutti) si rimanda subito sotto
+        val spenti = HashSet<SorgenteMidi>()
+        ledInviati.entries.removeAll { (s, acceso) ->
+            val resta = stato.midi.assegnazioni.any { !it.shift && it.sorgente == s && ledAcceso(it) != null }
+            if (!resta && acceso) {
+                invia(s.controller, messaggioLed(s, false))
+                spenti += s.copy(controller = "")
+            }
+            !resta
+        }
+        if (spenti.isNotEmpty()) ledInviati.keys.removeAll { it.copy(controller = "") in spenti }
         for (a in stato.midi.assegnazioni) {
             if (a.shift) continue
             val acceso = ledAcceso(a) ?: continue
             if (ledInviati[a.sorgente] == acceso) continue
             ledInviati[a.sorgente] = acceso
             invia(a.sorgente.controller, messaggioLed(a.sorgente, acceso))
-        }
-        // controlli rimasti senza un comando con la luce (tolti, azzerati, mappatura nuova): luce spenta
-        ledInviati.entries.removeAll { (s, acceso) ->
-            val resta = stato.midi.assegnazioni.any { !it.shift && it.sorgente == s && ledAcceso(it) != null }
-            if (!resta && acceso) invia(s.controller, messaggioLed(s, false))
-            !resta
         }
     }
 

@@ -1235,5 +1235,17 @@ class ControlloreTest {
         inviati.clear()
         c.aggiornaDaMotore()
         assertTrue(inviati.isEmpty())
+        // assegnazione vecchia "per tutti" sostituita da quella dello Zomo sullo stesso tasto: la luce resta accesa
+        val vecchia = Assegnazione(SorgenteMidi(true, 0, 31), AzioneMidi.KEY, 0)
+        stato.midi.assegnazioni += vecchia
+        c.aggiornaDaMotore()
+        stato.midi.assegnazioni.remove(vecchia)
+        stato.midi.assegnazioni += play
+        inviati.clear()
+        c.aggiornaDaMotore()
+        assertEquals(listOf(0x90, 31, 127), inviati.last())
+        inviati.clear()
+        c.aggiornaDaMotore()
+        assertTrue(inviati.isEmpty())
     }
 }
