@@ -110,7 +110,7 @@ class StatoFx {
     // quello che arriva al motore (Controllore.fxKnob lo ricava dai knob)
     val dryWet = mutableStateListOf(0.5f, 0.5f, 0.5f, 0.5f)
     val param1 = mutableStateListOf(0f, 0.5f, 0.7f, 0.5f)
-    val param2 = mutableStateListOf(0f, 0.6f, 0.5f, 0f)  // TAPE: feedback (= quantità) · REVERB: damp · ROLL: al contrario
+    val param2 = mutableStateListOf(0f, 0.5f, 0.5f, 0f)  // TAPE: feedback (= quantità) · REVERB: damp · ROLL: al contrario
     val scelta = mutableStateListOf(2, 0, 0, 4)  // ECHO tempo · – · – · DUB ROLL lunghezza (fissa 1/2)
     val toccati = mutableStateListOf(false, false, false, false)  // un dito sul trackpad dell'effetto
     val spegniAlRilascio = BooleanArray(4)  // acceso da questa pressione: lasciando si spegne

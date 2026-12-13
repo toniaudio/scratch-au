@@ -1847,6 +1847,26 @@ static void testEffetti() {
         verifica(diversoDaTraccia < 1e-5f && pieno > 0.3f && scarto < 0.01f * pieno,
                  "roll: manopola a 0 = traccia; a ore 12 solo il loop a metà volume (niente traccia sotto)");
     }
+    {  // tabelle: ore 9 / 12 / 3 per ECHO-TAPE-REVERB e per il ROLL; lasciato il roll la traccia torna in pochi ms
+        verifica(std::fabs(bagnatoDi(0.2f) - 0.2f) < 1e-6f && std::fabs(bagnatoDi(0.8f) - 1.0f) < 1e-6f && seccoDi(0.5f) == 1.0f &&
+                     std::fabs(seccoDi(0.8f) - 0.75f) < 1e-6f && seccoDi(1.0f) == 0.0f && std::fabs(bagnatoRoll(0.2f) - 0.25f) < 1e-6f &&
+                     std::fabs(bagnatoRoll(0.8f) - 0.85f) < 1e-6f,
+                 "dry/wet: punti delle tabelle (ore 9, 12, 3)");
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.dryWet[kRoll] = 1.0f;
+        std::vector<float> in(static_cast<size_t>(2 * sr), 0.5f);  // traccia costante: si vede quanto ne passa
+        const size_t lascia = static_cast<size_t>(1.0 * sr);
+        e.dryWet[kRoll] = 1.0f;
+        std::vector<float> l(in), r(in);
+        for (size_t i = 0; i < l.size(); i += 64) {
+            e.acceso[kRoll] = i >= static_cast<size_t>(0.5 * sr) && i < lascia;
+            e.render(l.data() + i, r.data() + i, 64, true, false);
+        }
+        // il roll di una traccia costante è costante: dopo il rilascio l'uscita torna ≥ traccia entro 20 ms
+        verifica(l[lascia + static_cast<size_t>(0.02 * sr)] > 0.45f, "roll lasciato: la traccia torna subito (entro 20 ms)");
+    }
     {  // DUB ROLL tenuto a lungo (25 s, oltre la memoria di 10 s): resta lo stesso pezzo; poi si riparte
         Effetto e;
         e.prepara(sr);

@@ -48,7 +48,7 @@ Effetto::Effetto() {
     // come StatoFx nell'app (che li manda comunque all'avvio)
     const float dw[4] = {0.5f, 0.5f, 0.5f, 0.5f};  // tutti a ore 12 (scelta dell'utente)
     const float p1[4] = {0.0f, 0.5f, 0.7f, 0.5f};   // TAPE 100 ms · stanza · ROLL tono normale
-    const float p2[4] = {0.0f, 0.6f, 0.5f, 0.0f};
+    const float p2[4] = {0.0f, 0.5f, 0.5f, 0.0f};  // TAPE: feedback = quantità (ore 12)
     const int sc[4] = {2, 0, 0, 4};  // ECHO 1/4 · – · – · DUB ROLL 1/2
     for (int t = 0; t < 4; ++t) {
         acceso[t].store(false);
@@ -276,7 +276,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             for (auto& f : rollLp_) f.imposta(500.0f * std::pow(24.0f, consumo_), 0.7f, fr);
             for (auto& f : rollHp_) f.imposta(40.0f * std::pow(25.0f, 1.0f - consumo_), 0.7f, fr);
             // tenuto con la manopola sopra 0: solo il loop; lasciato, la traccia torna subito e la coda sfuma sopra
-            const float seccoBersaglio = on[kRoll] && w[kRoll] > 0.001f ? 0.0f : 1.0f;
+            // (sotto il 2% conta come 0: un dito sul bordo sinistro del trackpad non dà quasi silenzio)
+            const float seccoBersaglio = on[kRoll] && w[kRoll] > 0.02f ? 0.0f : 1.0f;
             for (int i = 0; i < n; ++i) {
                 rapporto_ = bersaglioRapporto + (rapporto_ - bersaglioRapporto) * kRampa_;
                 // dissolvenze a potenza costante (seno in entrata, coseno in uscita)
@@ -413,7 +414,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     dubHp_[ch].imposta(30.0f * std::pow(2.0f, 5.5f * macroDub_), 0.7f, sr);  // 30 Hz … 1,4 kHz
                     dubLp_[ch].imposta(7000.0f, 0.7f, sr);  // il nastro non ha gli alti più acuti
                 }
-                constexpr float kLivello = 0.7f;  // ripetizioni a −3 dB con la quantità dal 70% in su
+                constexpr float kLivello = 0.7f;  // pieno del TAPE: ripetizioni a −3 dB (quantità da ore 3 in su)
                 for (int i = 0; i < n; ++i) {
                     m = verso(m, bersaglio, kRampa_);
                     wet = verso(wet, w[kDub], kRampa_);
