@@ -21,12 +21,20 @@ enum TipoEffetto : int { kEcho = 0, kDub = 1, kReverb = 2, kRoll = 3 };  // kDub
 constexpr int kNumBattute = 5;
 constexpr float kBattute[kNumBattute] = {0.125f, 0.1875f, 0.25f, 0.5f, 1.0f};
 // ROLL: lunghezza in battiti (knob 1 a scatti: 1/32 … 1/1)
-// Dry/wet di tutti gli FX: la traccia resta sempre piena (richiesta dell'utente, 13/12), l'effetto sale con la curva da
-// fader (x², uniforme all'orecchio) fino a pari volume al 100%.
-inline float bagnatoDi(float w) {
-    const float x = std::min(1.0f, std::max(0.0f, w));
-    return x * x;
+// Dry/wet "come i mixer Pioneer" (tabelle dell'utente, 13/12). Manopola: ore 9 = 0,2, ore 12 = 0,5, ore 3 = 0,8.
+// Volumi (ampiezza) tra i punti in linea retta.
+inline float traPunti(float w, const float (&x)[5], const float (&y)[5]) {
+    w = std::min(1.0f, std::max(0.0f, w));
+    for (int i = 1; i < 5; ++i)
+        if (w <= x[i]) return y[i - 1] + (y[i] - y[i - 1]) * (w - x[i - 1]) / (x[i] - x[i - 1]);
+    return y[4];
 }
+constexpr float kOre[5] = {0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
+// ECHO, TAPE, REVERB: effetto 0 · 20 · 50 · 100 · 100%, traccia 100 · 100 · 100 · 75 · 0%
+inline float bagnatoDi(float w) { return traPunti(w, kOre, {0.0f, 0.2f, 0.5f, 1.0f, 1.0f}); }
+inline float seccoDi(float w) { return traPunti(w, kOre, {1.0f, 1.0f, 1.0f, 0.75f, 0.0f}); }
+// ROLL: loop 0 · 25 · 50 · 85 · 100%; la traccia sotto si spegne appena la manopola è sopra 0
+inline float bagnatoRoll(float w) { return traPunti(w, kOre, {0.0f, 0.25f, 0.5f, 0.85f, 1.0f}); }
 float semitoniRoll(float param1);  // 0…1 → −12…+12 (con una zona morta al centro)
 constexpr int kNumRoll = 6;
 constexpr float kBattitiRoll[kNumRoll] = {0.03125f, 0.0625f, 0.125f, 0.25f, 0.5f, 1.0f};
@@ -42,7 +50,7 @@ public:
 
     // Per tipo (indice TipoEffetto):
     std::atomic<bool> acceso[4];
-    std::atomic<float> dryWet[4];  // effetto che sale fino a pari volume, traccia sempre piena (bagnatoDi); TAPE: + feedback
+    std::atomic<float> dryWet[4];  // bagnatoDi/seccoDi (ROLL: bagnatoRoll, traccia spenta); TAPE: + feedback
     std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza (anche la coda) · ROLL: tono (semitoniRoll)
     std::atomic<float> param2[4];  // TAPE: macro feedback + passa-alto · REVERB: damp
     std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll
@@ -189,6 +197,9 @@ private:
     double rapporto_ = 1.0;    // velocità di lettura (tono) lisciata
     bool rollVivo_ = false;
     bool rollPremuto_ = false;   // per riconoscere una nuova pressione (anche durante la coda)
+    float seccoRoll_ = 1.0f;     // quanta traccia passa sotto il roll (lisciato, ~3 ms)
+    float seccoFx_ = 1.0f;       // quanta traccia passa sotto echo / tape / reverb (lisciato)
+    float kRampaRoll_ = 0.0f;
     float quanto_ = 0.0f;   // DUB ROLL: quanto si sente il filtro (1 − consumo, lisciato)
     float consumo_ = 1.0f;       // DUB ROLL: livello del pezzo che si consuma a ogni giro
     FiltroSVF rollLp_[2], rollHp_[2];

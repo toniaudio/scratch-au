@@ -103,12 +103,12 @@ class StatoFx {
     var tipo by mutableIntStateOf(0)
     val accesi = mutableStateListOf(false, false, false, false)
     val tenuti = mutableStateListOf(false, false, false, false)  // HOLD: resta acceso finché non si ritocca
-    // i due knob di ogni effetto (dove sta il punto sul trackpad): ECHO 59% · 1/4, TAPE quantità 86% · 100 ms,
-    // REVERB 54% · stanza 0,7, DUB ROLL 100% (pari volume) · tono normale
-    val knob1 = mutableStateListOf(0.59f, 0.86f, 0.54f, 1.0f)
+    // i due knob di ogni effetto (dove sta il punto sul trackpad): tutti a ore 12; ECHO 1/4, TAPE 100 ms,
+    // REVERB stanza 0,7, DUB ROLL tono normale
+    val knob1 = mutableStateListOf(0.5f, 0.5f, 0.5f, 0.5f)
     val knob2 = mutableStateListOf(centroScatto(2, BATTUTE_ECHO.size), 0.5f, 0.7f, 0.5f)
     // quello che arriva al motore (Controllore.fxKnob lo ricava dai knob)
-    val dryWet = mutableStateListOf(0.59f, 0.86f, 0.54f, 1.0f)
+    val dryWet = mutableStateListOf(0.5f, 0.5f, 0.5f, 0.5f)
     val param1 = mutableStateListOf(0f, 0.5f, 0.7f, 0.5f)
     val param2 = mutableStateListOf(0f, 0.6f, 0.5f, 0f)  // TAPE: feedback (= quantità) · REVERB: damp · ROLL: al contrario
     val scelta = mutableStateListOf(2, 0, 0, 4)  // ECHO tempo · – · – · DUB ROLL lunghezza (fissa 1/2)

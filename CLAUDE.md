@@ -341,10 +341,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (`kGrandezza`, decadimento^1,4 così il RT60 della STANZA resta 1…4 s), pre-ritardo 15–70 ms (prima 5–50), entrata da
   400 Hz (prima 300), uscita centro × 0,9: correlazione sinistra/destra da +0,05…+0,16 a −0,2…+0,02 (più larga
   porterebbe controfase, problemi in mono).
-  **Legge del dry/wet per tutti gli FX** (`bagnatoDi`, Effetti.h; dal 13/12, richiesta dell'utente): la traccia resta
-  SEMPRE piena, l'effetto sale con curva x² fino a pari volume al 100% (anche il DUB ROLL suona sopra la traccia).
-  Prima 70–100% la traccia usciva (`seccoDi`, tolto). Partenza ECHO 59%, TAPE 86%, REVERB 54%, ROLL 100% (= volume
-  dell'effetto di prima).
+  **Legge del dry/wet "Pioneer"** (13/12, tabelle dell'utente; prima "traccia sempre piena", prima ancora 0–70%):
+  manopola ore 9 = 0,2, ore 12 = 0,5, ore 3 = 0,8, volumi in linea retta tra i punti (`traPunti`, Effetti.h).
+  ECHO/TAPE/REVERB: effetto 0·20·50·100·100%, traccia 100·100·100·75·0% (`bagnatoDi`/`seccoDi`; la traccia segue
+  l'effetto acceso con la manopola più alta, rampa 15 ms; TAPE: la manopola alza anche il feedback, come prima).
+  ROLL: col roll acceso e manopola > 0 la traccia sotto si spegne (rampa 3 ms, `kRampaRoll_`) e si sente solo il loop
+  a 0·25·50·85·100% (`bagnatoRoll`); lasciato, la traccia torna subito e la coda sfuma sopra (scelta dell'utente).
+  Partenza: tutti a ore 12 (scelta dell'utente). Volume totale: a ore 12 +~1 dB (fino a +3,5 dB sui colpi che
+  coincidono), a ore 3 +~2 dB; il limitatore del master protegge.
   Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,
   FX_PARAM2 = damp / roll al contrario, FX_TEMPO = non usato: le assegnazioni salvate valgono ancora).
 - **Campionatore anche fuori da One Deck** (12/12, richiesta dell'utente): telefono = vista **SAMPLER** (DECK · MIXER ·

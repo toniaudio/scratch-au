@@ -1497,14 +1497,6 @@ static std::vector<float> passaEffetto(Effetto& e, const std::vector<float>& in,
     return l;
 }
 
-// Solo quello che aggiunge l'effetto (la traccia passa sempre piena sotto)
-template <typename F>
-static std::vector<float> soloEffetto(Effetto& e, const std::vector<float>& in, F cambia) {
-    auto y = passaEffetto(e, in, cambia);
-    for (size_t i = 0; i < y.size(); ++i) y[i] -= in[i];
-    return y;
-}
-
 // Somiglianza tra due segnali (correlazione, 1 = stessa forma anche se uno è più basso)
 struct Somiglia {
     double xy = 0, xx = 0, yy = 0;
@@ -1589,10 +1581,10 @@ static void testEffetti() {
         const float tra = piccoTra(y, 0.06, 0.05 + 0.1875 * 0.5 - 0.006, sr);
         verifica(prima > 0.3f && tra < 0.02f, "beat echo: 3/16 di battito");
     }
-    {  // dry/wet: la traccia resta sempre piena; prima ripetizione a pari volume al 100%, a circa metà (x²) al 70%
+    {  // dry/wet Pioneer: a ore 12 traccia piena ed eco al 50%, al massimo solo effetto
         float secco[2], eco[2];
         int k = 0;
-        for (const float dw : {0.7f, 1.0f}) {
+        for (const float dw : {0.5f, 1.0f}) {
             Effetto e;
             e.prepara(sr);
             e.scelta[kEcho] = 3;  // 1/2 di 0,5 s = 0,25 s
@@ -1607,9 +1599,8 @@ static void testEffetti() {
             eco[k++] = piccoTra(y, 0.33, 0.43, sr);
         }
         char testo[120];
-        std::snprintf(testo, sizeof testo, "dry/wet: traccia sempre piena (%.2f, %.2f), eco %.2f al 70%% e %.2f al 100%%", secco[0], secco[1], eco[0], eco[1]);
-        verifica(secco[0] > 0.48f && secco[1] > 0.48f && eco[1] > 0.8f * secco[1] && eco[1] < 1.1f * secco[1] &&
-                     eco[0] > 0.4f * eco[1] && eco[0] < 0.6f * eco[1], testo);
+        std::snprintf(testo, sizeof testo, "dry/wet: ore 12 traccia %.2f ed eco %.2f (metà), massimo traccia %.3f ed eco %.2f", secco[0], eco[0], secco[1], eco[1]);
+        verifica(secco[0] > 0.48f && eco[0] > 0.4f * eco[1] && eco[0] < 0.6f * eco[1] && secco[1] < 0.01f && eco[1] > 0.4f, testo);
     }
     {  // BEAT ECHO: il passa-banda nel giro lascia fuori i bassi (una cassa a 50 Hz quasi non si ripete)
         float eco[2];
@@ -1633,6 +1624,7 @@ static void testEffetti() {
                      std::fabs(secondiTape(1.0f) - 1.0) < 1e-9, "tape: knob 1 → 10 ms · 100 ms · 1 s");
         Effetto e;
         e.prepara(sr);
+        e.dryWet[kDub] = 0.8f;  // ore 3: ripetizioni a livello pieno
         e.param1[kDub] = 0.5f;
         e.param2[kDub] = 0.3f;
         e.acceso[kDub] = true;
@@ -1676,6 +1668,7 @@ static void testEffetti() {
         for (const float a : {0.25f, 1.2f}) {
             Effetto e;
             e.prepara(sr);
+            e.dryWet[kDub] = 0.8f;  // ore 3: ripetizioni a livello pieno
             e.param1[kDub] = 0.5f;
             e.param2[kDub] = 0.0f;
             e.acceso[kDub] = true;
@@ -1814,7 +1807,7 @@ static void testEffetti() {
         const auto in = rumore(10.0, 7);
         const size_t inizio = static_cast<size_t>(sr), fine = static_cast<size_t>(2 * sr);
         const size_t lung = static_cast<size_t>(0.125 * sr);
-        const auto y = soloEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= inizio && i < fine; });
+        const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= inizio && i < fine; });
         Somiglia errore;
         for (size_t t = inizio + lung; t < inizio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
@@ -1830,9 +1823,29 @@ static void testEffetti() {
         const double r6 = rmsGiro(inizio + 6 * lung) / rmsGiro(inizio + 2 * lung);
         verifica(r6 > 0.95 && r6 < 1.05, "dub roll tenuto: si ripete continuo, senza calare");
         float coda = 0.0f, dopo = 0.0f;
-        for (size_t t = fine + 600; t < fine + lung; ++t) coda = std::max(coda, std::fabs(y[t]));
-        for (size_t t = static_cast<size_t>(8.5 * sr); t < y.size(); ++t) dopo = std::max(dopo, std::fabs(y[t]));
+        for (size_t t = fine + 600; t < fine + lung; ++t) coda = std::max(coda, std::fabs(y[t] - in[t]));
+        for (size_t t = static_cast<size_t>(8.5 * sr); t < y.size(); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
         verifica(coda > 0.02f && dopo < 1e-3f, "dub roll lasciato: la coda continua, poi torna solo il deck");
+    }
+    {  // ROLL Pioneer: manopola a 0 = traccia normale; sopra 0 la traccia sparisce e il loop segue la manopola
+        std::vector<float> y[3];
+        const float dw[3] = {0.0f, 0.5f, 1.0f};
+        const auto in = rumore(3.0, 11);
+        for (int k = 0; k < 3; ++k) {
+            Effetto e;
+            e.prepara(sr);
+            e.secondiBattito = 0.5f;
+            e.dryWet[kRoll] = dw[k];
+            y[k] = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= static_cast<size_t>(sr); });
+        }
+        float diversoDaTraccia = 0.0f, scarto = 0.0f, pieno = 0.0f;
+        for (size_t t = static_cast<size_t>(1.1 * sr); t < static_cast<size_t>(2.9 * sr); ++t) {
+            diversoDaTraccia = std::max(diversoDaTraccia, std::fabs(y[0][t] - in[t]));
+            scarto = std::max(scarto, std::fabs(y[1][t] - 0.5f * y[2][t]));
+            pieno = std::max(pieno, std::fabs(y[2][t]));
+        }
+        verifica(diversoDaTraccia < 1e-5f && pieno > 0.3f && scarto < 0.01f * pieno,
+                 "roll: manopola a 0 = traccia; a ore 12 solo il loop a metà volume (niente traccia sotto)");
     }
     {  // DUB ROLL tenuto a lungo (25 s, oltre la memoria di 10 s): resta lo stesso pezzo; poi si riparte
         Effetto e;
@@ -1844,7 +1857,7 @@ static void testEffetti() {
         const size_t inizio = static_cast<size_t>(sr), fine = static_cast<size_t>(26 * sr), lung = static_cast<size_t>(0.125 * sr);
         const size_t secondo = static_cast<size_t>(30 * sr);
         e.scelta[kRoll] = 3;
-        const auto y = soloEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = (i >= inizio && i < fine) || i >= secondo; });
+        const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = (i >= inizio && i < fine) || i >= secondo; });
         Somiglia uguale;
         for (size_t t = static_cast<size_t>(24 * sr); t < static_cast<size_t>(25 * sr); ++t) {
             const size_t dentro = (t - inizio) % lung;
@@ -1870,7 +1883,7 @@ static void testEffetti() {
         e.dryWet[kRoll] = 1.0f;
         const auto in = rumore(2.0, 11);
         const size_t inizio = static_cast<size_t>(sr), lung = static_cast<size_t>(0.125 * sr);
-        const auto y = soloEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= inizio; });
+        const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= inizio; });
         Somiglia errore;
         for (size_t t = inizio + lung; t < inizio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
@@ -1889,7 +1902,7 @@ static void testEffetti() {
         e.dryWet[kRoll] = 1.0f;
         std::vector<float> in(static_cast<size_t>(4 * sr));
         for (size_t i = 0; i < in.size(); ++i) in[i] = 0.4f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / sr));
-        const auto y = soloEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= static_cast<size_t>(sr); });
+        const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= static_cast<size_t>(sr); });
         std::vector<float> stereo;
         for (size_t i = static_cast<size_t>(2.05 * sr); i < static_cast<size_t>(2.45 * sr); ++i) {
             stereo.push_back(y[i]);
@@ -1907,7 +1920,7 @@ static void testEffetti() {
         e.dryWet[kRoll] = 1.0f;
         std::vector<float> in(static_cast<size_t>(5 * sr));
         for (size_t i = 0; i < in.size(); ++i) in[i] = 0.4f * static_cast<float>(std::sin(2.0 * M_PI * 441.0 * i / sr));
-        const auto y = soloEffetto(e, in, [&](size_t i) {
+        const auto y = passaEffetto(e, in, [&](size_t i) {
             const double t = static_cast<double>(i) / sr;
             e.acceso[kRoll] = t >= 0.5 && t < 4.5;
             e.scelta[kRoll] = t < 2.0 ? 1 : t < 3.0 ? 5 : 0;  // 1/16, 1/1, 1/32
@@ -1927,7 +1940,7 @@ static void testEffetti() {
         e.dryWet[kRoll] = 0.5f;
         std::vector<float> in(static_cast<size_t>(13 * sr));
         for (size_t i = 0; i < in.size(); ++i) in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 1.7 * i / sr));
-        const auto y = soloEffetto(e, in, [&](size_t i) {
+        const auto y = passaEffetto(e, in, [&](size_t i) {
             const double t = static_cast<double>(i) / sr;
             e.acceso[kRoll] = (t >= 1.0 && t < 1.5) || (t >= 2.0 && t < 2.5) || (t >= 12.0 && t < 12.5);
         });
@@ -1944,7 +1957,7 @@ static void testEffetti() {
         e.scelta[kRoll] = 5;  // 1/1
         std::vector<float> in(static_cast<size_t>(4 * sr));
         for (size_t i = 0; i < in.size(); ++i) in[i] = 0.4f * static_cast<float>(std::sin(2.0 * M_PI * 441.0 * i / sr));
-        const auto y = soloEffetto(e, in, [&](size_t i) {
+        const auto y = passaEffetto(e, in, [&](size_t i) {
             const double t = static_cast<double>(i) / sr;
             e.acceso[kRoll] = (t >= 1.0 && t < 1.5) || (t >= 1.75 && t < 3.6);
         });
@@ -1960,7 +1973,7 @@ static void testEffetti() {
         e.dryWet[kRoll] = 1.0f;  // solo effetto
         const auto in = rumore(3.0, 21);
         const size_t inizio = static_cast<size_t>(sr), cambio = static_cast<size_t>(1.15 * sr), lung = static_cast<size_t>(0.0625 * sr);
-        const auto y = soloEffetto(e, in, [&](size_t i) {
+        const auto y = passaEffetto(e, in, [&](size_t i) {
             e.acceso[kRoll] = i >= inizio;
             e.scelta[kRoll] = i < cambio ? 3 : 2;
         });
@@ -1981,7 +1994,7 @@ static void testEffetti() {
         e.dryWet[kRoll] = 1.0f;
         e.scelta[kRoll] = 1;
         const auto in = rumore(3.0, 5);
-        const auto y = soloEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= static_cast<size_t>(0.5 * sr); });
+        const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= static_cast<size_t>(0.5 * sr); });
         auto rms = [&](const std::vector<float>& v, double da, double a) {
             double q = 0.0;
             const auto i0 = static_cast<size_t>(da * sr), i1 = static_cast<size_t>(a * sr);
