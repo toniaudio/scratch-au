@@ -135,24 +135,6 @@ class SchermateTest {
         s.schedaOpzioni = 2
     }
 
-    @Test fun configurazioneZomo() = foto("11-configurazione-zomo") { s, c ->
-        c.midiCollegato("ZOMO MC-1000")
-        c.proceduraInizia(PROCEDURA_ZOMO)
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 31), 127))  // PLAY/PAUSE sinistro
-        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 32), 127))  // SYNC sinistro
-        s.messaggio = null                                      // ora aspetta CUE 1 sinistro
-    }
-
-    @Test fun opzioniMidiZomo() = foto("12-opzioni-midi-zomo") { s, c ->
-        c.midiCollegato("ZOMO MC-1000")
-        c.proceduraInizia(PROCEDURA_ZOMO)
-        for (n in listOf(31, 32, 36, 37, 38)) c.midi(MessaggioMidi(SorgenteMidi(true, 0, n), 127))
-        c.proceduraFine()
-        s.messaggio = null
-        s.opzioniAperte = true
-        s.schedaOpzioni = 2
-    }
-
     @Test fun opzioniDvs() = foto("10-opzioni-dvs") { s, c ->
         c.dvs(0)  // con la scheda finta (Behringer UMC404HD) collegata
         s.messaggio = null

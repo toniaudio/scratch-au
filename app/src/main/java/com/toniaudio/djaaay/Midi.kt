@@ -209,46 +209,6 @@ val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
         add(a to 0)
 }
 
-/**
- * Mappatura pronta per lo Zomo MC-1000 (manuale ufficiale, numeri dei controlli come nel disegno del manuale).
- * Il manuale non dà i numeri MIDI: si tocca ogni controllo una volta, nell'ordine, e la funzione (con la seconda
- * funzione con SHIFT) è già decisa. Deck A = metà sinistra, deck B = metà destra.
- */
-class PassoZomo(val dove: String, val azione: AzioneMidi, val deck: Int, val conShift: AzioneMidi? = null, val deckShift: Int = deck)
-
-val PASSI_ZOMO: List<PassoZomo> = buildList {
-    for (d in 0..1) {
-        val lato = if (d == 0) "a sinistra" else "a destra"
-        val n = if (d == 0) intArrayOf(31, 32, 36, 37, 38, 11, 12, 13, 14, 1, 2, 3, 4, 21, 22, 23, 24, 15)
-        else intArrayOf(34, 35, 40, 41, 42, 17, 18, 19, 20, 7, 8, 9, 10, 30, 27, 28, 29, 16)
-        val campioni = if (d == 0) 0 else 4
-        add(PassoZomo("premi PLAY/PAUSE $lato (${n[0]})", AzioneMidi.PLAY, d))
-        add(PassoZomo("premi SYNC $lato (${n[1]})", AzioneMidi.SYNC, d))
-        for (i in 0..2) add(PassoZomo("premi CUE ${i + 1} $lato (${n[2 + i]})", AZIONI_HOT_CUE[i], d, AZIONI_CANCELLA_CUE[i]))
-        for (i in 0..3) add(PassoZomo("premi FX BUTTON ${i + 1} $lato (${n[5 + i]})", AZIONI_PAD_FX[i], d, AZIONI_CAMPIONE[campioni + i], 0))
-        // lo Zomo non ha EQ (sta accanto a un mixer vero): manopole 1-2 = BEAT ECHO, 3-4 = TAPE,
-        // con SHIFT 1-2 = REVERB, 3-4 = ROLL (richiesta dell'utente)
-        val manopole = AZIONI_KNOB_FX.subList(0, 4)
-        val manopoleShift = AZIONI_KNOB_FX.subList(4, 8)
-        for (i in 0..3) add(PassoZomo("gira la manopola EFFECT PARAMETER ${i + 1} $lato (${n[9 + i]})", manopole[i], d, manopoleShift[i]))
-        add(PassoZomo("spingi la PITCH PADDLE $lato verso + (${n[13]})", AzioneMidi.PITCH_PIU, d, AzioneMidi.PITCH_SU))
-        add(PassoZomo("spingi la PITCH PADDLE $lato verso − (${n[13]})", AzioneMidi.PITCH_MENO, d, AzioneMidi.PITCH_GIU))
-        add(PassoZomo("gira la manopola LOOP $lato (${n[14]})", AzioneMidi.LOOP_MANOPOLA, d))
-        add(PassoZomo("premi la manopola LOOP $lato (${n[14]})", AzioneMidi.LOOP, d))
-        add(PassoZomo("gira la manopola EFFECT SELECT $lato (${n[15]})", AzioneMidi.FX_SCELTA, d))
-        add(PassoZomo("premi la manopola EFFECT SELECT $lato (${n[15]})", AzioneMidi.FX_HOLD, d))
-        add(PassoZomo("gira la manopola FILTER $lato (${n[16]})", AzioneMidi.FILTRO, d))
-        add(PassoZomo("premi LOAD $lato (${n[17]})", AzioneMidi.LIB_CARICA, d, AzioneMidi.CUFFIA))
-    }
-    add(PassoZomo("premi VIEW (25)", AzioneMidi.LIB_APRI, 0, AzioneMidi.KEY))
-    add(PassoZomo("premi IN/OUT (26)", AzioneMidi.LIB_APRI, 1, AzioneMidi.KEY))
-    add(PassoZomo("gira la manopola TRACK NAVIGATION (33)", AzioneMidi.LIB_NAVIGA, 0, AzioneMidi.CROSSFADER_MANOPOLA))
-    add(PassoZomo("premi la manopola TRACK NAVIGATION (33)", AzioneMidi.LIB_CARICA_APERTA, 0, AzioneMidi.CURVA))
-    add(PassoZomo("premi SHIFT (39)", AzioneMidi.SHIFT, 0))
-}
-
-val PROCEDURA_ZOMO: List<Pair<AzioneMidi, Int>> = PASSI_ZOMO.map { it.azione to it.deck }
-
 /** Messaggio per accendere (127) o spegnere (0) il LED di un tasto: lo stesso messaggio che il tasto manda. */
 fun messaggioLed(s: SorgenteMidi, acceso: Boolean): ByteArray =
     byteArrayOf(((if (s.nota) 0x90 else 0xB0) or s.canale).toByte(), s.numero.toByte(), (if (acceso) 127 else 0).toByte())

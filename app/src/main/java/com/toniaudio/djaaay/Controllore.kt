@@ -866,6 +866,12 @@ class Controllore(
             ledInviati[a.sorgente] = acceso
             invia(a.sorgente.controller, messaggioLed(a.sorgente, acceso))
         }
+        // controlli rimasti senza un comando con la luce (tolti, azzerati, mappatura nuova): luce spenta
+        ledInviati.entries.removeAll { (s, acceso) ->
+            val resta = stato.midi.assegnazioni.any { !it.shift && it.sorgente == s && ledAcceso(it) != null }
+            if (!resta && acceso) invia(s.controller, messaggioLed(s, false))
+            !resta
+        }
     }
 
     private fun pitchBendPremuto(d: Int) = stato.midi.assegnazioni.any {
@@ -1052,15 +1058,6 @@ class Controllore(
         fun stessoController(a: Assegnazione) = a.sorgente.controller == s.controller || a.sorgente.controller.isEmpty()
         lista.removeAll { it.sorgente.corrisponde(s) || (it.azione == azione && it.deck == deck && !it.shift && stessoController(it)) }
         lista += Assegnazione(s, azione, deck)
-        // mappatura pronta dello Zomo: la seconda funzione (con SHIFT) va con lo stesso controllo
-        if (stato.midi.procedura === PROCEDURA_ZOMO) {
-            PASSI_ZOMO[stato.midi.passo].conShift?.let { az ->
-                val ds = PASSI_ZOMO[stato.midi.passo].deckShift
-                lista.removeAll { it.shift && it.azione == az && it.deck == ds && stessoController(it) }
-                lista += Assegnazione(s, az, ds, shift = true)
-            }
-        }
-        ledInviati.remove(s)
         jogCentrato.remove(s)
         salvaMidi()
         mostra("${nomeComando(azione, deck)} ← ${s.testo}")
@@ -1211,7 +1208,6 @@ class Controllore(
             stato.midi.assegnazioni.removeAll { it.sorgente.controller == controller || (it.sorgente.controller.isEmpty() && it.sorgente in controlli) }
         }
         stato.midi.assegnazioni += nuove
-        ledInviati.clear()
         jogCentrato.clear()
         encoder.clear()
         salvaMidi()

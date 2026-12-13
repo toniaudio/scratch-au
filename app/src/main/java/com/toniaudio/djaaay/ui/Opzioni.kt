@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.toniaudio.djaaay.Assegnazione
@@ -57,7 +58,6 @@ import com.toniaudio.djaaay.schedaMidi
 import com.toniaudio.djaaay.SorgenteMidi
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.PROCEDURA_COMPLETA
-import com.toniaudio.djaaay.PROCEDURA_ZOMO
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.StatoDvs
 import com.toniaudio.djaaay.TIPI_TIMECODE
@@ -238,6 +238,25 @@ private fun PreAscolto(app: StatoApp, c: Controllore) {
     }
 }
 
+/** Domanda di conferma (mappature, AZZERA). */
+@Composable
+private fun Conferma(domanda: String, si: () -> Unit, annulla: () -> Unit) {
+    Dialog(onDismissRequest = annulla) {
+        Column(
+            Modifier.width(320.dp).background(Colori.Pannello, RoundedCornerShape(10.dp))
+                .border(1.dp, Colori.Linea, RoundedCornerShape(10.dp)).padding(16.dp),
+        ) {
+            Text(domanda, color = Colori.Testo, fontSize = 12.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                PulsanteOpzioni("ANNULLA", acceso = false, larghezza = 80.dp, onTocco = annulla)
+                Spacer(Modifier.width(8.dp))
+                PulsanteOpzioni("SÌ", acceso = true, larghezza = 60.dp, onTocco = si)
+            }
+        }
+    }
+}
+
 @Composable
 private fun Titolo(testo: String) {
     Etichetta(testo, Colori.Neutro, 9.sp, Modifier.padding(top = 9.dp, bottom = 3.dp))
@@ -284,6 +303,10 @@ private fun RigaScelta(nome: String, voci: List<String>, scelta: Int, larghezzaV
 private fun SchedaMidi(app: StatoApp, c: Controllore) {
     val midi = app.midi
     val scelto = midi.scelto
+    // ogni azione sulle mappature e AZZERA passa da qui: domanda → SÌ / ANNULLA
+    var conferma by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    conferma?.let { (domanda, azione) -> Conferma(domanda, { conferma = null; azione() }, { conferma = null }) }
+    fun chiedi(domanda: String, azione: () -> Unit) { conferma = domanda to azione }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         // 1) i controller: tocco = la sua scheda
         Column(Modifier.width(170.dp).verticalScroll(rememberScrollState())) {
@@ -313,39 +336,50 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                 modifier = Modifier.padding(top = 3.dp, bottom = 8.dp))
             PulsanteOpzioni("CONFIGURAZIONE COMPLETA", acceso = false, larghezza = 160.dp) { c.proceduraInizia(PROCEDURA_COMPLETA) }
             Text("tutti i comandi dei 2 deck, uno alla volta (salta quello che non c'è)", color = Colori.Spento, fontSize = 9.sp,
-                modifier = Modifier.padding(top = 3.dp, bottom = 8.dp))
-            PulsanteOpzioni("ZOMO MC-1000", acceso = false, larghezza = 160.dp) { c.proceduraInizia(PROCEDURA_ZOMO) }
-            Text("funzioni già decise: tocchi ogni controllo una volta (47 passi)", color = Colori.Spento, fontSize = 9.sp,
                 modifier = Modifier.padding(top = 3.dp))
         }
-        // 2) mappature salvate nell'app: si caricano sul controller scelto
+        // 2) mappature salvate nell'app: si caricano sul controller scelto; i comandi stanno dietro l'ingranaggio
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Titolo("MAPPATURE")
-            var nome by remember(scelto) { mutableStateOf(scelto ?: "") }
+            var gestisci by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.weight(1f).height(26.dp)
-                        .background(Colori.Pannello, RoundedCornerShape(7.dp))
-                        .border(1.dp, Colori.Linea, RoundedCornerShape(7.dp))
-                        .padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (nome.isEmpty()) Text("nome…", color = Colori.Spento, fontSize = 10.sp)
-                    BasicTextField(
-                        nome, { nome = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = Colori.Testo, fontSize = 11.sp),
-                        cursorBrush = SolidColor(Colori.Testo),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-                PulsanteOpzioni("SALVA", acceso = false, larghezza = 62.dp) { c.mappaturaSalva(nome, scelto) }
+                Box(Modifier.weight(1f)) { Titolo("MAPPATURE") }
+                PulsanteOpzioni("⚙", acceso = gestisci, larghezza = 34.dp) { gestisci = !gestisci }
             }
-            Text(
-                if (scelto != null) "salva le assegnazioni di $scelto; CARICA le mette su $scelto" else "salva tutte le assegnazioni",
-                color = Colori.Spento, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp, bottom = 4.dp),
-            )
+            val su = scelto ?: "tutti i controller"
+            if (gestisci) {
+                var nome by remember(scelto) { mutableStateOf(scelto ?: "") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.weight(1f).height(26.dp)
+                            .background(Colori.Pannello, RoundedCornerShape(7.dp))
+                            .border(1.dp, Colori.Linea, RoundedCornerShape(7.dp))
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (nome.isEmpty()) Text("nome…", color = Colori.Spento, fontSize = 10.sp)
+                        BasicTextField(
+                            nome, { nome = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = Colori.Testo, fontSize = 11.sp),
+                            cursorBrush = SolidColor(Colori.Testo),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    PulsanteOpzioni("SALVA", acceso = false, larghezza = 62.dp) {
+                        val n = nome.trim()
+                        if (n.isEmpty()) c.mappaturaSalva(n, scelto)  // dice di scrivere un nome
+                        else chiedi(
+                            "Salvare le assegnazioni di $su come «$n»?" +
+                                if (midi.mappature.any { it.first == n }) " Quella con lo stesso nome viene sostituita." else "",
+                        ) { c.mappaturaSalva(n, scelto) }
+                    }
+                }
+                Text(
+                    if (scelto != null) "salva le assegnazioni di $scelto; CARICA le mette su $scelto" else "salva tutte le assegnazioni",
+                    color = Colori.Spento, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp, bottom = 4.dp),
+                )
+            }
             if (midi.mappature.isEmpty()) Text("Nessuna mappatura salvata", color = Colori.Spento, fontSize = 10.sp)
             for ((n, voci) in midi.mappature) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -353,24 +387,38 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                         Text(n, color = Colori.Testo, fontSize = 10.5.sp, maxLines = 1)
                         Text("${voci.count { it == ';' } + 1} comandi", color = Colori.Spento, fontSize = 8.5.sp)
                     }
-                    PulsanteOpzioni("CARICA", acceso = false, larghezza = 56.dp) { c.mappaturaCarica(n, scelto) }
-                    Spacer(Modifier.width(4.dp))
-                    PulsanteOpzioni("ESPORTA", acceso = false, larghezza = 60.dp) { c.mappaturaEsporta(n) }
-                    Spacer(Modifier.width(4.dp))
-                    PulsanteOpzioni("✕", acceso = false, larghezza = 26.dp) { c.mappaturaCancella(n) }
+                    if (gestisci) {
+                        PulsanteOpzioni("CARICA", acceso = false, larghezza = 56.dp) {
+                            chiedi("Caricare «$n» su $su? Le assegnazioni attuali sugli stessi controlli vengono sostituite.") { c.mappaturaCarica(n, scelto) }
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        PulsanteOpzioni("ESPORTA", acceso = false, larghezza = 60.dp) {
+                            chiedi("Esportare «$n» in un file .txt?") { c.mappaturaEsporta(n) }
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        PulsanteOpzioni("✕", acceso = false, larghezza = 26.dp) {
+                            chiedi("Cancellare la mappatura «$n»?") { c.mappaturaCancella(n) }
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Riga("Importa da file", "un file .txt esportato da DVS") {
-                PulsanteOpzioni("IMPORTA", acceso = false, larghezza = 66.dp) { c.mappaturaImportaScegli() }
-            }
-            Riga(if (scelto != null) "Togli le assegnazioni di $scelto" else "Togli tutte le assegnazioni", null) {
-                PulsanteOpzioni("AZZERA", acceso = false, larghezza = 66.dp) { c.midiAzzera(scelto) }
+            if (gestisci) {
+                Spacer(Modifier.height(6.dp))
+                Riga("Importa da file", "un file .txt esportato da DVS") {
+                    PulsanteOpzioni("IMPORTA", acceso = false, larghezza = 66.dp) {
+                        chiedi("Importare una mappatura da file e caricarla su $su?") { c.mappaturaImportaScegli() }
+                    }
+                }
             }
         }
         // 3) le assegnazioni del controller scelto: schede DECK A · DECK B · COMUNI, riquadro col comando scelto
         Column(Modifier.weight(1.3f)) {
-            Titolo(if (scelto != null) "ASSEGNAZIONI · $scelto" else "ASSEGNAZIONI")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Titolo(if (scelto != null) "ASSEGNAZIONI · $scelto" else "ASSEGNAZIONI") }
+                PulsanteOpzioni("AZZERA", acceso = false, larghezza = 66.dp) {
+                    chiedi((if (scelto != null) "Togliere tutte le assegnazioni di $scelto?" else "Togliere tutte le assegnazioni MIDI?")) { c.midiAzzera(scelto) }
+                }
+            }
             fun diQuesto(a: Assegnazione) = scelto == null || a.sorgente.controller == scelto || a.sorgente.controller.isEmpty()
             val lista = rememberLazyListState()
             var scheda by remember { mutableIntStateOf(0) }

@@ -537,27 +537,14 @@ class ControlloreTest {
     }
 
     @Test
-    fun zomoMappaturaProntaConShift() {
+    fun secondaFunzioneConShiftELed() {
         val inviati = mutableListOf<List<Int>>()
         c.inviaMidi = { _, m -> inviati += m.map { it.toInt() and 0xFF } }
         c.midiCollegato("Zomo MC-1000")
-        c.proceduraInizia(PROCEDURA_ZOMO)
-        nota(31, 127); nota(31, 0)  // PLAY A
-        nota(32, 127); nota(32, 0)  // SYNC A
-        nota(36, 127); nota(36, 0)  // CUE 1 A: anche "cancella hot cue 1" con SHIFT
-        assertEquals(AzioneMidi.HOT_CUE_2 to 0, stato.midi.bersaglio)
-        // manopole EFFECT PARAMETER 1-4: echo e tape, con SHIFT reverb e roll
-        assertEquals(
-            listOf(
-                AzioneMidi.FX_ECHO_1 to AzioneMidi.FX_REVERB_1, AzioneMidi.FX_ECHO_2 to AzioneMidi.FX_REVERB_2,
-                AzioneMidi.FX_TAPE_1 to AzioneMidi.FX_ROLL_1, AzioneMidi.FX_TAPE_2 to AzioneMidi.FX_ROLL_2,
-            ),
-            PASSI_ZOMO.filter { it.deck == 1 && "EFFECT PARAMETER" in it.dove }.map { it.azione to it.conShift },
-        )
-        repeat(PASSI_ZOMO.size - 4) { c.proceduraSalta() }
-        assertEquals(AzioneMidi.SHIFT to 0, stato.midi.bersaglio)
-        nota(39, 127); nota(39, 0)
-        assertNull(stato.midi.bersaglio)
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 39), AzioneMidi.SHIFT, 0)
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 36), AzioneMidi.HOT_CUE_1, 0)
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 36), AzioneMidi.CANCELLA_CUE_1, 0, shift = true)
+        c.midiRimuovi(Assegnazione(SorgenteMidi(true, 0, 99), AzioneMidi.PLAY, 0))  // salva le assegnazioni
         val cue1 = SorgenteMidi(true, 0, 36)
         assertEquals(
             setOf(Assegnazione(cue1, AzioneMidi.HOT_CUE_1, 0), Assegnazione(cue1, AzioneMidi.CANCELLA_CUE_1, 0, shift = true)),
@@ -1229,5 +1216,24 @@ class ControlloreTest {
             assertEquals(nomi.size, nomi.toSet().size)
         }
         for (a in AzioneMidi.entries) assertTrue(descrizioneMidi(a).isNotBlank())
+    }
+
+    @Test
+    fun ledSpentoTogliendoLAssegnazione() {
+        val inviati = mutableListOf<List<Int>>()
+        c.inviaMidi = { _, m -> inviati += m.map { it.toInt() and 0xFF } }
+        c.midiCollegato("Zomo")
+        val play = Assegnazione(SorgenteMidi(true, 0, 31, "Zomo"), AzioneMidi.KEY, 0)
+        stato.midi.assegnazioni += play
+        stato.deck[0].keylock = true
+        c.aggiornaDaMotore()
+        assertEquals(listOf(listOf(0x90, 31, 127)), inviati)
+        inviati.clear()
+        c.midiRimuovi(play)
+        c.aggiornaDaMotore()
+        assertEquals(listOf(listOf(0x90, 31, 0)), inviati)
+        inviati.clear()
+        c.aggiornaDaMotore()
+        assertTrue(inviati.isEmpty())
     }
 }

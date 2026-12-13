@@ -228,7 +228,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (±4% finché premuti). LED: `MidiUsb.invia` sulla porta verso il controller; `Controllore.aggiornaMidi` a ogni
   fotogramma manda lo stesso messaggio del tasto con 127/0 (play, cue, sync, key, dvs, hot cue, loop, FX, cuffia)
   solo quando cambia. Da verificare col controller vero (convenzione LED e passi del jog).
-- **Zomo MC-1000 mappatura pronta** (11/12, l'utente ha dato il manuale ufficiale): il manuale NON ha numeri MIDI né
+- **Zomo MC-1000 mappatura pronta** (11/12, TOLTA il 13/12, l'utente ha dato il manuale ufficiale): il manuale NON ha numeri MIDI né
   info sui LED, quindi `PASSI_ZOMO` (Midi.kt) = 47 passi con la funzione già decisa per ogni controllo (numeri del
   disegno del manuale nella barra verde) e la seconda funzione con **SHIFT** (`Assegnazione.shift`, salvata con ",S";
   `Controllore.midi`: con SHIFT premuto vale lo strato shift del controllo, il rilascio resta nello strato della
@@ -503,6 +503,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   hot cue, loop, effetti; in COMUNI mixer, cuffie, libreria, campionatore, shift, con A/B nel nome). Sopra un riquadro
   col comando scelto (toccato o mosso sul controller, resta finché non se ne sceglie un altro): nome, `descrizioneMidi`,
   controlli assegnati con ✕, tasto ASSEGNA (= LEARN di quel comando; toccare una riga non assegna più).
+  Poi (13/12, richiesta dell'utente): in MAPPATURE si vedono solo i nomi; SALVA / CARICA / ESPORTA / ✕ / IMPORTA dietro
+  il tasto ⚙; AZZERA accanto al titolo ASSEGNAZIONI; ogni azione chiede conferma (`Conferma`, Dialog). TOLTA la mappatura
+  pronta Zomo (`PASSI_ZOMO`/`PROCEDURA_ZOMO`): le mappature le fa l'utente. LED: un controllo rimasto senza comando
+  con la luce (tolto, azzerato, mappatura nuova) riceve lo spegnimento (`aggiornaMidi`).
 - **Timecode diverso per giradischi** (13/12, richiesta dell'utente: un disco Serato e uno Traktor): con il giradischi 2
   scelto, Opzioni › DVS mostra Timecode e Giri per ognuno (`StatoDvs.tipoB/giri45B`, ParDvs 8/9 → `timecode[1]`,
   salvati in v[8]/v[9]; i salvataggi vecchi copiano l'1). Test: assoluta con Serato sull'1 e Traktor sul 2.
