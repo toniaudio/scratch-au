@@ -147,6 +147,7 @@ private:
     double vel_ = 0.0;         // frame della traccia per frame di uscita
     bool motore_ = false;
     bool anteprimaCue_ = false;
+    bool cueToccato_ = false;  // CUE premuto dopo il caricamento: niente auto cue
     double cue_ = 0.0;
     bool scivola_ = false;     // dito appena staccato: si torna al motore con la frizione
     bool tocco_ = false;

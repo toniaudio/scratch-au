@@ -905,7 +905,7 @@ class Controllore(
         val deck = stato.deck[a.deck]
         return when (a.azione) {
             AzioneMidi.PLAY -> deck.inPlay
-            AzioneMidi.CUE -> luceCue(deck, System.nanoTime() / 250_000_000L % 2 == 0L)
+            AzioneMidi.CUE -> luceCue(deck, lampoCue())
             AzioneMidi.SYNC -> deck.sincro
             AzioneMidi.KEY -> deck.keylock
             AzioneMidi.SLIP -> deck.slip
@@ -1990,6 +1990,9 @@ class Controllore(
         if (v.size >= 14) o.usbDiretto = v[13] > 0.5f
     }
 }
+
+/** Fase del lampeggio (250 ms), la stessa per schermo e LED. */
+fun lampoCue(): Boolean = System.nanoTime() / 250_000_000L % 2 == 0L
 
 /** Luce del CUE come sui CDJ: fissa da fermo sul cue, lampeggia (`lampo`) da fermo altrove, spenta in play. */
 fun luceCue(deck: StatoDeck, lampo: Boolean): Boolean =

@@ -34,6 +34,7 @@ import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.LUNGHEZZE_LOOP
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.etichettaLoop
+import com.toniaudio.djaaay.lampoCue
 import com.toniaudio.djaaay.luceCue
 
 /** Un deck: disco, trasporto, pad e pitch. Il deck B è lo specchio del deck A. La libreria si apre qui dentro. */
@@ -74,7 +75,7 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Assegnabile(app, c, AzioneMidi.CUE, d, Modifier.weight(1f).height(m.tasto)) {
-                        val lampo by produceState(false) { while (true) { delay(250); value = !value } }
+                        val lampo by produceState(false) { while (true) { delay(25); value = lampoCue() } }
                         val luce = luceCue(deck, lampo)
                         Tasto(Modifier.fillMaxSize(), acceso = luce, onPremi = { c.cueGiu(d) }, onRilascia = { c.cueSu(d) }) {
                             Etichetta("CUE", if (luce) Colori.Sfondo else Colori.Testo, m.testoTasto)

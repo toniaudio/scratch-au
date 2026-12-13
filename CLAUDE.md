@@ -567,7 +567,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   sulla battuta più vicina, `CueGiu` a = 1), tenuto = ascolto, Play intanto = continua. **Auto cue**: alla prima griglia
   del brano caricato (deck mai mosso, fermo, non in DVS) cue e puntina vanno sulla prima battuta ≥ 0; il Play premuto
   durante il caricamento parte dopo la griglia. Luce CUE (schermo e LED, `luceCue`): fissa da fermo sul cue, lampeggia
-  (250 ms) da fermo altrove, spenta in play e in DVS.
+  (250 ms, stessa fase su schermo e LED, `lampoCue`) da fermo altrove, spenta in play e in DVS. CUE premuto prima della griglia = niente auto cue (`cueToccato_`).
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

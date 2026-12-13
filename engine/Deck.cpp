@@ -178,6 +178,7 @@ void Deck::applica(const ComandoDeck& c) {
             vel_ = 0.0;
             motore_ = anteprimaCue_ = scivola_ = tocco_ = loop_ = inOmbra_ = false;
             cue_ = 0.0;
+            cueToccato_ = false;
             sfumaRestanti_ = 0;
             break;
         case ComandoDeck::Play:
@@ -197,6 +198,7 @@ void Deck::applica(const ComandoDeck& c) {
             break;
         case ComandoDeck::CueGiu:
             inOmbra_ = false;
+            cueToccato_ = true;
             if (motore_ && !anteprimaCue_) {
                 // in play: torna al cue e si ferma
                 salta(cue_);
@@ -306,7 +308,7 @@ void Deck::applica(const ComandoDeck& c) {
                 // coda piena: meglio perdere memoria che liberarla nel thread audio
             }
             // auto cue: la prima griglia del brano appena caricato, deck fermo e mai mosso → cue sulla prima battuta
-            if (griglia_ == nullptr && c.griglia != nullptr && traccia_ != nullptr && !motore_ && !tocco_ &&
+            if (griglia_ == nullptr && c.griglia != nullptr && traccia_ != nullptr && !motore_ && !tocco_ && !cueToccato_ &&
                 !dvs.load(std::memory_order_relaxed) &&
                 pos_ == 0.0 && cue_ == 0.0) {
                 const double t = c.griglia->tempoDi(std::ceil(c.griglia->battutaA(0.0) - 1e-9)) * sr;

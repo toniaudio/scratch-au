@@ -204,6 +204,12 @@ static void testCueLoop() {
     d.impostaGriglia(new Griglia(*g));
     gira(m, 0.05);
     verifica(vicino(d.cueSecondi(), 0.0, 1e-6), "griglia arrivata col deck in play: niente auto cue");
+    d.carica(sinusoide(440.0, 30.0));
+    d.invia(cmd(ComandoDeck::CueGiu));
+    d.invia(cmd(ComandoDeck::CueSu));
+    d.impostaGriglia(new Griglia(*g));
+    gira(m, 0.05);
+    verifica(vicino(d.cueSecondi(), 0.0, 1e-6), "CUE messo a 0:00 prima della griglia: l'auto cue non lo sposta");
 }
 
 static void testRevisione() {
