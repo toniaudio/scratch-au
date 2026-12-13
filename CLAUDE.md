@@ -345,8 +345,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   manopola ore 9 = 0,2, ore 12 = 0,5, ore 3 = 0,8, volumi in linea retta tra i punti (`traPunti`, Effetti.h).
   ECHO/TAPE/REVERB: effetto 0·20·50·100·100%, traccia 100·100·100·75·0% (`bagnatoDi`/`seccoDi`; la traccia segue
   l'effetto acceso con la manopola più alta, rampa 15 ms; TAPE: la manopola alza anche il feedback, come prima).
-  ROLL: col roll acceso e manopola > 0 la traccia sotto si spegne (rampa 3 ms, `kRampaRoll_`) e si sente solo il loop
-  a 0·25·50·85·100% (`bagnatoRoll`); lasciato, la traccia torna subito e la coda sfuma sopra (scelta dell'utente).
+  ROLL: stessa tabella (poi, 13/12, l'utente: "fai sentire la traccia sotto il dub roll"; prima la traccia si spegneva
+  con la manopola > 0): traccia piena fino a ore 12, 75% a ore 3, via al massimo (rampa 3 ms, `kRampaRoll_`); lasciato,
+  la traccia torna subito e la coda sfuma sopra.
   Partenza: tutti a ore 12 (scelta dell'utente). Volume totale: a ore 12 +~1 dB (fino a +3,5 dB sui colpi che
   coincidono), a ore 3 +~2 dB; il limitatore del master protegge.
   Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,

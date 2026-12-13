@@ -33,8 +33,7 @@ constexpr float kOre[5] = {0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
 // ECHO, TAPE, REVERB: effetto 0 · 20 · 50 · 100 · 100%, traccia 100 · 100 · 100 · 75 · 0%
 inline float bagnatoDi(float w) { return traPunti(w, kOre, {0.0f, 0.2f, 0.5f, 1.0f, 1.0f}); }
 inline float seccoDi(float w) { return traPunti(w, kOre, {1.0f, 1.0f, 1.0f, 0.75f, 0.0f}); }
-// ROLL: loop 0 · 25 · 50 · 85 · 100%; la traccia sotto si spegne appena la manopola è sopra 0
-inline float bagnatoRoll(float w) { return traPunti(w, kOre, {0.0f, 0.25f, 0.5f, 0.85f, 1.0f}); }
+// ROLL: stessa tabella (13/12, l'utente vuole la traccia sotto il dub roll)
 float semitoniRoll(float param1);  // 0…1 → −12…+12 (con una zona morta al centro)
 constexpr int kNumRoll = 6;
 constexpr float kBattitiRoll[kNumRoll] = {0.03125f, 0.0625f, 0.125f, 0.25f, 0.5f, 1.0f};
@@ -50,7 +49,7 @@ public:
 
     // Per tipo (indice TipoEffetto):
     std::atomic<bool> acceso[4];
-    std::atomic<float> dryWet[4];  // bagnatoDi/seccoDi (ROLL: bagnatoRoll, traccia spenta); TAPE: + feedback
+    std::atomic<float> dryWet[4];  // bagnatoDi/seccoDi (anche il ROLL); TAPE: + feedback
     std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza (anche la coda) · ROLL: tono (semitoniRoll)
     std::atomic<float> param2[4];  // TAPE: macro feedback + passa-alto · REVERB: damp
     std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll

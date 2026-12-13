@@ -1827,7 +1827,7 @@ static void testEffetti() {
         for (size_t t = static_cast<size_t>(8.5 * sr); t < y.size(); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
         verifica(coda > 0.02f && dopo < 1e-3f, "dub roll lasciato: la coda continua, poi torna solo il deck");
     }
-    {  // ROLL Pioneer: manopola a 0 = traccia normale; sopra 0 la traccia sparisce e il loop segue la manopola
+    {  // ROLL: manopola a 0 = traccia; a ore 12 traccia piena + loop a metà; al massimo solo loop
         std::vector<float> y[3];
         const float dw[3] = {0.0f, 0.5f, 1.0f};
         const auto in = rumore(3.0, 11);
@@ -1841,16 +1841,15 @@ static void testEffetti() {
         float diversoDaTraccia = 0.0f, scarto = 0.0f, pieno = 0.0f;
         for (size_t t = static_cast<size_t>(1.1 * sr); t < static_cast<size_t>(2.9 * sr); ++t) {
             diversoDaTraccia = std::max(diversoDaTraccia, std::fabs(y[0][t] - in[t]));
-            scarto = std::max(scarto, std::fabs(y[1][t] - 0.5f * y[2][t]));
+            scarto = std::max(scarto, std::fabs(y[1][t] - in[t] - 0.5f * y[2][t]));
             pieno = std::max(pieno, std::fabs(y[2][t]));
         }
         verifica(diversoDaTraccia < 1e-5f && pieno > 0.3f && scarto < 0.01f * pieno,
-                 "roll: manopola a 0 = traccia; a ore 12 solo il loop a metà volume (niente traccia sotto)");
+                 "roll: manopola a 0 = traccia; a ore 12 traccia piena + loop a metà; al massimo solo il loop");
     }
-    {  // tabelle: ore 9 / 12 / 3 per ECHO-TAPE-REVERB e per il ROLL; lasciato il roll la traccia torna in pochi ms
+    {  // tabella: ore 9 / 12 / 3 (tutti gli effetti); lasciato il roll la traccia torna in pochi ms
         verifica(std::fabs(bagnatoDi(0.2f) - 0.2f) < 1e-6f && std::fabs(bagnatoDi(0.8f) - 1.0f) < 1e-6f && seccoDi(0.5f) == 1.0f &&
-                     std::fabs(seccoDi(0.8f) - 0.75f) < 1e-6f && seccoDi(1.0f) == 0.0f && std::fabs(bagnatoRoll(0.2f) - 0.25f) < 1e-6f &&
-                     std::fabs(bagnatoRoll(0.8f) - 0.85f) < 1e-6f,
+                     std::fabs(seccoDi(0.8f) - 0.75f) < 1e-6f && seccoDi(1.0f) == 0.0f,
                  "dry/wet: punti delle tabelle (ore 9, 12, 3)");
         Effetto e;
         e.prepara(sr);

@@ -63,7 +63,7 @@ void Effetto::prepara(double sampleRate) {
     sr_ = sampleRate;
     const float sr = static_cast<float>(sampleRate);
     kRampa_ = coeffSmooth(0.015f, sr);
-    kRampaRoll_ = coeffSmooth(0.003f, sr);  // la traccia sotto il roll si spegne "subito" ma senza click
+    kRampaRoll_ = coeffSmooth(0.003f, sr);  // traccia sotto il roll: segue presto la manopola e torna subito lasciandolo
     kTempo_ = coeffSmooth(0.08f, sr);
     incrocioMin_ = std::max(8, static_cast<int>(0.001 * sampleRate));
     incrocioMax_ = std::max(incrocioMin_, static_cast<int>(0.010 * sampleRate));
@@ -275,9 +275,9 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             const float fr = static_cast<float>(sr_);
             for (auto& f : rollLp_) f.imposta(500.0f * std::pow(24.0f, consumo_), 0.7f, fr);
             for (auto& f : rollHp_) f.imposta(40.0f * std::pow(25.0f, 1.0f - consumo_), 0.7f, fr);
-            // tenuto con la manopola sopra 0: solo il loop; lasciato, la traccia torna subito e la coda sfuma sopra
-            // (sotto il 2% conta come 0: un dito sul bordo sinistro del trackpad non dà quasi silenzio)
-            const float seccoBersaglio = on[kRoll] && w[kRoll] > 0.02f ? 0.0f : 1.0f;
+            // tenuto: traccia sotto come gli altri effetti (piena fino a ore 12, poi sfuma); lasciato, torna subito
+            // e la coda sfuma sopra
+            const float seccoBersaglio = on[kRoll] ? seccoDi(w[kRoll]) : 1.0f;
             for (int i = 0; i < n; ++i) {
                 rapporto_ = bersaglioRapporto + (rapporto_ - bersaglioRapporto) * kRampa_;
                 // dissolvenze a potenza costante (seno in entrata, coseno in uscita)
@@ -349,7 +349,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 xr = sr + (xr - sr) * quanto_;
                 wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
                 seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampaRoll_);
-                const float bagnato = bagnatoRoll(wet_[kRoll]);
+                const float bagnato = bagnatoDi(wet_[kRoll]);
                 l[i] = l[i] * seccoRoll_ + xl * bagnato;
                 r[i] = r[i] * seccoRoll_ + xr * bagnato;
             }
