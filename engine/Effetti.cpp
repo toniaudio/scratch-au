@@ -42,7 +42,7 @@ float Effetto::Linea::leggi(const std::vector<float>& b, double ritardo) const {
 
 Effetto::Effetto() {
     // come StatoFx nell'app (che li manda comunque all'avvio)
-    const float dw[4] = {0.41f, 0.6f, 0.38f, 0.7f};  // ECHO, TAPE e REVERB: stesso volume di prima della curva x²
+    const float dw[4] = {0.59f, 0.86f, 0.54f, 1.0f};  // stesso volume dell'effetto di prima (curva fino al 100%)
     const float p1[4] = {0.0f, 0.5f, 0.7f, 0.5f};   // TAPE 100 ms · stanza · ROLL tono normale
     const float p2[4] = {0.0f, 0.6f, 0.5f, 0.0f};
     const int sc[4] = {2, 0, 0, 4};  // ECHO 1/4 · – · – · DUB ROLL 1/2
@@ -99,9 +99,7 @@ void Effetto::prepara(double sampleRate) {
     }
     rollVivo_ = false;
     consumo_ = 1.0f;
-    seccoRoll_ = 1.0f;
     quanto_ = 0.0f;
-    seccoFx_ = 1.0f;
     wet_[kRoll] = 0.0f;
     rollPremuto_ = false;
     entrata_ = 0;
@@ -256,7 +254,6 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 for (auto& u : uscenti_) u.resto = 0;
                 for (auto& f : rollLp_) f.azzera();
                 for (auto& f : rollHp_) f.azzera();
-                seccoRoll_ = 1.0f;
                 quanto_ = 0.0f;
             }
             rapporto_ = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
@@ -272,7 +269,6 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             const float fr = static_cast<float>(sr_);
             for (auto& f : rollLp_) f.imposta(500.0f * std::pow(24.0f, consumo_), 0.7f, fr);
             for (auto& f : rollHp_) f.imposta(40.0f * std::pow(25.0f, 1.0f - consumo_), 0.7f, fr);
-            const float seccoBersaglio = on[kRoll] ? seccoDi(w[kRoll]) : 1.0f;  // lasciato, la traccia torna piena
             for (int i = 0; i < n; ++i) {
                 rapporto_ = bersaglioRapporto + (rapporto_ - bersaglioRapporto) * kRampa_;
                 // dissolvenze a potenza costante (seno in entrata, coseno in uscita)
@@ -343,14 +339,12 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 xl = sl + (xl - sl) * quanto_;
                 xr = sr + (xr - sr) * quanto_;
                 wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
-                seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampa_);
                 const float bagnato = bagnatoDi(wet_[kRoll]);
-                l[i] = l[i] * seccoRoll_ + xl * bagnato;
-                r[i] = r[i] * seccoRoll_ + xr * bagnato;
+                l[i] += xl * bagnato;
+                r[i] += xr * bagnato;
             }
-            if (!on[kRoll] && consumo_ < 1e-3f && seccoRoll_ > 0.999f) {  // la traccia è tornata con la rampa: niente scatto
+            if (!on[kRoll] && consumo_ < 1e-3f) {  // la coda è finita
                 rollVivo_ = false;
-                seccoRoll_ = 1.0f;
                 for (auto& u : uscenti_) u.resto = 0;
             }
         }
@@ -526,14 +520,9 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
         }
     }
 
-    // dry/wet oltre il 70%: la traccia sfuma (al 100% resta solo l'effetto); vale l'effetto acceso più "bagnato"
-    float seccoBers = 1.0f;
-    for (int e = 0; e < 3; ++e)
-        if (on[e]) seccoBers = std::min(seccoBers, seccoDi(w[e]));
     for (int i = 0; i < n; ++i) {
-        seccoFx_ = verso(seccoFx_, seccoBers, kRampa_);
-        l[i] = l[i] * seccoFx_ + wL_[i];
-        r[i] = r[i] * seccoFx_ + wR_[i];
+        l[i] += wL_[i];
+        r[i] += wR_[i];
     }
 }
 
