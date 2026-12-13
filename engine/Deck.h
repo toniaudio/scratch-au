@@ -94,16 +94,15 @@ public:
     // a velocità piena (finito l'avvio "da giradischi"): solo allora si allinea la fase
     bool aRegime() const { return aMotore() && std::fabs(vel_ - base_ * rapportoMotore()) < 0.002 * base_; }
     bool loopCorto() const;                    // loop acceso più corto di una battuta (la fase salta a ogni giro)
-    // velocità imposta dal SYNC (0 = vale il pitch del fader) e quella "di base", senza le correzioni di fase: è
-    // quella che si mostra sul fader e che segue chi è a sua volta guida
+    // velocità imposta dal SYNC (0 = vale il pitch del fader) e quella "di base" (fader, chi è a sua volta guida);
+    // con la fase a richiesta sono uguali
     void impostaSincro(double rapporto, double base) {
         rapportoSincro_ = rapporto;
         rapportoBase_ = base;
     }
     double rapportoBase() const;  // in DVS: il tempo del vinile
     void spostaDiBattute(double battute);      // salto di fase (con dissolvenza)
-    bool chiedeAllineamento() const { return allinea_; }  // appena partito / saltato: allineare subito
-    void chiediAllineamento() { allinea_ = true; }
+    bool chiedeAllineamento() const { return allinea_; }  // aggancio o tocco su SYNC: allineare appena si può
     void allineato() { allinea_ = false; }
     uint32_t salti() const { return salti_; }  // quante volte la puntina è saltata (hot cue, cue…; non i giri del loop)
 

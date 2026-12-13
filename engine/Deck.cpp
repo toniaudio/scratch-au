@@ -318,6 +318,7 @@ void Deck::applica(const ComandoDeck& c) {
                 }
             }
             griglia_ = c.griglia;
+            if (sincroPrima_) allinea_ = true;  // brano nuovo con SYNC acceso: è un aggancio (si allinea al Play)
             break;
     }
 }

@@ -1409,6 +1409,55 @@ static void testSincroFaseLibera() {
     std::snprintf(testo, sizeof testo, "SYNC fase libera: dopo uno scratch resta spostato (%.1f ms) anche ripartendo (%.1f ms)",
                   dopo * 1000.0, fase() * 1000.0);
     verifica(dopo > 0.02 && fase() > 0.02, testo);
+
+    // con SLIP lo scratch non sposta: lasciato il disco si torna dove il brano sarebbe arrivato, in battuta
+    m.deck[1].invia(cmd(ComandoDeck::Allinea));
+    gira(m, 0.1);
+    m.deck[1].slip = true;
+    m.deck[1].invia(cmd(ComandoDeck::ToccoInizio));
+    m.deck[1].invia(cmd(ComandoDeck::ToccoSposta, -0.08));
+    gira(m, 0.3);
+    m.deck[1].invia(cmd(ComandoDeck::ToccoFine));
+    gira(m, 1.0);
+    std::snprintf(testo, sizeof testo, "SYNC + SLIP: dopo lo scratch di nuovo in battuta (%.2f ms)", fase() * 1000.0);
+    verifica(fase() < 0.001, testo);
+    m.deck[1].slip = false;
+
+    // richiesta che non si può fare (guida col dito) con chi segue in onda: si annulla, niente salto più tardi
+    m.deck[0].invia(cmd(ComandoDeck::Vai, m.deck[0].posizioneSecondi() + 0.137));
+    m.deck[0].invia(cmd(ComandoDeck::ToccoInizio));
+    m.deck[1].invia(cmd(ComandoDeck::Allinea));
+    gira(m, 0.2);
+    m.deck[0].invia(cmd(ComandoDeck::ToccoFine));
+    gira(m, 1.5);  // la guida riprende la velocità (frizione)
+    const double primaDiPoi = fase();
+    gira(m, 2.0);
+    std::snprintf(testo, sizeof testo, "SYNC: richiesta con la guida sotto il dito annullata, niente salto dopo (%.1f → %.1f ms)",
+                  primaDiPoi * 1000.0, fase() * 1000.0);
+    verifica(primaDiPoi > 0.02 && std::fabs(fase() - primaDiPoi) < 0.002, testo);
+
+    // brano nuovo su un deck col SYNC acceso, poi Play: si allinea (è come un aggancio)
+    m.deck[1].carica(batteria(124.0, 60.0, 0.1, 48000.0));
+    m.deck[1].impostaGriglia(new Griglia(a));
+    gira(m, 0.05);
+    m.deck[1].invia(cmd(ComandoDeck::Vai, 9.33));
+    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    gira(m, 1.5);
+    std::snprintf(testo, sizeof testo, "SYNC: brano nuovo col SYNC acceso, al Play le battute si allineano (%.2f ms)", fase() * 1000.0);
+    verifica(fase() < 0.001, testo);
+
+    // SYNC acceso a deck fermo: l'allineamento aspetta il Play
+    m.deck[1].sincro = false;
+    m.deck[1].invia(cmd(ComandoDeck::Play, 0.0));
+    gira(m, 0.5);
+    m.deck[1].invia(cmd(ComandoDeck::Vai, 12.21));
+    gira(m, 0.05);
+    m.deck[1].sincro = true;
+    gira(m, 1.0);
+    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    gira(m, 1.5);
+    std::snprintf(testo, sizeof testo, "SYNC acceso da fermo: al Play le battute si allineano (%.2f ms)", fase() * 1000.0);
+    verifica(fase() < 0.001, testo);
 }
 
 // SYNC spostato da un deck all'altro (come fa l'app: chi seguiva resta al pitch che aveva, l'altro diventa chi segue):

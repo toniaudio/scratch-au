@@ -577,7 +577,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   SYNC tenuto (schermo: pressione lunga; MIDI ≥ 0,4 s) = spento. TOLTI: correzione continua della fase, riallineamento
   dopo Play / salto / fine scratch / salto della guida (con SLIP si rientra da soli). La richiesta aspetta che tutti e
   due suonino a motore; si annulla se chi segue suona in onda con la guida ferma. Limite: brani che cambiano tempo
-  (mix) scivolano piano (test 120→126: 36 ms in 55 s) → un tocco su SYNC.
+  (mix) scivolano piano (test 120→126: 36 ms in 55 s) → un tocco su SYNC. Revisione: richiesta annullata anche con la
+  guida col dito / in DVS / loop corto (chi segue in onda), griglia nuova col SYNC acceso = aggancio (si allinea al
+  Play), tasto MIDI senza rilascio = ogni pressione è un tocco.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

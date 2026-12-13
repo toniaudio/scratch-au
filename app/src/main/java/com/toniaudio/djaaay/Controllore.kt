@@ -1060,7 +1060,9 @@ class Controllore(
             AzioneMidi.LIB_SCORRI -> passi().let { if (it != 0) libreriaSposta(if (it > 0) 1 else -1) }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
             // come sullo schermo: tocco = acceso / riallinea, tenuto 0,4 s = spento
-            AzioneMidi.SYNC -> if (pressione) {
+            AzioneMidi.SYNC -> if (pressione && !a.sorgente.nota && prima == valore) {
+                sync(d)  // tasto che non manda il rilascio: niente "tenuto", ogni pressione è un tocco
+            } else if (pressione) {
                 syncPremutoDa[d] = orologio()
                 syncEraAcceso[d] = stato.deck[d].sincro
                 if (!syncEraAcceso[d]) sync(d)
