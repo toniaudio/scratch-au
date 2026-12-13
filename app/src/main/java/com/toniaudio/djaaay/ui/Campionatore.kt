@@ -154,9 +154,6 @@ private fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifie
 private fun MenuPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
     val pad = app.campionatore.pad[i]
     val forma = RoundedCornerShape(10.dp)
-    // tasti − / +: con la griglia alla riga prima/dopo, senza di 10 ms
-    fun accanto(t: Float, verso: Int): Float =
-        if (conGriglia) rigaAccanto(t.toDouble(), pad.primo, passo(), verso).toFloat() else t + 0.01f * verso
     Column(
         modifier
             .background(Color(0xFF10131B), forma)
@@ -222,6 +219,9 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
     // larghezza della forma d'onda e densità: la griglia (righe ad almeno 12 dp) vale anche per i tasti − / +
     val misura = androidx.compose.runtime.remember { floatArrayOf(1f, 1f) }
     fun passo(): Double = passoGriglia(pad.bpm, 12f * misura[1] / misura[0] * pad.durata.coerceAtLeast(0.01))
+    // tasti − / +: con la griglia alla riga prima/dopo, senza di 10 ms
+    fun accanto(t: Float, verso: Int): Float =
+        if (conGriglia) rigaAccanto(t.toDouble(), pad.primo, passo(), verso).toFloat() else t + 0.01f * verso
     fun sposta(x: Float, larghezza: Float, scegli: Boolean, salva: Boolean) {
         val d = pad.durata.toFloat().coerceAtLeast(0.01f)  // letta qui: il gesto vive più della composizione
         var t = (x / larghezza).coerceIn(0f, 1f) * d

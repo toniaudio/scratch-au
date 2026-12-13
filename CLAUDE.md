@@ -487,7 +487,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   velocità, il tono cambia come col pitch): `Motore::tempoPerCampionatore` = deck con la griglia che suona da più tempo,
   il pad premuto aspetta la sua prossima battuta (`Voce::inAttesa`) e suona a `bpsDeck × 60 / bpm` (0,5…2×). Serve il
   BPM del suono (senza: suona libero). Salvato come 5° campo di "campionatore". Limiti: quantizza solo sul battito
-  intero; lo spegnimento del loop è subito; niente keylock sui pad; la fase non si riallinea se il deck salta.
+  intero; lo spegnimento del loop è subito; niente keylock sui pad; la fase non si riallinea se il deck salta; il pad in
+  attesa della battuta non si illumina; la griglia dell'EDIT è fissa (niente griglia variabile). Deck che si ferma: il
+  tocco in attesa parte subito, il pad che suona tiene la sua velocità; la coda di ripartenza va alla stessa velocità.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

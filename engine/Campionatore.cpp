@@ -156,8 +156,9 @@ void Campionatore::render(float* l, float* r, int frame) {
         const float bpmPad = bpm[p].load(std::memory_order_relaxed);
         const bool aTempoQui = aTempo[p].load(std::memory_order_relaxed) && bpmPad > 0.0f && bps_ > 0.0;
         // A TEMPO: ai BPM del deck che suona (entro metà / doppio)
-        const double rapporto = aTempoQui ? std::clamp(bps_ * 60.0 / bpmPad, 0.5, 2.0) : 1.0;
-        const double passo = pronto ? t->sampleRate / srUscita_ * rapporto : 1.0;
+        if (aTempoQui) v.rapporto = std::clamp(bps_ * 60.0 / bpmPad, 0.5, 2.0);
+        else if (!v.attiva) v.rapporto = 1.0;
+        const double passo = pronto ? t->sampleRate / srUscita_ * v.rapporto : 1.0;
         // in attesa della battuta; se non c'è più un deck a tempo parte subito
         const int colpo = aTempoQui ? static_cast<int>(std::ceil(colpo_)) : 0;
         double a = 0.0, n = 1.0;
@@ -211,7 +212,8 @@ void Campionatore::render(float* l, float* r, int frame) {
             if (v.guadagnoCoda > 0.0f) {
                 // riletta qui: un giro del loop (parti) può aver appena lasciato la coda del suono sostituito
                 const Traccia* sc = v.tracciaCoda ? v.tracciaCoda : t;
-                const double passoCoda = sc->sampleRate / srUscita_;
+                // la coda dello stesso suono va alla sua velocità (il giro del loop incrocia le due voci)
+                const double passoCoda = sc->sampleRate / srUscita_ * (v.tracciaCoda ? 1.0 : v.rapporto);
                 const auto k = static_cast<int64_t>(v.posCoda);
                 l[i] += sc->campione(k, 0) * v.guadagnoCoda;
                 r[i] += sc->campione(k, 1) * v.guadagnoCoda;

@@ -4,6 +4,7 @@
 // I comandi passano da una coda (qualsiasi thread); render() gira nel thread audio e non alloca.
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 
@@ -52,7 +53,7 @@ public:
     // frameAlColpo = frame da qui alla sua prossima battuta
     void tempo(double battitiAlSecondo, double frameAlColpo) {
         bps_ = battitiAlSecondo;
-        colpo_ = frameAlColpo;
+        colpo_ = std::min(frameAlColpo, 1e9);  // deck quasi fermo (DVS): niente numeri fuori dagli int
     }
 
     // Letture per l'interfaccia
@@ -77,6 +78,7 @@ private:
         float guadagno = 0.0f;  // dissolvenza in entrata/uscita
         bool spegni = false;
         bool inAttesa = false;  // A TEMPO: premuto, parte alla prossima battuta
+        double rapporto = 1.0;  // A TEMPO: velocità rispetto all'originale (tenuta se il deck si ferma mentre suona)
         // coda del suono interrotto da una ripartenza (sfuma mentre il nuovo parte)
         double posCoda = 0.0;
         float guadagnoCoda = 0.0f;

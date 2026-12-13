@@ -2885,6 +2885,32 @@ static void testCampionatoreATempo() {
         verifica(piccoTra(l, 0.15, 0.55, sr) > 0.3f && piccoTra(l, 0.65, 1.0, sr) == 0.0f,
                  "campionatore A TEMPO: ai BPM del deck (1 s di suono a 60 BPM dura 0,5 s a 120)");
     }
+    {   // deck che si ferma mentre il tocco aspetta: parte subito; LOOP ripremuto prima della battuta: non parte
+        Campionatore c;
+        c.prepara(sr);
+        c.carica(0, sinusoide(440.0, 1.0, sr, 0.5f));
+        c.carica(1, sinusoide(440.0, 1.0, sr, 0.5f));
+        c.modo[1] = kLoopPad;
+        for (int p = 0; p < 2; ++p) {
+            c.aTempo[p] = true;
+            c.bpm[p] = 120.0f;
+        }
+        ComandoCampionatore k;
+        k.pad = 0;
+        c.invia(k);
+        k.pad = 1;
+        c.invia(k);
+        c.invia(k);
+        std::vector<float> l(4800, 0.0f), r(4800, 0.0f);
+        c.tempo(2.0, 20000.0);
+        c.render(l.data(), r.data(), 256);
+        verifica(primoSuono(l) < 0, "campionatore A TEMPO: in attesa della battuta non suona");
+        c.tempo(0.0, 0.0);  // il deck si è fermato
+        c.render(l.data() + 256, r.data() + 256, 256);
+        verifica(std::abs(primoSuono(l) - 256) <= 1, "campionatore A TEMPO: deck fermo, il tocco parte subito");
+        c.render(l.data() + 512, r.data() + 512, 256);
+        verifica(c.suona(0) && !c.suona(1), "campionatore A TEMPO: LOOP ripremuto prima della battuta non parte");
+    }
     {   // dal motore: deck A a 120 BPM alla puntina 0,3 s → prossima battuta a 0,5 s
         Motore m;
         m.prepara(sr);
