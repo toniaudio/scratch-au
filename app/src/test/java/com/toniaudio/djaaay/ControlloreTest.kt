@@ -1052,6 +1052,33 @@ class ControlloreTest {
     }
 
     @Test
+    fun grigliaMagneticaEATempo() {
+        // 120 BPM, primo battito a 0,1 s: un battito = 0,5 s
+        assertEquals(0.125, passoGriglia(120.0, 0.1), 1e-9)  // righe ad almeno 0,1 s: 1/4 di battito
+        assertEquals(2.0, passoGriglia(120.0, 1.0), 1e-9)    // ad almeno 1 s: la misura (4 battiti)
+        assertEquals(0.6, agganciaGriglia(0.62, 0.1, 0.5, 0.03), 1e-9)   // vicino: si aggancia
+        assertEquals(0.70, agganciaGriglia(0.70, 0.1, 0.5, 0.03), 1e-9)  // lontano: libero
+        assertEquals(1.1, rigaAccanto(0.6, 0.1, 0.5, 1), 1e-9)
+        assertEquals(0.1, rigaAccanto(0.6, 0.1, 0.5, -1), 1e-9)
+        assertEquals(1.1, rigaAccanto(0.9, 0.1, 0.5, 1), 1e-9)
+        assertEquals(0.0, rigaAccanto(0.05, 0.1, 0.5, -1), 1e-9)
+
+        piattaforma.brani = listOf(branoFinto(5L, "Boom Bap Loop", "", 8))
+        c.caricaCampione(2, piattaforma.brani[0])
+        assertEquals(false to 98f, ponte.tempi[2])
+        c.campioneATempo(2, true)
+        assertEquals(true to 98f, ponte.tempi[2])
+        assertTrue(piattaforma.preferenze["campionatore"]!!.contains("5:0:0.0:0.0:1"))
+        // riaperta l'app: lo stesso suono torna A TEMPO
+        val p2 = PonteFinto()
+        val c2 = Controllore(StatoApp(), p2, piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        c2.aggiornaLibreria()
+        assertEquals(true to 98f, p2.tempi[2])
+        c.campioneTogli(2)
+        assertEquals(false to 0f, ponte.tempi[2])
+    }
+
+    @Test
     fun oneDeckECampionatore() {
         carica(1, 120.0, 0.0)
         stato.deck[1].inPlay = true

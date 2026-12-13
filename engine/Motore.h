@@ -46,6 +46,8 @@ private:
     void leggiTimecode(int t, int n);
     void sincronizza(int n);
     void instradaCampionatore(int n);
+    void tempoPerCampionatore(int n);
+    int64_t suonaDa_[2] = {0, 0};  // frame da cui ogni deck suona (con la griglia)
     float aL_[kBlocco], aR_[kBlocco], bL_[kBlocco], bR_[kBlocco];
     float inL_[2 * kBlocco], inR_[2 * kBlocco], velIn_[2 * kBlocco], velTc_[2][kBlocco];
     float master_[2 * kBlocco], cuffie_[2 * kBlocco];

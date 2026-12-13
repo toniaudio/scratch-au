@@ -35,6 +35,9 @@ import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.MODI_PAD
 import com.toniaudio.djaaay.SIMBOLI_MODO
 import com.toniaudio.djaaay.StatoApp
+import com.toniaudio.djaaay.agganciaGriglia
+import com.toniaudio.djaaay.passoGriglia
+import com.toniaudio.djaaay.rigaAccanto
 
 /**
  * Il campionatore: 8 pad, vuoto = scegli il suono dalla libreria; pieno = suona (una volta / loop / tieni). Con
@@ -151,6 +154,9 @@ private fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifie
 private fun MenuPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
     val pad = app.campionatore.pad[i]
     val forma = RoundedCornerShape(10.dp)
+    // tasti − / +: con la griglia alla riga prima/dopo, senza di 10 ms
+    fun accanto(t: Float, verso: Int): Float =
+        if (conGriglia) rigaAccanto(t.toDouble(), pad.primo, passo(), verso).toFloat() else t + 0.01f * verso
     Column(
         modifier
             .background(Color(0xFF10131B), forma)
@@ -211,9 +217,17 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
     val forma = RoundedCornerShape(10.dp)
     // quale maniglia si muove col dito: 0 = inizio, 1 = fine
     val presa = androidx.compose.runtime.remember { intArrayOf(0) }
+    val camp = app.campionatore
+    val conGriglia = camp.griglia && pad.bpm > 0
+    // larghezza della forma d'onda e densità: la griglia (righe ad almeno 12 dp) vale anche per i tasti − / +
+    val misura = androidx.compose.runtime.remember { floatArrayOf(1f, 1f) }
+    fun passo(): Double = passoGriglia(pad.bpm, 12f * misura[1] / misura[0] * pad.durata.coerceAtLeast(0.01))
     fun sposta(x: Float, larghezza: Float, scegli: Boolean, salva: Boolean) {
         val d = pad.durata.toFloat().coerceAtLeast(0.01f)  // letta qui: il gesto vive più della composizione
-        val t = (x / larghezza).coerceIn(0f, 1f) * d
+        var t = (x / larghezza).coerceIn(0f, 1f) * d
+        // aggancio magnetico: entro 10 dp da una riga la maniglia ci va sopra
+        if (camp.griglia && pad.bpm > 0)
+            t = agganciaGriglia(t.toDouble(), pad.primo, passo(), 10.0 * misura[1] / larghezza * d).toFloat()
         val fineAttuale = if (pad.fine <= 0f) d else pad.fine
         if (scegli) presa[0] = if (kotlin.math.abs(t - pad.inizio) <= kotlin.math.abs(t - fineAttuale)) 0 else 1
         if (presa[0] == 0) c.campioneTaglio(i, minOf(t, fineAttuale - 0.01f), pad.fine, salva)
@@ -232,6 +246,16 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
             Spacer(Modifier.width(8.dp))
             Text(pad.brano?.titolo ?: "", color = Colori.Testo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (pad.bpm > 0) {
+                Tasto(Modifier.width(62.dp).height(30.dp), acceso = camp.griglia, onTocco = { c.grigliaCampione(!camp.griglia) }) {
+                    Etichetta("GRIGLIA", if (camp.griglia) Colori.Sfondo else Colori.Spento, 9.sp)
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Tasto(Modifier.width(62.dp).height(30.dp), acceso = pad.aTempo, onTocco = { c.campioneATempo(i, !pad.aTempo) }) {
+                Etichetta("A TEMPO", if (pad.aTempo) Colori.Sfondo else Colori.Spento, 9.sp)
+            }
+            Spacer(Modifier.width(6.dp))
             Tasto(
                 Modifier.width(44.dp).height(30.dp), acceso = pad.suona,
                 onPremi = { c.ascoltaCampione(i, true) }, onRilascia = { c.ascoltaCampione(i, false) },
@@ -265,6 +289,8 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
         ) {
             val w = size.width
             val h = size.height
+            misura[0] = w
+            misura[1] = density
             val wf = pad.waveform
             if (wf != null && wf.livelli.isNotEmpty()) {
                 // il livello più dettagliato con almeno ~1 colonna ogni 2 px
@@ -280,6 +306,20 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
                     val v = maxOf(dati[k].toInt() and 0xFF, dati[col + k].toInt() and 0xFF, dati[2 * col + k].toInt() and 0xFF) / 255f
                     drawLine(Colori.Neutro.copy(alpha = 0.7f), Offset(x, h / 2 - v * h / 2), Offset(x, h / 2 + v * h / 2), 1.5f)
                     x += 2f
+                }
+            }
+            if (conGriglia) {
+                // righe della griglia del suono; più chiare quelle di inizio misura (4 battiti)
+                val p = passo()
+                val misuraSec = 4 * 60.0 / pad.bpm
+                var k = kotlin.math.ceil(-pad.primo / p)
+                while (true) {
+                    val t = pad.primo + k * p
+                    if (t > durata) break
+                    val battuta = kotlin.math.abs((t - pad.primo) / misuraSec - kotlin.math.round((t - pad.primo) / misuraSec)) < 1e-6
+                    val x = (t / durata * w).toFloat()
+                    drawLine(Colori.Testo.copy(alpha = if (battuta) 0.45f else 0.18f), Offset(x, 0f), Offset(x, h), 1f)
+                    k += 1.0
                 }
             }
             val xa = pad.inizio / durata * w
@@ -299,20 +339,20 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Etichetta("INIZIO", Colori.Spento, 9.sp)
-            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio - 0.01f, pad.fine) }) {
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, accanto(pad.inizio, -1), pad.fine) }) {
                 Etichetta("−", Colori.Testo, 12.sp)
             }
             Etichetta(secondi(pad.inizio), Colori.Testo, 10.sp)
-            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, minOf(pad.inizio + 0.01f, fine - 0.01f), pad.fine) }) {
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, minOf(accanto(pad.inizio, 1), fine - 0.01f), pad.fine) }) {
                 Etichetta("+", Colori.Testo, 12.sp)
             }
             Spacer(Modifier.weight(1f))
             Etichetta("FINE", Colori.Spento, 9.sp)
-            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio, maxOf(fine - 0.01f, pad.inizio + 0.01f)) }) {
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio, maxOf(accanto(fine, -1), pad.inizio + 0.01f)) }) {
                 Etichetta("−", Colori.Testo, 12.sp)
             }
             Etichetta(secondi(fine), Colori.Testo, 10.sp)
-            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio, fine + 0.01f) }) {
+            Tasto(Modifier.width(30.dp).height(30.dp), onTocco = { c.campioneTaglio(i, pad.inizio, accanto(fine, 1)) }) {
                 Etichetta("+", Colori.Testo, 12.sp)
             }
         }

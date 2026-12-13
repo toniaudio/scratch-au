@@ -43,6 +43,17 @@ public:
     std::atomic<int> modo[kPad];
     // EDIT: il pad suona solo da `inizio` a `fine` (secondi del suono; fine <= inizio = fino alla fine)
     std::atomic<float> inizio[kPad], fine[kPad];
+    // A TEMPO: il pad parte sulla prossima battuta del deck che suona e va ai suoi BPM (velocità adattata, il tono
+    // cambia come col pitch). bpm = BPM del suono (0 = sconosciuti: suona libero)
+    std::atomic<bool> aTempo[kPad];
+    std::atomic<float> bpm[kPad];
+
+    // Thread audio (Motore, prima di render): tempo del deck che suona. battitiAlSecondo 0 = nessun deck a tempo;
+    // frameAlColpo = frame da qui alla sua prossima battuta
+    void tempo(double battitiAlSecondo, double frameAlColpo) {
+        bps_ = battitiAlSecondo;
+        colpo_ = frameAlColpo;
+    }
 
     // Letture per l'interfaccia
     bool suona(int pad) const { return suona_[pad].load(std::memory_order_relaxed); }
@@ -53,7 +64,7 @@ public:
     // Thread audio: nessun pad suona, neanche in dissolvenza.
     bool inSilenzio() const {
         for (const Voce& v : voci_)
-            if ((v.traccia != nullptr && v.attiva) || v.guadagnoCoda > 0.0f) return false;
+            if ((v.traccia != nullptr && (v.attiva || v.inAttesa)) || v.guadagnoCoda > 0.0f) return false;
         return true;
     }
 
@@ -65,6 +76,7 @@ private:
         bool premuto = false;
         float guadagno = 0.0f;  // dissolvenza in entrata/uscita
         bool spegni = false;
+        bool inAttesa = false;  // A TEMPO: premuto, parte alla prossima battuta
         // coda del suono interrotto da una ripartenza (sfuma mentre il nuovo parte)
         double posCoda = 0.0;
         float guadagnoCoda = 0.0f;
@@ -80,6 +92,7 @@ private:
     Voce voci_[kPad];
     double srUscita_ = 48000.0;
     float passoEntrata_ = 0.0f, passoUscita_ = 0.0f;
+    double bps_ = 0.0, colpo_ = 0.0;
     std::atomic<bool> suona_[kPad];
     std::atomic<float> avanzamento_[kPad];
 };

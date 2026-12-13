@@ -14,6 +14,7 @@ interface Ponte {
     fun campionatore(tipo: Int, pad: Int, valore: Int = 0)
     /** EDIT: il pad suona da `inizio` a `fine` secondi (fine 0 = fino alla fine). */
     fun taglioCampione(pad: Int, inizio: Float, fine: Float)
+    fun tempoCampione(pad: Int, aTempo: Boolean, bpm: Float)  // A TEMPO: sulla battuta e ai BPM del deck
     fun impostaDvs(parametro: Int, valore: Float)
     /** 8 valori (vedi djaaay_jni.cpp) e poi lo scope: 256 punti (x, y), del giradischi 0 o 1. */
     fun statoDvs(dest: FloatArray, giradischi: Int)
@@ -107,6 +108,7 @@ object PonteNativo : Ponte {
     override fun impostaFx(deck: Int, parametro: Int, tipo: Int, valore: Float) = Motore.impostaFx(deck, parametro, tipo, valore)
     override fun campionatore(tipo: Int, pad: Int, valore: Int) = Motore.campionatore(tipo, pad, valore)
     override fun taglioCampione(pad: Int, inizio: Float, fine: Float) = Motore.taglioCampione(pad, inizio, fine)
+    override fun tempoCampione(pad: Int, aTempo: Boolean, bpm: Float) = Motore.tempoCampione(pad, aTempo, bpm)
     override fun impostaDvs(parametro: Int, valore: Float) = Motore.impostaDvs(parametro, valore)
     override fun statoDvs(dest: FloatArray, giradischi: Int) = Motore.statoDvs(dest, giradischi)
     override fun stato(dest: DoubleArray) = Motore.stato(dest)

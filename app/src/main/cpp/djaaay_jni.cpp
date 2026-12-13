@@ -1057,6 +1057,14 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_taglioCampione(JNIEnv*, 
     c.fine[pad].store(std::max(0.0f, static_cast<float>(fine)));
 }
 
+// A TEMPO di un pad: parte sulla battuta del deck che suona, ai suoi BPM (`bpm` = BPM del suono, 0 = sconosciuti)
+JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_tempoCampione(JNIEnv*, jobject, jint pad, jboolean aTempo, jfloat bpm) {
+    if (pad < 0 || pad >= djaaay::Campionatore::kPad) return;
+    djaaay::Campionatore& c = uscita()->motore.campionatore;
+    c.bpm[pad].store(std::isfinite(bpm) ? std::max(0.0f, static_cast<float>(bpm)) : 0.0f);
+    c.aTempo[pad].store(aTempo == JNI_TRUE);
+}
+
 // Un brano caricato va in un pad del campionatore (che prende un suo riferimento)
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_caricaNelCampionatore(JNIEnv*, jobject, jlong h, jint pad) {
     if (h == 0) return;

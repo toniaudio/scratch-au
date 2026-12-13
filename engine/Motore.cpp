@@ -56,6 +56,23 @@ void Motore::instradaCampionatore(int n) {
     }
 }
 
+// Campionatore A TEMPO: segue il deck che suona (con la griglia) da più tempo
+void Motore::tempoPerCampionatore(int n) {
+    int rif = -1;
+    for (int d = 0; d < 2; ++d) {
+        suonaDa_[d] = deck[d].suona() && deck[d].haGriglia() ? suonaDa_[d] + n : 0;
+        if (suonaDa_[d] > 0 && (rif < 0 || suonaDa_[d] > suonaDa_[rif])) rif = d;
+    }
+    const double durata = rif >= 0 ? deck[rif].durataMediaQui() : 0.0;
+    if (rif < 0 || durata <= 0.0) {
+        campionatore.tempo(0.0, 0.0);
+        return;
+    }
+    const double bps = deck[rif].rapportoBase() / durata;
+    const double b = deck[rif].battutaQui();
+    campionatore.tempo(bps, (std::ceil(b) - b) / bps * sr_);
+}
+
 void Motore::leggiTimecode(int t, int n) {
     // Di solito arriva tanto audio quanto se ne suona; se l'ingresso è indietro se ne legge di più (fino al
     // doppio) per recuperare, e la velocità si distribuisce sui campioni di uscita.
@@ -164,6 +181,7 @@ void Motore::render(float* uscita, int frame, int canali) {
         if (due && (dvsB || ingresso[1].disponibili() > 0)) leggiTimecode(1, n);
         if (!due) ingresso[1].svuota();  // tornando a due giradischi niente segnale vecchio rimasto nell'anello
         sincronizza(n);
+        tempoPerCampionatore(n);
         deck[0].render(aL_, aR_, n, dvsA ? velTc_[0] : nullptr);
         deck[1].render(bL_, bR_, n, dvsB ? velTc_[due ? 1 : 0] : nullptr);
         if (suB_ != mixer.campionatoreSuB.load(std::memory_order_relaxed) && campionatore.inSilenzio()) suB_ = !suB_;

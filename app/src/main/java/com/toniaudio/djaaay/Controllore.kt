@@ -84,6 +84,7 @@ class Controllore(
     // usati già nell'init (caricaCampionatore): vanno dichiarati prima
     private var campionatoreRipristinato = false
     private val campioniSalvati = arrayOfNulls<Long>(8)
+    private val aTempoSalvati = BooleanArray(8)  // A TEMPO della volta prima, finché il suono non torna
     private val tagliSalvati = arrayOfNulls<Pair<Float, Float>>(8)  // EDIT della volta prima, finché il suono non torna
     private val caricamenti = arrayOfNulls<Job>(2)
     private val playInAttesa = arrayOfNulls<Boolean>(2)  // non null finché il brano nuovo non è nel deck
@@ -1636,11 +1637,14 @@ class Controllore(
         ponte.campionatore(CmdCampione.TOGLI, i)
         pad.brano = null
         pad.bpm = 0.0
+        pad.aTempo = false
+        ponte.tempoCampione(i, false, 0f)
         pad.waveform = null
         pad.durata = 0.0
         stato.campionatore.menu = null
         if (stato.campionatore.edit == i) stato.campionatore.edit = null
         campioniSalvati[i] = null  // tolto dall'utente: non torna alla prossima apertura
+        aTempoSalvati[i] = false
         tagliSalvati[i] = null
         campioneTaglio(i, 0f, 0f)
     }
@@ -1674,6 +1678,20 @@ class Controllore(
         if (salva) salvaCampionatore()
     }
 
+    /** A TEMPO del pad `i`: parte sulla battuta del deck che suona e va ai suoi BPM (serve il BPM del suono). */
+    fun campioneATempo(i: Int, acceso: Boolean) {
+        val pad = stato.campionatore.pad[i]
+        if (acceso && pad.bpm <= 0) return mostra("Questo suono non ha un BPM: suona libero")
+        pad.aTempo = acceso
+        ponte.tempoCampione(i, acceso, pad.bpm.toFloat())
+        salvaCampionatore()
+    }
+
+    /** EDIT: griglia magnetica accesa o spenta (taglio libero). */
+    fun grigliaCampione(acceso: Boolean) {
+        stato.campionatore.griglia = acceso
+    }
+
     /** EDIT: ▶ ascolta il pad come se lo si suonasse (anche in MODIFICA). */
     fun ascoltaCampione(i: Int, giu: Boolean) {
         if (stato.campionatore.pad[i].brano == null) return
@@ -1697,11 +1715,16 @@ class Controllore(
                         pad.bpm = c.bpm
                         pad.durata = c.durata
                         pad.waveform = c.waveform
+                        pad.primo = c.primoBattito
                         pad.caricamento = null
                         // il taglio salvato vale solo se torna lo stesso suono; un suono nuovo suona tutto
-                        val t = tagliSalvati[i]?.takeIf { campioniSalvati[i] == brano.id }
+                        val stesso = campioniSalvati[i] == brano.id
+                        val t = tagliSalvati[i]?.takeIf { stesso }
+                        pad.aTempo = stesso && aTempoSalvati[i] && c.bpm > 0
+                        ponte.tempoCampione(i, pad.aTempo, c.bpm.toFloat())
                         tagliSalvati[i] = null
                         campioniSalvati[i] = null
+                        aTempoSalvati[i] = false
                         campioneTaglio(i, t?.first ?: 0f, t?.second ?: 0f)
                     }
                 }
@@ -1721,7 +1744,8 @@ class Controllore(
                 // pad non ancora ripristinato (libreria da leggere, file non trovato): resta il suono salvato
                 val id = p.brano?.id ?: campioniSalvati[i] ?: -1
                 val t = if (p.brano == null) tagliSalvati[i] ?: (0f to 0f) else p.inizio to p.fine
-                "$id:${p.modo}:${t.first}:${t.second}"
+                val aTempo = if (p.brano == null) aTempoSalvati[i] else p.aTempo
+                "$id:${p.modo}:${t.first}:${t.second}:${if (aTempo) 1 else 0}"
             },
         )
     }
@@ -1737,6 +1761,7 @@ class Controllore(
             val a = parti.getOrNull(2)?.toFloatOrNull()
             val b = parti.getOrNull(3)?.toFloatOrNull()
             tagliSalvati[i] = if (a != null && b != null && a.isFinite() && b.isFinite()) a to b else null
+            aTempoSalvati[i] = parti.getOrNull(4) == "1"
         }
     }
 

@@ -279,6 +279,27 @@ class StatoPad {
     var fine by mutableFloatStateOf(0f)
     var durata by mutableDoubleStateOf(0.0)
     var waveform by mutableStateOf<Waveform?>(null)
+    var primo by mutableDoubleStateOf(0.0)       // primo battito del suono (secondi): la griglia dell'EDIT
+    var aTempo by mutableStateOf(false)          // parte sulla battuta del deck e va ai suoi BPM
+}
+
+/** EDIT: passo della griglia (secondi) con righe distanti almeno `minimo` secondi: 1/4, 1/2, 1, 4, 16, 64 battiti. */
+fun passoGriglia(bpm: Double, minimo: Double): Double {
+    val battito = 60.0 / bpm
+    return doubleArrayOf(0.25, 0.5, 1.0, 4.0, 16.0, 64.0).map { it * battito }.firstOrNull { it >= minimo } ?: (64.0 * battito)
+}
+
+/** EDIT: la riga della griglia più vicina a `t` se è entro `soglia` (aggancio magnetico), altrimenti `t`. */
+fun agganciaGriglia(t: Double, primo: Double, passo: Double, soglia: Double): Double {
+    val riga = primo + kotlin.math.round((t - primo) / passo) * passo
+    return if (riga >= 0.0 && kotlin.math.abs(riga - t) <= soglia) riga else t
+}
+
+/** EDIT: la riga dopo (`verso` 1) o prima (−1) di `t`. */
+fun rigaAccanto(t: Double, primo: Double, passo: Double, verso: Int): Double {
+    val k = (t - primo) / passo
+    val n = if (verso > 0) kotlin.math.floor(k + 1e-6) + 1 else kotlin.math.ceil(k - 1e-6) - 1
+    return maxOf(0.0, primo + n * passo)
 }
 
 class StatoCampionatore {
@@ -287,6 +308,7 @@ class StatoCampionatore {
     var scegliPer by mutableStateOf<Int?>(null)  // pad per cui è aperta la libreria
     var menu by mutableStateOf<Int?>(null)       // pad di cui è aperto il menu
     var edit by mutableStateOf<Int?>(null)       // pad di cui è aperto EDIT (taglio di inizio e fine)
+    var griglia by mutableStateOf(true)          // EDIT: le maniglie si agganciano alla griglia (spento = libero)
     var volume by mutableFloatStateOf(1f)        // fuori da One Deck (in One Deck c'è il fader del canale B)
 }
 

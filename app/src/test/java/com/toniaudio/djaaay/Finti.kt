@@ -48,6 +48,11 @@ class PonteFinto : Ponte {
         tagli[pad] = inizio to fine
     }
 
+    val tempi = mutableMapOf<Int, Pair<Boolean, Float>>()
+    override fun tempoCampione(pad: Int, aTempo: Boolean, bpm: Float) {
+        tempi[pad] = aTempo to bpm
+    }
+
     override fun impostaDvs(parametro: Int, valore: Float) {
         dvs[parametro] = valore
     }

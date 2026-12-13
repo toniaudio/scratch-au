@@ -2858,6 +2858,63 @@ static void testFxDopoFader() {
     if (senza >= 1e-3f || eco <= 0.02f || xf <= 0.02f) std::printf("     senza %.4f eco %.4f xf %.4f\n", senza, eco, xf);
 }
 
+// A TEMPO: il pad parte sulla prossima battuta del deck che suona, alla sua velocità
+static void testCampionatoreATempo() {
+    const double sr = 48000.0;
+    auto primoSuono = [](const std::vector<float>& y) {
+        for (size_t i = 0; i < y.size(); ++i)
+            if (std::fabs(y[i]) > 1e-6f) return static_cast<int>(i);
+        return -1;
+    };
+    {
+        Campionatore c;
+        c.prepara(sr);
+        c.carica(0, sinusoide(440.0, 1.0, sr, 0.5f));
+        c.aTempo[0] = true;
+        c.bpm[0] = 60.0f;  // il deck a 120: il suono va al doppio
+        ComandoCampionatore k;
+        k.pad = 0;
+        c.invia(k);
+        std::vector<float> l(48000, 0.0f), r(48000, 0.0f);
+        for (int i = 0; i < 48000; i += 256) {
+            // battuta del deck a 0,1 s dall'inizio
+            c.tempo(2.0, std::max(0.0, 4800.0 - i));
+            c.render(l.data() + i, r.data() + i, std::min(256, 48000 - i));
+        }
+        verifica(std::abs(primoSuono(l) - 4800) <= 1, "campionatore A TEMPO: parte sulla battuta");
+        verifica(piccoTra(l, 0.15, 0.55, sr) > 0.3f && piccoTra(l, 0.65, 1.0, sr) == 0.0f,
+                 "campionatore A TEMPO: ai BPM del deck (1 s di suono a 60 BPM dura 0,5 s a 120)");
+    }
+    {   // dal motore: deck A a 120 BPM alla puntina 0,3 s → prossima battuta a 0,5 s
+        Motore m;
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.avvioSecondi = 0.0f;
+        d.carica(sinusoide(100.0, 30.0, sr, 0.5f));
+        auto* g = new Griglia();
+        g->periodo = 0.5;
+        g->primo = 0.0;
+        d.impostaGriglia(g);
+        m.mixer.canale[0].volume = 0.0f;  // si sente solo il campionatore
+        m.mixer.master = 1.0f;
+        m.campionatore.carica(0, sinusoide(440.0, 1.0, sr, 0.5f));
+        m.campionatore.aTempo[0] = true;
+        m.campionatore.bpm[0] = 120.0f;
+        d.invia(cmd(ComandoDeck::Play, 1.0));
+        gira(m, 0.3);
+        ComandoCampionatore k;
+        k.pad = 0;
+        m.campionatore.invia(k);
+        std::vector<float> out(2 * 24000);
+        m.render(out.data(), 24000);
+        std::vector<float> sx(24000);
+        for (int i = 0; i < 24000; ++i) sx[static_cast<size_t>(i)] = out[static_cast<size_t>(2 * i)];
+        const int p = primoSuono(sx);
+        verifica(std::abs(p - 9600) <= 300, "campionatore A TEMPO: dal motore, sulla battuta del deck");
+        if (std::abs(p - 9600) > 300) std::printf("     primo suono a %d (atteso 9600)\n", p);
+    }
+}
+
 static void testCampionatoreEdit() {
     // EDIT: il pad suona solo tra inizio e fine; la fine e il giro del loop sfumano (niente click)
     const double sr = 48000.0;
@@ -2973,6 +3030,7 @@ int main() {
     testFxDopoFader();
     testCampionatore();
     testCampionatoreEdit();
+    testCampionatoreATempo();
     testCampionatoreSempre();
     std::printf(errori ? "\n%d ERRORI\n" : "\ntutto ok\n", errori);
     return errori ? EXIT_FAILURE : EXIT_SUCCESS;

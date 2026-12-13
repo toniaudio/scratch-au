@@ -10,6 +10,8 @@ Campionatore::Campionatore() {
         modo[i].store(kUnaVolta);
         inizio[i].store(0.0f);
         fine[i].store(0.0f);
+        aTempo[i].store(false);
+        bpm[i].store(0.0f);
         suona_[i].store(false);
         avanzamento_[i].store(0.0f);
     }
@@ -106,19 +108,29 @@ void Campionatore::applica(const ComandoCampionatore& c) {
         }
         case ComandoCampionatore::Premi:
             v.premuto = true;
-            if (m == kLoopPad && v.attiva && !v.spegni) {
+            if (m == kLoopPad && v.inAttesa) {
+                v.inAttesa = false;  // ripremuto prima della battuta: non parte
+            } else if (m == kLoopPad && v.attiva && !v.spegni) {
                 v.spegni = true;  // loop acceso: si spegne
+            } else if (aTempo[c.pad].load(std::memory_order_relaxed) && bpm[c.pad].load(std::memory_order_relaxed) > 0.0f &&
+                       bps_ > 0.0) {
+                v.inAttesa = true;  // parte sulla prossima battuta (render)
             } else {
                 parti(v, a);
             }
             break;
         case ComandoCampionatore::Lascia:
             v.premuto = false;
-            if (m == kTieni && v.attiva) v.spegni = true;
+            if (m == kTieni) {
+                v.inAttesa = false;
+                if (v.attiva) v.spegni = true;
+            }
             break;
         case ComandoCampionatore::Ferma:
-            for (auto& w : voci_)
+            for (auto& w : voci_) {
+                w.inAttesa = false;
                 if (w.attiva) w.spegni = true;
+            }
             break;
     }
 }
@@ -136,12 +148,18 @@ void Campionatore::render(float* l, float* r, int frame) {
             v.guadagnoCoda = 0.0f;
             liberaCoda(v);
         }
-        if ((!pronto || !v.attiva) && v.guadagnoCoda <= 0.0f) {
+        if ((!pronto || (!v.attiva && !v.inAttesa)) && v.guadagnoCoda <= 0.0f) {
             suona_[p].store(false, std::memory_order_relaxed);
             continue;
         }
         const bool loop = modo[p].load(std::memory_order_relaxed) == kLoopPad;
-        const double passo = pronto ? t->sampleRate / srUscita_ : 1.0;
+        const float bpmPad = bpm[p].load(std::memory_order_relaxed);
+        const bool aTempoQui = aTempo[p].load(std::memory_order_relaxed) && bpmPad > 0.0f && bps_ > 0.0;
+        // A TEMPO: ai BPM del deck che suona (entro metà / doppio)
+        const double rapporto = aTempoQui ? std::clamp(bps_ * 60.0 / bpmPad, 0.5, 2.0) : 1.0;
+        const double passo = pronto ? t->sampleRate / srUscita_ * rapporto : 1.0;
+        // in attesa della battuta; se non c'è più un deck a tempo parte subito
+        const int colpo = aTempoQui ? static_cast<int>(std::ceil(colpo_)) : 0;
         double a = 0.0, n = 1.0;
         if (pronto) taglio(p, *t, a, n);
         // taglio scelto in EDIT: i giri e le fini sfumano (dopo la fine c'è altro suono, il giro non è quello del file)
@@ -149,6 +167,10 @@ void Campionatore::render(float* l, float* r, int frame) {
         const auto fineK = static_cast<int64_t>(n);
         const double sfuma = passo / static_cast<double>(passoUscita_);  // frame della dissolvenza d'uscita
         for (int i = 0; i < frame; ++i) {
+            if (v.inAttesa && pronto && i >= colpo) {
+                v.inAttesa = false;
+                parti(v, a);
+            }
             if (pronto && v.attiva) {
                 if (v.spegni) {
                     v.guadagno -= passoUscita_;
