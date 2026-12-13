@@ -209,15 +209,14 @@ class StatoDeck(val indice: Int) {
 
 /** I brani che la libreria mostra adesso (scheda, cartella e ricerca); vuota per l'elenco delle cartelle. */
 fun braniVisibili(app: StatoApp): List<Brano> {
-    val deck = app
-    val filtro = deck.libCerca.trim()
+    val filtro = app.libCerca.trim()
     fun corrisponde(b: Brano) = filtro.isEmpty() || b.titolo.contains(filtro, true) || b.artista.contains(filtro, true) ||
         (app.bpmNoti[b.chiave]?.let { "%.0f".format(it).startsWith(filtro) } ?: false)
-    return when (deck.libScheda) {
+    return when (app.libScheda) {
         0 -> app.libreria
         1 -> {
-            val c = deck.libCartella
-            val arch = deck.libArchivio
+            val c = app.libCartella
+            val arch = app.libArchivio
             when {
                 c == null -> emptyList()
                 arch == null -> app.libreria.filter { it.archivio.isEmpty() && it.cartella == c }

@@ -693,8 +693,10 @@ class Controllore(
     // ------------------------------------------------------------------ libreria
     /** Apre o chiude la libreria (una sola per i due deck; aperta dalla barra o dal MIDI è per i deck, non per un pad). */
     fun apriLibreria() {
+        // aperta per un pad: il tasto la passa ai deck (resta aperta)
+        val perPad = stato.campionatore.scegliPer != null
         stato.campionatore.scegliPer = null
-        stato.libreriaAperta = !stato.libreriaAperta
+        stato.libreriaAperta = perPad || !stato.libreriaAperta
         if (stato.libreriaAperta) {
             if (!piattaforma.haPermessoLibreria()) piattaforma.chiediPermessoLibreria() else aggiornaLibreria()
         }
@@ -1693,7 +1695,7 @@ class Controllore(
             if (b.inPlay) ponte.comando(1, Cmd.PLAY, 0.0)
             if (b.dvs) dvs(1)
         } else {
-            stato.campionatore.scegliPer = null
+            if (stato.campionatore.scegliPer != null) chiudiLibreria()
             stato.campionatore.menu = null
         }
         salvaOpzioni()

@@ -741,11 +741,13 @@ class ControlloreTest {
         c.libreriaCarica(0)
         assertEquals("Brano 1", stato.campionatore.pad[2].brano?.titolo)
         assertEquals("Brano 5", stato.deck[0].brano?.titolo)
-        // aprirla dalla barra (o dal MIDI) toglie la scelta del pad
+        // il tasto libreria (barra o MIDI) con la libreria aperta per un pad la passa ai deck
         c.apriSceltaCampione(3)
         c.apriLibreria()
-        c.apriLibreria()
+        assertTrue(stato.libreriaAperta)
         assertNull(stato.campionatore.scegliPer)
+        c.apriLibreria()
+        assertFalse(stato.libreriaAperta)
     }
 
     @Test
