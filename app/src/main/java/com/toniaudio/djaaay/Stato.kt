@@ -366,7 +366,7 @@ class StatoDvs {
     // letture dal motore
     var qualita by mutableFloatStateOf(0f)
     var velocita by mutableFloatStateOf(0f)
-    var posizione by mutableDoubleStateOf(-1.0)
+    var posizione by mutableDoubleStateOf(-1e9)  // < -1e8 = non letta (col Punto 0 può essere negativa)
     var livello by mutableFloatStateOf(0f)
     var calibrato by mutableStateOf(false)
     var invertiti by mutableStateOf(false)

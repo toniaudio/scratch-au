@@ -118,19 +118,20 @@ public:
     std::atomic<int> dvsPrimo{-1}, dvsSecondo{-1};  // primo canale d'ingresso dei giradischi (-1 = nessuno)
 
     std::string descrizione() const {
-        char t[400];
+        char t[512];
         const auto& u = s_.uscita;
         const auto& i = s_.ingresso;
         std::snprintf(t, sizeof t,
                       "Collegamento USB DIRETTO (USB Audio %d, %s velocità)\n"
                       "Frequenza: %d Hz, pacchetto ogni %.3f ms\n"
                       "Uscite: %d (%d bit, %s%s)\nIngressi: %d%s\n"
+                      "Campioni per pacchetto: %.3f mandati, %.3f nominali\n"
                       "Pacchetti persi: %d, ingresso vuoto: %d, uscita senza suono: %d\n%s",
                       s_.versione, alta_ ? "alta" : "piena", frequenza_, periodo(u) * 1000.0, u.canali, 8 * u.byte,
                       u.sincro == 1 ? "asincrona" : u.sincro == 2 ? "adattiva" : "sincrona",
                       u.feedback >= 0 ? ", feedback" : implicito_ ? ", segue l'ingresso" : "",
                       ingressi(), i.interfaccia >= 0 ? (" (" + std::to_string(8 * i.byte) + " bit)").c_str() : "",
-                      persi_.load(), vuoti_.load(), ritardi_.load(), attivo_ ? "In funzione" : "Fermo");
+                      mediaPacchetto_.load(), nominale_, persi_.load(), vuoti_.load(), ritardi_.load(), attivo_ ? "In funzione" : "Fermo");
         return t;
     }
 
@@ -254,6 +255,9 @@ private:
             totale += f;
         }
         u->buffer_length = totale * frameUscita_;
+        // per la diagnostica: campioni mandati per pacchetto (devono stare attaccati a quelli che la scheda consuma)
+        const double perPacchetto = static_cast<double>(totale) / std::max(1, u->number_of_packets);
+        mediaPacchetto_.store(0.99 * mediaPacchetto_.load(std::memory_order_relaxed) + 0.01 * perPacchetto, std::memory_order_relaxed);
         const int cr = std::min(canaliRender.load(std::memory_order_relaxed), s_.uscita.canali >= 4 ? 4 : 2);
         motore_->render(renderF_.data(), totale, cr);
         const int canali = s_.uscita.canali, byte = s_.uscita.byte;
@@ -326,6 +330,7 @@ private:
     void gira() {
         setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), -19);
         ultimaUscita_ = {};
+        mediaPacchetto_.store(nominale_);
         int inVolo = 0;
         for (Urb& x : urb_) {
             if (x.tipo == UrbUscita) riempiUscita(x);
@@ -386,6 +391,7 @@ private:
     std::mutex mutexErrore_;
     std::string errore_;
     std::atomic<int> persi_{0}, vuoti_{0}, ritardi_{0};
+    std::atomic<double> mediaPacchetto_{0.0};
     static constexpr int kUrb = 6;
     std::chrono::steady_clock::time_point ultimaUscita_{};
     // solo il thread della scheda

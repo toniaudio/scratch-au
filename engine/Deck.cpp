@@ -168,6 +168,7 @@ void Deck::applica(const ComandoDeck& c) {
                 // coda piena: meglio perdere memoria che liberarla nel thread audio
             }
             traccia_ = c.traccia;
+            agganciatoDvs_ = false;  // in assoluta il brano nuovo va dove dice il vinile
             base_ = traccia_ ? traccia_->sampleRate / srUscita_ : 1.0;
             // la griglia era del brano vecchio: arriva quella nuova
             if (griglia_ && !grigliaDaLiberare_.inviaSenzaLock(griglia_)) {
@@ -328,18 +329,24 @@ void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool do
     // puntina appoggiata (o DVS appena acceso, brano appena caricato): si va dove dice il vinile; con la protezione i
     // salti della puntina mentre suona si ignorano
     if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && diff > 0.25 * sr))) {
-        if (diff > 0.02 * sr) salta(vinile);
+        if (diff > 0.02 * sr && (pos_ < static_cast<double>(traccia_->lunghezza()) || vinile < pos_)) salta(vinile);
         scartoDvs_ = 0.0;
     } else if (nuovo || (riacquisito && dopoSilenzio) || loop_ || salti_ != saltiDvs_ ||
                std::fabs(vinile + scartoDvs_ - pos_) > 0.25 * sr) {
         scartoDvs_ = pos_ - vinile;  // hot cue, loop, salto della puntina: si continua a seguire da qui
     }
+    if (nuovo || salti_ != saltiDvs_) erroreDvs_ = 0.0;
     agganciatoDvs_ = true;
     tracciaDvs_ = traccia_;
     saltiDvs_ = salti_;
-    // lo scarto rimasto (deriva dello scratch, lettura a pacchetti) si recupera in ~30 ms, al massimo il 5% di velocità
-    const double limite = 0.05 * base_;
-    correzioneDvs_ = loop_ ? 0.0 : std::clamp((vinile + scartoDvs_ - pos_) / (0.03 * srUscita_), -limite, limite);
+    // L'ingresso arriva a pacchetti (fino a 20 ms): lo scarto misurato blocco per blocco balla di quel tanto anche
+    // col vinile fermo a velocità 1. Lo si liscia su ~0,1 s e si recupera in ~0,15 s, al massimo il 3% di velocità:
+    // la deriva vera (scratch) sparisce, il tono non vibra. A fine brano niente da correggere.
+    const double errore = vinile + scartoDvs_ - pos_;
+    erroreDvs_ += (errore - erroreDvs_) * std::min(1.0, kMaxBlocco / (0.1 * srUscita_));
+    const double limite = 0.03 * base_;
+    const bool allaFine = pos_ >= static_cast<double>(traccia_->lunghezza()) && errore > 0.0;
+    correzioneDvs_ = loop_ || allaFine ? 0.0 : std::clamp(erroreDvs_ / (0.15 * srUscita_), -limite, limite);
 }
 
 void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {

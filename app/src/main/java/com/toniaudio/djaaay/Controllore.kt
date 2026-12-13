@@ -1503,7 +1503,7 @@ class Controllore(
     /** Punto 0: la puntina è all'inizio del disco, quel punto diventa l'inizio del brano (modalità assoluta). */
     fun dvsPuntoZero() {
         val dvs = stato.dvs
-        if (!dvs.aperto || dvs.posizione < 0) return mostra("Punto 0: appoggia la puntina all'inizio del disco e fallo girare finché si legge la Posizione")
+        if (!dvs.aperto || dvs.posizione < -1e8) return mostra("Punto 0: appoggia la puntina all'inizio del disco e fallo girare finché si legge la Posizione")
         val g = giradischiMostrato()
         dvsInizio(g, (if (g == 1) dvs.inizioB else dvs.inizio) + dvs.posizione)
         mostra("Punto 0 impostato: il brano comincia da qui")

@@ -2292,12 +2292,60 @@ static void testTimecode() {
             verifica(validi > blocchi * 8 / 10, "dvs: nello scratch (segnale che segue la velocità) la posizione si legge (> 80%)");
             // assoluta: il deck va sul vinile; relativa: parte da 0 e fa la stessa strada
             const double scarto = m.deck[0].posizioneSecondi() - (assoluta ? vinile : vinile - 100.0);
-            // relativa: lo scarto si fissa al primo aggancio (velocità letta ~3 ms in ritardo), poi non deriva più
-            const double massimo = assoluta ? 0.003 : 0.006;
-            if (std::fabs(scarto) >= massimo) std::printf("     scarto %.4f s\n", scarto);
-            verifica(std::fabs(scarto) < massimo, assoluta ? "dvs assoluta: dopo 10 s di scratch il deck è ancora sul vinile (< 3 ms)"
-                                                           : "dvs relativa: dopo 10 s di scratch il deck ha fatto la strada del vinile (< 6 ms)");
+            // relativa: lo scarto si fissa al primo aggancio (velocità letta ~3 ms in ritardo); assoluta: l'aggancio è
+            // lisciato (~0,25 s, per non far vibrare il tono coi pacchetti) e il colpo finisce 0,15 s prima. Prima: 120 ms
+            if (std::fabs(scarto) >= 0.007) std::printf("     scarto %.4f s\n", scarto);
+            verifica(std::fabs(scarto) < 0.007, assoluta ? "dvs assoluta: dopo 10 s di scratch il deck è ancora sul vinile (< 7 ms)"
+                                                         : "dvs relativa: dopo 10 s di scratch il deck ha fatto la strada del vinile (< 7 ms)");
         }
+    }
+    {  // vinile a velocità costante con l'ingresso a pacchetti grandi (Oboe condiviso: 960) o diversi dall'uscita:
+        // il deck non deve vibrare (keylock e tono), al massimo l'1%
+        const int casi[][2] = {{960, 96}, {480, 192}, {48, 192}};
+        for (const auto& caso : casi) {
+            Motore m;
+            m.prepara(sr);
+            m.deck[0].carica(sinusoide(440.0, 300.0, 44100.0));
+            m.deck[0].dvs = true;
+            std::vector<float> l, r, inter, out(2 * 512);
+            timecodeSintetico(serato, sr, 4.0, 100000.0, [](double) { return 1.0; }, l, r);
+            size_t scritti = 0, suonati = 0;
+            float peggiore = 0.0f;
+            while (scritti + static_cast<size_t>(caso[0]) <= l.size()) {
+                while (scritti <= suonati && scritti + static_cast<size_t>(caso[0]) <= l.size()) {  // i pacchetti arrivano quando l'uscita li raggiunge
+                    inter.resize(static_cast<size_t>(2 * caso[0]));
+                    for (int j = 0; j < caso[0]; ++j) {
+                        inter[static_cast<size_t>(2 * j)] = l[scritti + static_cast<size_t>(j)];
+                        inter[static_cast<size_t>(2 * j + 1)] = r[scritti + static_cast<size_t>(j)];
+                    }
+                    m.ingresso[0].scrivi(inter.data(), caso[0], 2, 0);
+                    scritti += static_cast<size_t>(caso[0]);
+                }
+                m.render(out.data(), caso[1]);
+                suonati += static_cast<size_t>(caso[1]);
+                if (suonati > static_cast<size_t>(1.5 * sr)) peggiore = std::max(peggiore, std::fabs(m.deck[0].velocita() - 1.0f));
+            }
+            char testo[160];
+            std::snprintf(testo, sizeof testo, "dvs: ingresso a pacchetti da %d, uscita a %d: velocità ferma (scarto %.4f)", caso[0], caso[1], peggiore);
+            verifica(peggiore < 0.01f, testo);
+        }
+    }
+    {  // disco che si ferma: dopo un po' il rumore di fondo (fino al 2%) non lo muove
+        Timecode tc;
+        tc.prepara(sr);
+        std::vector<float> l, r;
+        timecodeSintetico(serato, sr, 2.0, 100000.0, [](double) { return 1.0; }, l, r);
+        leggiTc(tc, l, r);
+        std::vector<float> rl(static_cast<size_t>(1.5 * sr)), rr(rl.size());
+        uint32_t x = 3;
+        for (size_t i = 0; i < rl.size(); ++i) {
+            x = x * 1664525u + 1013904223u;
+            rl[i] = 0.006f * (static_cast<float>(x >> 8) / 8388608.0f - 1.0f);
+            x = x * 1664525u + 1013904223u;
+            rr[i] = 0.006f * (static_cast<float>(x >> 8) / 8388608.0f - 1.0f);
+        }
+        const auto o = leggiTc(tc, rl, rr);
+        verifica(scartoMassimo(o.vel, 0.4, 1.5, sr, 0.0f) < 0.01f, "dvs: disco fermo col rumore di fondo (2%): il deck non si muove");
     }
     {  // due giradischi: ingressi 1-2 → deck A, 3-4 → deck B, ognuno alla sua velocità e posizione
         for (bool due : {false, true}) {

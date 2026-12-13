@@ -532,23 +532,28 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   voci MIDI vecchie (FX_DRY_WET, FX_PARAM1/2, FX_TEMPO).
 - **DVS preciso nello scratch, Punto 0, USB diretto con più margine** (13/12, prova dell'utente: lo scratch sposta
   l'attacco del vocale, l'assoluta parte a 18–20 s, crack anche senza DVS col collegamento diretto):
-  - Soglia "disco fermo" (`Timecode.cpp`) da 3–33% a 0,5–6,5% del segnale (l'ampiezza segue la velocità: i movimenti
-    lenti dei cambi di verso venivano buttati); la vecchia soglia resta solo per il "dopo silenzio" (puntina appoggiata).
+  - Soglia "disco fermo" (`Timecode.cpp`) 0,5–6,5% del segnale (prima 3–33%: l'ampiezza segue la velocità e i
+    movimenti lenti dei cambi di verso venivano buttati) ma SOLO entro 0,25 s da un movimento; da fermo più a lungo
+    la soglia alta (il rumore di fondo muoveva il disco fermo, trovato dalla revisione). Limite: trascinamenti
+    lentissimi (< ~1/6 di velocità) più lunghi di 0,25 s si perdono ancora.
   - Lettura della posizione nello scratch: con il segnale che cresce e cala con la velocità la media dei picchi restava
     indietro e la posizione non si leggeva MAI durante lo scratch. Ora due letture del bit in parallelo (`Lettore`):
     com'è (xwax) e primario diviso il picco del secondario appena passato; vale la prima che trova il codice.
-  - `Motore::leggiTimecode`: blocchi d'ingresso ≠ d'uscita (pacchetti USB) → la strada del vinile non data al deck va
-    in `debitoTc_` e si restituisce in ~20 ms (max 0,1 di velocità).
+  - `Motore::leggiTimecode`: provato un "debito" della strada (blocchi d'ingresso ≠ d'uscita) e TOLTO: con pacchetti
+    grandi (960 Oboe condiviso, uscita a 96) faceva ballare la velocità ±10%. La strada la sistema l'aggancio.
   - Aggancio continuo (`Deck::dvsPosizione`, relativa e assoluta): il deck segue la posizione letta + uno scarto
-    (`scartoDvs_`, rifatto a hot cue, loop, puntina appoggiata, salto > 0,25 s), correzione in ~30 ms max 5%. In
+    (`scartoDvs_`, rifatto a hot cue, loop, puntina appoggiata, salto > 0,25 s); scarto lisciato ~0,1 s
+    (`erroreDvs_`, i pacchetti lo fanno ballare) e recuperato in ~0,15 s, max 3% (test: velocità ferma entro 0,2% con
+    pacchetti 960/96, 480/192, 48/192). In
     assoluta scarto 0 e salto al vinile anche accendendo il DVS e caricando un brano. Test (segnale realistico,
-    pacchetti da 48 a caso, uscita 192): 10 s di scratch asimmetrico → prima 124 ms di deriva, ora < 3 ms (assoluta).
+    pacchetti da 48 a caso, uscita 192): 10 s di scratch asimmetrico → prima ~120 ms di deriva, ora ~3–5 ms.
   - **Punto 0** (Opzioni › DVS, sotto Calibra/Azzera, per giradischi): puntina all'inizio del disco → quella posizione
     diventa l'inizio del brano (`Timecode::inizio`, ParDvs 10/11, salvato in v[10]/v[11]; Azzera lo toglie). Codifica
     Serato ricontrollata: un errore di lettura darebbe posizioni a caso, non uno scarto fisso; probabile che il disco
     dell'utente cominci a ~18 s (non verificabile senza il disco/manuale).
   - USB diretto: 6 URB per lato (prima 3: ~4 ms di margine, crack se Android ferma il thread), ritardo +~6 ms;
-    diagnostica "uscita senza suono" = URB d'uscita arrivati più tardi del margine. Da verificare sul telefono.
+    diagnostica "uscita senza suono" = URB d'uscita arrivati più tardi del margine e "campioni per pacchetto"
+    mandati/nominali. L'utente sente anche una qualità peggiore in diretto: in attesa del testo di DIAGNOSTICA.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

@@ -61,7 +61,8 @@ public:
     // Letture per l'interfaccia (qualsiasi thread)
     float qualita() const { return qualitaLetta_.load(std::memory_order_relaxed); }      // 0…1
     float velocitaLetta() const { return velocitaLetta_.load(std::memory_order_relaxed); }
-    double posizioneLetta() const { return posizioneLetta_.load(std::memory_order_relaxed); }  // < 0 = non nota
+    static constexpr double kNonNota = -1e9;  // col Punto 0 le posizioni prima dell'inizio sono negative
+    double posizioneLetta() const { return posizioneLetta_.load(std::memory_order_relaxed); }  // kNonNota = non nota
     float livello() const { return livello_.load(std::memory_order_relaxed); }           // picco d'ingresso
     bool calibrato() const { return calibratoLetto_.load(std::memory_order_relaxed); }
     bool canaliInvertiti() const { return invertiLetto_.load(std::memory_order_relaxed); }
@@ -128,7 +129,7 @@ private:
     double posizione_ = 0.0;
 
     std::atomic<float> qualitaLetta_{0.0f}, velocitaLetta_{0.0f}, livello_{0.0f};
-    std::atomic<double> posizioneLetta_{-1.0};
+    std::atomic<double> posizioneLetta_{kNonNota};
     std::atomic<bool> calibratoLetto_{false}, invertiLetto_{false};
     std::atomic<float> scope_[2 * kPuntiScope];
     std::atomic<int> scopeIndice_{0};

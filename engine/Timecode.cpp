@@ -174,10 +174,15 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // L'ampiezza segue la velocità (la puntina dà più segnale se il disco gira più in fretta): sotto la soglia
         // l'angolo è solo rumore e il disco si tiene fermo. Va bassa (≤ 6,5% del segnale normale): ogni movimento
         // lento buttato via (i cambi di verso dello scratch) sposterebbe il brano rispetto al vinile.
-        const bool fermo = amp < ampRif_ * (0.005f + 0.06f * sens);
+        // La soglia bassa vale solo entro 0,25 s da un movimento vero (i cambi di verso dello scratch): col disco
+        // fermo da più tempo serve quella alta, altrimenti il rumore di fondo farebbe muovere il deck.
+        // shortcut: un trascinamento lentissimo (sotto ~1/6 di velocità) che dura più di 0,25 s si perde ancora.
+        const float sogliaAlta = ampRif_ * (0.03f + 0.3f * sens);
+        const bool appenaMosso = silenzio_ < static_cast<int64_t>(0.25 * sr_);
+        const bool fermo = amp < (appenaMosso ? ampRif_ * (0.005f + 0.06f * sens) : sogliaAlta);
         if (fermo) d = 0.0f;
-        // puntina alzata o disco fermo per il "dopo silenzio" della modalità assoluta: soglia di prima, più alta
-        if (amp < ampRif_ * (0.03f + 0.3f * sens)) {
+        // puntina alzata o disco fermo (anche per il "dopo silenzio" della modalità assoluta): soglia alta
+        if (amp < sogliaAlta) {
             ++silenzio_;
         } else if (silenzio_ > 0) {
             ultimoSilenzio_ = silenzio_;
@@ -306,7 +311,7 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
     }
     qualitaLetta_.store(qualita_, std::memory_order_relaxed);
     velocitaLetta_.store(vel, std::memory_order_relaxed);
-    posizioneLetta_.store(valida_ ? posizione_ : -1.0, std::memory_order_relaxed);
+    posizioneLetta_.store(valida_ ? posizione_ : kNonNota, std::memory_order_relaxed);
     livello_.store(std::max(picco, livello_.load(std::memory_order_relaxed) * 0.9f), std::memory_order_relaxed);
 }
 

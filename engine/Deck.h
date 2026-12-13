@@ -171,6 +171,7 @@ private:
     double correzioneDvs_ = 0.0;  // aggancio al vinile: frame del brano per frame di uscita, solo per il prossimo render
     double scartoDvs_ = 0.0;      // posizione del deck − posizione del vinile (frame del brano)
     bool agganciatoDvs_ = false;
+    double erroreDvs_ = 0.0;      // scarto dal vinile lisciato (frame del brano)
     uint32_t saltiDvs_ = 0;
     const Traccia* tracciaDvs_ = nullptr;
     double posVecchia_ = 0.0;   // durante la dissolvenza di un salto

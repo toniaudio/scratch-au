@@ -551,7 +551,7 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
             // scarto dalla velocità normale e verso (▶ avanti, ◀ indietro, ■ fermo)
             val verso = if (dvs.velocita < -0.01f) "◀" else if (dvs.velocita > 0.01f) "▶" else "■"
             RigaLettura("Velocità", if (!dvs.aperto || verso == "■") "— $verso" else "%+.1f%% %s".format((abs(dvs.velocita) - 1f) * 100f, verso))
-            RigaLettura("Posizione", if (dvs.posizione < 0) "—" else durataDecimi(dvs.posizione))
+            RigaLettura("Posizione", if (dvs.posizione < -1e8) "—" else durataDecimi(dvs.posizione))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PulsanteOpzioni("Calibra", acceso = true) { c.dvsCalibra() }

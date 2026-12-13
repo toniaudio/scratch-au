@@ -953,7 +953,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDvs(JNIEnv*, jobj
     }
 }
 
-// [0 qualità, 1 velocità, 2 posizione (< 0 = non nota), 3 livello d'ingresso, 4 ingresso aperto, 5 calibrato,
+// [0 qualità, 1 velocità, 2 posizione (-1e9 = non nota), 3 livello d'ingresso, 4 ingresso aperto, 5 calibrato,
 //  6 canali invertiti, 7 —] poi lo scope: 256 punti (x, y)
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_statoDvs(JNIEnv* env, jobject, jfloatArray dest, jint giradischi) {
     constexpr int kPunti = djaaay::Timecode::kPuntiScope;
