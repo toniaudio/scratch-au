@@ -33,6 +33,7 @@ object Cmd {
     const val TOCCO_FINE = 8
     const val IMPOSTA_CUE = 9
     const val LOOP = 10
+    const val ALLINEA = 12  // ComandoDeck::Allinea (11 = Griglia, non dal ponte)
 }
 
 /** Parametri di impostaDeck. */

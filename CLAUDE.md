@@ -571,6 +571,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Filtro e SYNC** (13/12, l'utente: "giocando col filtro i brani si sfasano", SYNC acceso, tornano a tempo col filtro al
   centro): non era il SYNC ma il ritardo del filtro sul kick (passa-basso in fondo, Q 1,4: attacco +31 ms). Ora la
   risonanza c'è solo sopra ~1 kHz (`s.q` in Mixer.cpp, Butterworth sotto 200 Hz): attacco ≤ 2,7 ms (test).
+- **SYNC "fase a richiesta"** (13/12, scelta dell'utente tra 4: come ora / tempo fisso fase libera / solo tempo / fase a
+  richiesta): il tempo segue sempre la guida (pitch della guida subito × rapporto delle griglie lisciato ~1 s); la fase
+  si allinea con un salto SOLO all'aggancio e con un tocco su SYNC già acceso (`ComandoDeck::Allinea`, `Cmd.ALLINEA` 12);
+  SYNC tenuto (schermo: pressione lunga; MIDI ≥ 0,4 s) = spento. TOLTI: correzione continua della fase, riallineamento
+  dopo Play / salto / fine scratch / salto della guida (con SLIP si rientra da soli). La richiesta aspetta che tutti e
+  due suonino a motore; si annulla se chi segue suona in onda con la guida ferma. Limite: brani che cambiano tempo
+  (mix) scivolano piano (test 120→126: 36 ms in 55 s) → un tocco su SYNC.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

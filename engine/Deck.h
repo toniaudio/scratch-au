@@ -36,6 +36,7 @@ struct ComandoDeck {
         ImpostaCue,    // a = secondi
         Loop,          // a = inizio, b = fine in secondi; b <= a spegne il loop; aggancia = sui colpi veri vicini
         Griglia,       // griglia = griglia delle battute del brano (il deck ne diventa proprietario), per il SYNC
+        Allinea,       // SYNC: rimette in fase con la guida (una volta)
     };
     Tipo tipo = Play;
     double a = 0.0;
@@ -138,7 +139,7 @@ private:
     Griglia* griglia_ = nullptr;
     double rapportoSincro_ = 0.0;   // velocità imposta dal SYNC (0 = niente)
     double rapportoBase_ = 0.0;     // la stessa senza le correzioni di fase
-    bool allinea_ = false;          // SYNC: allineare subito la fase (dopo Play, un salto o l'aggancio)
+    bool allinea_ = false;          // SYNC: allineare la fase (all'aggancio o a richiesta)
     uint32_t salti_ = 0;
     bool sincroPrima_ = false;
     double srUscita_ = 48000.0;

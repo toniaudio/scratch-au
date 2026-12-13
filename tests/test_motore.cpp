@@ -1223,10 +1223,15 @@ static void testSincro() {
             gira(m, 0.5);
             peggiore = std::max(peggiore, std::fabs(fase(ga, m.deck[0].posizioneSecondi(), gb, m.deck[1].posizioneSecondi())));
         }
+        // fase libera (scelta dell'utente): segue il tempo ma può scivolare; un tocco su SYNC la rimette a posto
+        verifica(peggiore * 0.49 > 0.0035, "SYNC fase libera: sul brano che accelera nessuna correzione automatica");
+        m.deck[1].invia(cmd(ComandoDeck::Allinea));
+        gira(m, 0.05);
+        const double ora = std::fabs(fase(ga, m.deck[0].posizioneSecondi(), gb, m.deck[1].posizioneSecondi()));
         char testo[120];
-        std::snprintf(testo, sizeof testo, "SYNC su un brano che accelera (120→126): sempre in battuta (scarto massimo %.1f ms)",
-                      peggiore * 0.49 * 1000.0);
-        verifica(peggiore * 0.49 < 0.0035, testo);
+        std::snprintf(testo, sizeof testo, "SYNC: tocco su SYNC acceso, battute di nuovo insieme (%.1f ms; prima fino a %.1f ms)",
+                      ora * 0.49 * 1000.0, peggiore * 0.49 * 1000.0);
+        verifica(ora * 0.49 < 0.0015, testo);
     }
 }
 
@@ -1338,13 +1343,16 @@ static void testSincroGuidaMossa() {
     suona(1.0, [](double, int) {});
     std::snprintf(testo, sizeof testo, "SYNC: la guida salta, chi segue in onda non salta (salti %d)", salti);
     verifica(salti == 0, testo);
-    // chi segue ha il fader giù: la guida salta, lui si riallinea subito
+    // fase a richiesta: anche col fader giù chi segue resta dov'è finché non si tocca SYNC, poi si riallinea subito
     m.mixer.canale[1].volume = 0.0f;
     m.deck[0].invia(cmd(ComandoDeck::Vai, m.deck[0].posizioneSecondi() + 0.137));
+    gira(m, 0.5);
+    const double fuori = std::fabs(fase());
+    m.deck[1].invia(cmd(ComandoDeck::Allinea));
     gira(m, 0.03);
-    std::snprintf(testo, sizeof testo, "SYNC: la guida salta, chi segue col fader giù si riallinea subito (scarto %.2f ms dopo 30 ms)",
-                  std::fabs(fase()) * 1000.0);
-    verifica(std::fabs(fase()) < 0.001, testo);
+    std::snprintf(testo, sizeof testo, "SYNC: la guida salta, chi segue resta fuori fase (%.1f ms) finché non si tocca SYNC (poi %.2f ms)",
+                  fuori * 1000.0, std::fabs(fase()) * 1000.0);
+    verifica(fuori > 0.05 && std::fabs(fase()) < 0.001, testo);
     // chi segue in onda, la guida ferma e preparata in cuffia (fader giù): parte fuori fase, chi segue non si muove
     m.mixer.canale[1].volume = 0.8f;
     m.mixer.canale[0].volume = 0.0f;
@@ -1362,6 +1370,45 @@ static void testSincroGuidaMossa() {
     std::snprintf(testo, sizeof testo, "SYNC: la guida parte in cuffia, chi segue in onda non salta e non piega il pitch (salti %d, %.4f…%.4f)",
                   salti, vMin, vMax);
     verifica(salti == 0 && vMax - vMin < 0.0005, testo);
+}
+
+// SYNC con fase libera: uno scratch su chi segue lo lascia spostato (come due giradischi), Play non lo rimette a posto
+static void testSincroFaseLibera() {
+    Motore m;
+    m.prepara(48000.0);
+    m.deck[0].carica(batteria(124.0, 60.0, 0.1, 48000.0));
+    m.deck[1].carica(batteria(124.0, 60.0, 0.1, 48000.0));
+    auto* ga = new Griglia();
+    ga->periodo = 60.0 / 124.0;
+    ga->primo = 0.1;
+    auto* gb = new Griglia(*ga);
+    const Griglia a = *ga;
+    m.deck[0].impostaGriglia(ga);
+    m.deck[1].impostaGriglia(gb);
+    m.deck[1].sincro = true;
+    m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    m.deck[1].invia(cmd(ComandoDeck::Vai, 5.2));
+    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    gira(m, 2.0);
+    auto fase = [&] {
+        double x = a.battutaA(m.deck[0].posizioneSecondi()) - a.battutaA(m.deck[1].posizioneSecondi());
+        return std::fabs(x - std::round(x)) * 60.0 / 124.0;
+    };
+    verifica(fase() < 0.001, "SYNC fase libera: all'aggancio le battute si allineano");
+    m.deck[1].invia(cmd(ComandoDeck::ToccoInizio));
+    m.deck[1].invia(cmd(ComandoDeck::ToccoSposta, -0.08));
+    gira(m, 0.3);
+    m.deck[1].invia(cmd(ComandoDeck::ToccoFine));
+    gira(m, 3.0);
+    const double dopo = fase();
+    m.deck[1].invia(cmd(ComandoDeck::Play, 0.0));
+    gira(m, 0.2);
+    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
+    gira(m, 2.0);
+    char testo[140];
+    std::snprintf(testo, sizeof testo, "SYNC fase libera: dopo uno scratch resta spostato (%.1f ms) anche ripartendo (%.1f ms)",
+                  dopo * 1000.0, fase() * 1000.0);
+    verifica(dopo > 0.02 && fase() > 0.02, testo);
 }
 
 // SYNC spostato da un deck all'altro (come fa l'app: chi seguiva resta al pitch che aveva, l'altro diventa chi segue):
@@ -3265,6 +3312,7 @@ int main() {
     testSincroStabile();
     testSincroGuidaMossa();
     testSincroScambiato();
+    testSincroFaseLibera();
     testLoopAgganciato();
     testKeylock();
     testCacheWaveform();

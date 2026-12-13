@@ -106,25 +106,13 @@ void Motore::leggiTimecode(int t, int n) {
     }
 }
 
-// SYNC, come sui programmi da DJ. Tempo: chi segue va al tempo della guida moltiplicato per il rapporto tra le due
-// griglie (durata media delle battute, ±8: le imprecisioni delle singole battute non lo fanno ballare; con le griglie
-// fisse è costante). Il pitch della guida passa subito, senza ritardo: se la si muove, chi segue si muove con lei e la
-// fase non si perde; solo il rapporto tra le griglie (che cambia nei mix) si liscia in ~1 s.
-// Fase: si allinea con un salto solo in momenti precisi — chi segue parte, salta, finisce uno scratch o viene
-// agganciato; la guida salta o riparte (Play, fine scratch, fine loop corto), ma solo se chi segue non è in onda
-// (fader o crossfader chiusi): un deck che si sente non salta mai per colpa dell'altro. Mai da solo mentre suona.
-// Il resto lo fa una correzione dolce e continua (niente soglie a scatto): di solito impercettibile (max 0,4%), più
-// decisa solo se si resta indietro di molto (un brano del mix che accelera). Se chi segue è in onda e la guida no
-// (la si prepara in cuffia) si tiene solo il tempo: niente pitch che si piega sul master. Mentre si tocca il disco,
-// col DVS o con un loop più corto di una battuta (la fase salta a ogni giro) si tiene solo il tempo.
+// SYNC "fase a richiesta" (scelta dell'utente 13/12). Tempo: chi segue va al tempo della guida moltiplicato per il
+// rapporto tra le due griglie (durata media delle battute, ±8, lisciato ~1 s); il pitch della guida passa subito.
+// Fase: si allinea con un salto SOLO quando si accende il SYNC o con un tocco su SYNC già acceso (comando Allinea);
+// poi niente correzioni: scratch, salti e loop la spostano come su due giradischi (con SLIP si rientra da soli).
+// La richiesta aspetta che tutti e due suonino a motore (anche dopo Play) senza loop corto; se chi segue suona in
+// onda mentre la guida è ferma si annulla (non salterebbe più tardi, quando la guida parte).
 void Motore::sincronizza(int n) {
-    bool appenaLibero[2];  // il deck ha appena ripreso a suonare da solo (a motore, senza loop corto)
-    for (int d = 0; d < 2; ++d) {
-        // niente aRegime qui: con un pitch che cambia (fader MIDI a scatti) uscirebbe e rientrerebbe di continuo
-        const bool libero = deck[d].suona() && deck[d].aMotore() && !deck[d].loopCorto();
-        appenaLibero[d] = libero && !liberoPrima_[d];
-        liberoPrima_[d] = libero;
-    }
     for (int d = 0; d < 2; ++d) {
         Deck& segue = deck[d];
         Deck& guida = deck[1 - d];
@@ -136,10 +124,6 @@ void Motore::sincronizza(int n) {
             griglie_[d] = 0.0;
             continue;
         }
-        const bool segueInOnda = mixer.inOnda(d), guidaInOnda = mixer.inOnda(1 - d);
-        if (appenaLibero[d] || (!segueInOnda && (guida.salti() != saltiGuida_[d] || appenaLibero[1 - d])))
-            segue.chiediAllineamento();
-        saltiGuida_[d] = guida.salti();
         // rapporto tra le griglie: anche quando uno dei due brani cambia tempo (dentro un mix il DJ accelera verso il
         // brano dopo) chi segue resta sulle battute, senza mai saltare di un'ottava (metà o doppio tempo)
         double grezzo = segue.durataMediaQui() / guida.durataMediaQui();
@@ -152,25 +136,19 @@ void Motore::sincronizza(int n) {
             rapporto = grezzo;
         }
         const double base = std::clamp(guida.rapportoBase() * rapporto, 0.25, 4.0);
-        // battute al secondo della guida, al suo tempo "di base" (anche se è ferma: chi segue parte già a tempo)
-        const double battuteAlSecondo = guida.rapportoBase() / guida.durataMediaQui();
-        double correzione = 0.0;  // battute al secondo in più o in meno
-        if (guida.suona() && guida.aMotore() && segue.aMotore() && !guida.loopCorto() && !segue.loopCorto() &&
-            (guidaInOnda || !segueInOnda)) {
-            double scarto = guida.battutaQui() - segue.battutaQui();
-            scarto -= std::round(scarto);  // −0,5…+0,5 battute
-            if (segue.chiedeAllineamento() && segue.aRegime() && guida.aRegime()) {
+        if (segue.chiedeAllineamento()) {
+            if (guida.suona() && guida.aMotore() && segue.suona() && segue.aMotore() && !guida.loopCorto() &&
+                !segue.loopCorto() && segue.aRegime() && guida.aRegime()) {
+                double scarto = guida.battutaQui() - segue.battutaQui();
+                scarto -= std::round(scarto);  // −0,5…+0,5 battute
+                const double battuteAlSecondo = guida.rapportoBase() / guida.durataMediaQui();
                 if (std::fabs(scarto) / battuteAlSecondo > 0.002) segue.spostaDiBattute(scarto);
                 segue.allineato();
-                scarto = 0.0;
+            } else if (segue.suona() && !guida.suona() && mixer.inOnda(d)) {
+                segue.allineato();
             }
-            const double ms = std::fabs(scarto) / battuteAlSecondo * 1000.0;
-            const double limite = (ms < 8.0 ? 0.004 : std::min(0.03, 0.004 + (ms - 8.0) * 0.001)) * battuteAlSecondo;
-            correzione = std::clamp(scarto / 1.5, -limite, limite);
-        } else if (segueInOnda) {
-            segue.allineato();  // una richiesta rimasta in sospeso non deve far saltare più tardi un deck che si sente
         }
-        segue.impostaSincro(base * (1.0 + correzione / battuteAlSecondo), base);
+        segue.impostaSincro(base, base);
     }
 }
 

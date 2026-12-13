@@ -183,7 +183,6 @@ void Deck::applica(const ComandoDeck& c) {
             break;
         case ComandoDeck::Play:
             anteprimaCue_ = false;
-            if (c.a > 0.5 && !motore_) allinea_ = true;
             motore_ = c.a > 0.5;
             break;
         case ComandoDeck::PlayPausa:
@@ -193,7 +192,6 @@ void Deck::applica(const ComandoDeck& c) {
                 motore_ = true;
             } else {
                 motore_ = !motore_;
-                if (motore_) allinea_ = true;
             }
             break;
         case ComandoDeck::CueGiu:
@@ -235,7 +233,6 @@ void Deck::applica(const ComandoDeck& c) {
             } else {
                 salta(c.a * sr);
             }
-            allinea_ = true;  // col SYNC si rimette subito in fase
             break;
         case ComandoDeck::ToccoInizio:
             // solo in play: a deck fermo il dito serve a cercare il punto di partenza e lì deve restare
@@ -303,6 +300,9 @@ void Deck::applica(const ComandoDeck& c) {
             if (attraversa || loopToccaAnticipo()) attesaKey_ = keylock_.riscaldamento();
             break;
         }
+        case ComandoDeck::Allinea:
+            allinea_ = true;  // SYNC: kick sopra quelli della guida (tocco su SYNC già acceso)
+            break;
         case ComandoDeck::Griglia:
             if (griglia_ && !grigliaDaLiberare_.inviaSenzaLock(griglia_)) {
                 // coda piena: meglio perdere memoria che liberarla nel thread audio

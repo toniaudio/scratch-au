@@ -50,9 +50,12 @@ class ControlloreTest {
         c.impostaPitch(0, 0.01f)
         assertTrue(!stato.deck[0].sincro)
         assertEquals(0f, ponte.deck[0 to ParDeck.SINCRO])
-        // ritoccato SYNC acceso: si spegne
+        // ritoccato SYNC acceso: resta acceso e chiede di rimettere i kick in fase; tenuto: si spegne
         c.sync(1)
         c.sync(1)
+        assertTrue(stato.deck[1].sincro)
+        assertEquals(PonteFinto.Comando(1, Cmd.ALLINEA, 0.0, 0.0), ponte.comandi.last())
+        c.syncSpento(1)
         assertTrue(!stato.deck[1].sincro)
     }
 
@@ -583,7 +586,7 @@ class ControlloreTest {
         // SYNC spento: il deck resta dov'era finché il fader non arriva al pitch attuale (+2%: 64 + ~16 passi a ±8%)
         ponte.istantanea[8 + 7] = pitchSync.toDouble()
         c.aggiornaDaMotore()
-        c.sync(1)
+        c.syncSpento(1)
         assertTrue(!stato.deck[1].sincro)
         cc(0, 9, 30)
         assertEquals(pitchSync, stato.deck[1].pitch, 1e-6f)

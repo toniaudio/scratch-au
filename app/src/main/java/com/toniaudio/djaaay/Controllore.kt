@@ -248,7 +248,8 @@ class Controllore(
     fun sync(d: Int) {
         val questo = stato.deck[d]
         val altro = stato.deck[1 - d]
-        if (questo.sincro) return sincroSpento(d)
+        // già acceso: un tocco rimette i kick sopra quelli della guida (la fase poi resta libera); si spegne tenendolo
+        if (questo.sincro) return ponte.comando(d, Cmd.ALLINEA)
         if (questo.bpm <= 0 || altro.bpm <= 0) return mostra("SYNC: serve il BPM di entrambi i brani")
         val nuovoPitch = (altro.bpmEffettivi / questo.bpmQui - 1.0).toFloat()
         val limite = stato.opzioni.escursione / 100f
@@ -259,6 +260,11 @@ class Controllore(
         questo.sincro = true
         questo.pitch = nuovoPitch  // subito, prima che il motore lo confermi
         ponte.impostaDeck(d, ParDeck.SINCRO, 1f)
+    }
+
+    /** SYNC tenuto premuto: si spegne. */
+    fun syncSpento(d: Int) {
+        if (stato.deck[d].sincro) sincroSpento(d)
     }
 
     /** SYNC spento: il deck resta al tempo che aveva (il pitch del fader diventa quello che stava suonando). */
@@ -289,6 +295,9 @@ class Controllore(
         stato.deck[d].pitch = v
         ponte.impostaDeck(d, ParDeck.PITCH, v)
     }
+
+    private val syncPremutoDa = LongArray(2)
+    private val syncEraAcceso = BooleanArray(2)
 
     private val faderPitch = mutableMapOf<SorgenteMidi, Float>()  // dove sta ogni fader del pitch (ultimo valore)
 
@@ -1050,6 +1059,14 @@ class Controllore(
             }
             AzioneMidi.LIB_SCORRI -> passi().let { if (it != 0) libreriaSposta(if (it > 0) 1 else -1) }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
+            // come sullo schermo: tocco = acceso / riallinea, tenuto 0,4 s = spento
+            AzioneMidi.SYNC -> if (pressione) {
+                syncPremutoDa[d] = orologio()
+                syncEraAcceso[d] = stato.deck[d].sincro
+                if (!syncEraAcceso[d]) sync(d)
+            } else if (!premuto && eraPremuto && syncEraAcceso[d]) {
+                if (orologio() - syncPremutoDa[d] >= 400_000_000L) syncSpento(d) else sync(d)
+            }
             AzioneMidi.JOG -> jog(d, a, valore)
             AzioneMidi.SHIFT -> Unit  // in midi(): vale per il suo controller
             AzioneMidi.LOOP_MANOPOLA -> if (tipo == TipoControllo.MANOPOLA) {
@@ -1077,7 +1094,6 @@ class Controllore(
             else -> if (pressione) when (a.azione) {
                 AzioneMidi.CURVA -> curvaSuccessiva()
                 AzioneMidi.PLAY -> playPausa(d)
-                AzioneMidi.SYNC -> sync(d)
                 AzioneMidi.KEY -> keylock(d)
                 AzioneMidi.SLIP -> slip(d)
                 AzioneMidi.QUANTIZE -> quantize(d)

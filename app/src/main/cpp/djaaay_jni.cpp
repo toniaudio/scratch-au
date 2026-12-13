@@ -811,7 +811,8 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_scartaTraccia(JNIEnv*, j
 // Comandi e stato
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_comando(JNIEnv*, jobject, jint deck, jint tipo, jdouble a, jdouble b) {
-    if (deck < 0 || deck > 1 || tipo < djaaay::ComandoDeck::Play || tipo > djaaay::ComandoDeck::Loop) return;  // Carica no
+    if (deck < 0 || deck > 1 || tipo < djaaay::ComandoDeck::Play ||
+        (tipo > djaaay::ComandoDeck::Loop && tipo != djaaay::ComandoDeck::Allinea)) return;  // Carica no
     djaaay::ComandoDeck c;
     c.tipo = static_cast<djaaay::ComandoDeck::Tipo>(tipo);
     c.a = a;

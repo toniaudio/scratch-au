@@ -331,7 +331,7 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.FILTRO -> "Filtro del canale: a sinistra passa-basso, a destra passa-alto, al centro spento."
     AzioneMidi.PLAY -> "Tasto: avvia o ferma il brano."
     AzioneMidi.CUE -> "Tasto: a brano fermo mette il punto CUE; tenuto suona da lì, lasciato torna al CUE."
-    AzioneMidi.SYNC -> "Tasto: il deck segue il tempo e le battute dell'altro."
+    AzioneMidi.SYNC -> "Tasto: il deck va al tempo dell'altro e allinea le battute; acceso, un tocco le riallinea, tenuto lo spegne."
     AzioneMidi.KEY -> "Tasto: keylock, il tono resta uguale quando cambi il pitch."
     AzioneMidi.DVS -> "Tasto: il deck segue il disco timecode."
     AzioneMidi.SLIP -> "Tasto: durante scratch e loop il brano continua sotto; lasciato, riparte da dove sarebbe."
