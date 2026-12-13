@@ -3,13 +3,13 @@ package com.toniaudio.djaaay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Tutti i comandi assegnabili a un controllo MIDI. `continuo` = manopola/fader (valore 0…127), altrimenti tasto. */
 enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Boolean) {
     CROSSFADER("Crossfader", false, true),
-    CROSSFADER_MANOPOLA("Crossfader (manopola infinita)", false, true),
     SHIFT("Shift (seconda funzione dei comandi)", false, false),
     CURVA("Curva crossfader", false, false),
     MASTER("Master", false, true),
@@ -43,11 +43,10 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     LOOP("Loop on/off", true, false),
     LOOP_MEZZO("Loop ◀ (dimezza)", true, false),
     LOOP_DOPPIO("Loop ▶ (raddoppia)", true, false),
-    LOOP_MANOPOLA("Loop lunghezza (manopola infinita)", true, true),
+    LOOP_MANOPOLA("Loop lunghezza", true, true),
     FX_ON("FX scelto (tocco = acceso/spento, tenuto = finché premuto)", true, false),
     FX_HOLD("FX hold", true, false),
-    FX_SUCCESSIVO("FX: effetto successivo", true, false),
-    FX_SCELTA("FX: scegli effetto (manopola infinita)", true, true),
+    FX_SCELTA("FX: scegli effetto", true, true),
     // tasti degli effetti: tocco = acceso/spento (con la coda), tenuto = suona finché premuto.
     // I nomi delle voci restano (FX_DUB = TAPE): le assegnazioni salvate usano il nome.
     FX_ECHO("Beat Echo (tocco = acceso/spento, tenuto = finché premuto)", true, false),
@@ -71,7 +70,7 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     LIB_GIU("Libreria giù", true, false),
     LIB_SCORRI("Libreria scorri (manopola)", true, true),
     LIB_CARICA("Libreria carica", true, false),
-    LIB_NAVIGA("Libreria aperta: scorri (manopola infinita)", false, true),
+    LIB_NAVIGA("Libreria aperta: scorri", false, true),
     LIB_CARICA_APERTA("Libreria aperta: carica", false, false),
     CUFFIA("Cuffia (pre-ascolto)", true, false),
     MIX_CUFFIE("Cuffie CUE/MASTER", false, true),
@@ -132,6 +131,30 @@ data class SorgenteMidi(val nota: Boolean, val canale: Int, val numero: Int, val
             }
         }
     }
+}
+
+/** Che controllo è, capito dal segnale che manda (si vede tra parentesi nell'elenco delle assegnazioni). */
+enum class TipoControllo(val nome: String) { TASTO("tasto"), MANOPOLA("manopola / fader"), ENCODER("encoder") }
+
+/** Voci delle versioni di prima diventate una sola (il tipo di controllo decide come si comporta). */
+val AZIONI_VECCHIE = mapOf(
+    "CROSSFADER_MANOPOLA" to (AzioneMidi.CROSSFADER to TipoControllo.ENCODER),
+    "FX_SUCCESSIVO" to (AzioneMidi.FX_SCELTA to TipoControllo.TASTO),
+)
+
+/**
+ * Tipo di controllo dopo un messaggio (`prima` = valore precedente, `attuale` = tipo già capito).
+ * Nota = tasto. CC: lo stesso valore ripetuto = encoder (manda sempre "un passo avanti/indietro"; resta encoder);
+ * solo 0 e 127 alternati = tasto; altri valori che cambiano = manopola o fader. Un primo valore solo 0/127 non basta.
+ */
+fun tipoDaSegnale(nota: Boolean, valore: Int, prima: Int?, attuale: TipoControllo?): TipoControllo? = when {
+    nota -> TipoControllo.TASTO
+    attuale == TipoControllo.ENCODER -> attuale
+    prima == null -> if (valore in 1..126) attuale ?: TipoControllo.MANOPOLA else attuale
+    valore == prima -> if (valore != 0) TipoControllo.ENCODER else attuale
+    // solo 0 e 127: tasto (una manopola già vista resta manopola anche se va da un capo all'altro)
+    (valore == 0 || valore == 127) && (prima == 0 || prima == 127) -> if (attuale == TipoControllo.MANOPOLA) attuale else TipoControllo.TASTO
+    else -> TipoControllo.MANOPOLA
 }
 
 /** `shift` = vale solo con il tasto SHIFT del controller tenuto premuto. */
@@ -233,6 +256,7 @@ class StatoMidi {
     var scelto by mutableStateOf<String?>(null)       // controller mostrato nelle opzioni (la sua scheda)
     var toccato by mutableStateOf<SorgenteMidi?>(null)  // ultimo controllo mosso: si evidenzia nell'elenco
     var tocchi by mutableIntStateOf(0)                // cambia a ogni messaggio (per l'evidenziazione)
+    val tipi = mutableStateMapOf<SorgenteMidi, TipoControllo>()  // tipo dei controlli assegnati, dal segnale
 
     /** Controller da mostrare: i collegati e quelli che hanno assegnazioni (anche se ora staccati). */
     val controller: List<String>
@@ -276,12 +300,10 @@ fun righeMidi(scheda: Int): List<Pair<String, Pair<AzioneMidi, Int>?>> = buildLi
 /** Nome corto del comando, per l'elenco (la spiegazione sta in `descrizioneMidi`). */
 fun nomeBreve(a: AzioneMidi): String = when (a) {
     AzioneMidi.SHIFT -> "Shift"
-    AzioneMidi.CROSSFADER_MANOPOLA -> "Crossfader · encoder"
     AzioneMidi.JOG -> "Jog · giro"
     AzioneMidi.JOG_TOCCO -> "Jog · tocco"
-    AzioneMidi.LOOP_MANOPOLA -> "Loop lunghezza · encoder"
     AzioneMidi.FX_ON -> "FX scelto · tasto"
-    AzioneMidi.FX_SCELTA -> "FX scelta · encoder"
+    AzioneMidi.FX_SCELTA -> "FX scelta"
     AzioneMidi.FX_ECHO -> "Beat Echo · tasto"
     AzioneMidi.FX_DUB -> "Tape · tasto"
     AzioneMidi.FX_REVERB -> "Reverb · tasto"
@@ -295,8 +317,7 @@ fun nomeBreve(a: AzioneMidi): String = when (a) {
 
 /** Cosa fa il comando (riquadro sopra l'elenco). */
 fun descrizioneMidi(a: AzioneMidi): String = when (a) {
-    AzioneMidi.CROSSFADER -> "Fader o manopola: sposta il crossfader tra A e B."
-    AzioneMidi.CROSSFADER_MANOPOLA -> "Manopola infinita (encoder): ogni scatto sposta il crossfader di un passo."
+    AzioneMidi.CROSSFADER -> "Sposta il crossfader tra A e B. Fader o manopola: dove la metti; encoder: un passo a scatto."
     AzioneMidi.SHIFT -> "Tasto tenuto: gli altri controlli di questo controller fanno la loro seconda funzione (quelle con SHIFT +)."
     AzioneMidi.CURVA -> "Tasto: cambia la curva del crossfader (taglio, lineare, morbida)."
     AzioneMidi.MASTER -> "Volume generale dell'uscita."
@@ -326,11 +347,10 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.LOOP -> "Tasto: accende o spegne il loop dalla battuta più vicina."
     AzioneMidi.LOOP_MEZZO -> "Tasto: dimezza la lunghezza del loop."
     AzioneMidi.LOOP_DOPPIO -> "Tasto: raddoppia la lunghezza del loop."
-    AzioneMidi.LOOP_MANOPOLA -> "Manopola infinita: ogni scatto dimezza o raddoppia la lunghezza del loop."
+    AzioneMidi.LOOP_MANOPOLA -> "Lunghezza del loop (1/32…32). Encoder: ogni scatto dimezza o raddoppia; manopola: dove la metti."
     AzioneMidi.FX_ON -> "Tasto dell'effetto scelto: tocco = acceso/spento, tenuto = suona finché lo tieni."
     AzioneMidi.FX_HOLD -> "Tasto: l'effetto resta acceso anche quando lasci il tasto o il trackpad."
-    AzioneMidi.FX_SUCCESSIVO -> "Tasto: passa all'effetto successivo."
-    AzioneMidi.FX_SCELTA -> "Manopola infinita: sceglie l'effetto."
+    AzioneMidi.FX_SCELTA -> "Sceglie l'effetto. Tasto: il successivo; encoder: uno a scatto; manopola: dove la metti."
     AzioneMidi.FX_ECHO -> "Tasto del Beat Echo: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
     AzioneMidi.FX_DUB -> "Tasto del Tape: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
     AzioneMidi.FX_REVERB -> "Tasto del Reverb: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
@@ -350,9 +370,9 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.LIB_APRI -> "Tasto: apre o chiude la libreria del deck."
     AzioneMidi.LIB_SU -> "Tasto: brano sopra nella libreria."
     AzioneMidi.LIB_GIU -> "Tasto: brano sotto nella libreria."
-    AzioneMidi.LIB_SCORRI -> "Manopola: scorre i brani della libreria del deck."
+    AzioneMidi.LIB_SCORRI -> "Scorre i brani della libreria del deck (manopola o encoder)."
     AzioneMidi.LIB_CARICA -> "Tasto: carica nel deck il brano scelto nella libreria."
-    AzioneMidi.LIB_NAVIGA -> "Manopola infinita: scorre la libreria aperta (di qualsiasi deck)."
+    AzioneMidi.LIB_NAVIGA -> "Scorre la libreria aperta, di qualsiasi deck (manopola o encoder)."
     AzioneMidi.LIB_CARICA_APERTA -> "Tasto: carica il brano scelto nel deck della libreria aperta."
     AzioneMidi.CUFFIA -> "Tasto: ascolti il canale in cuffia (pre-ascolto, serve una scheda a 4 uscite)."
     AzioneMidi.MIX_CUFFIE -> "Manopola: in cuffia più canali in pre-ascolto (sinistra) o più master (destra)."

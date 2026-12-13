@@ -507,6 +507,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   il tasto ⚙; AZZERA accanto al titolo ASSEGNAZIONI; ogni azione chiede conferma (`Conferma`, Dialog). TOLTA la mappatura
   pronta Zomo (`PASSI_ZOMO`/`PROCEDURA_ZOMO`): le mappature le fa l'utente. LED: un controllo rimasto senza comando
   con la luce (tolto, azzerato, mappatura nuova) riceve lo spegnimento (`aggiornaMidi`).
+  **Tipo del controllo dal segnale** (13/12, richiesta dell'utente): `tipoDaSegnale` (Midi.kt): nota = tasto; CC con lo
+  stesso valore ripetuto = encoder (resta encoder); solo 0/127 = tasto; valori che cambiano = manopola / fader.
+  `StatoMidi.tipi` (per sorgente assegnata; col LEARN si riconosce da capo), salvato con le assegnazioni come righe
+  `tipo N0.36=TASTO` (anche nelle mappature/file). Nell'elenco a destra del comando "(tasto)" ecc. Comandi doppi uniti:
+  CROSSFADER_MANOPOLA → CROSSFADER (encoder = passi), FX_SUCCESSIVO → FX_SCELTA (tasto = successivo, encoder = passi,
+  manopola = posizione); LOOP_MANOPOLA "Loop lunghezza" e LIB_SCORRI/LIB_NAVIGA vanno con manopola, encoder o tasto.
+  Le voci vecchie salvate si leggono (`AZIONI_VECCHIE`). Rischio: un fader che manda due volte lo stesso valore di
+  fila verrebbe preso per encoder (si rifà col LEARN).
 - **Timecode diverso per giradischi** (13/12, richiesta dell'utente: un disco Serato e uno Traktor): con il giradischi 2
   scelto, Opzioni › DVS mostra Timecode e Giri per ognuno (`StatoDvs.tipoB/giri45B`, ParDvs 8/9 → `timecode[1]`,
   salvati in v[8]/v[9]; i salvataggi vecchi copiano l'1). Test: assoluta con Serato sull'1 e Traktor sul 2.

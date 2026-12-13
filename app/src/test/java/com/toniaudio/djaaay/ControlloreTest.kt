@@ -1248,4 +1248,71 @@ class ControlloreTest {
         c.aggiornaDaMotore()
         assertTrue(inviati.isEmpty())
     }
+
+    @Test
+    fun tipoDelControlloDalSegnale() {
+        val T = TipoControllo.TASTO; val M = TipoControllo.MANOPOLA; val E = TipoControllo.ENCODER
+        assertEquals(T, tipoDaSegnale(true, 127, null, null))
+        assertNull(tipoDaSegnale(false, 127, null, null))   // un solo 127: non si sa ancora
+        assertEquals(T, tipoDaSegnale(false, 0, 127, null))  // 127 poi 0: tasto in CC
+        assertEquals(M, tipoDaSegnale(false, 40, null, null))
+        assertEquals(M, tipoDaSegnale(false, 43, 40, M))
+        assertEquals(E, tipoDaSegnale(false, 1, 1, M))      // stesso valore di nuovo: encoder
+        assertEquals(E, tipoDaSegnale(false, 127, 127, null))
+        assertEquals(E, tipoDaSegnale(false, 80, 20, E))     // e resta encoder
+        assertEquals(M, tipoDaSegnale(false, 50, 127, T))    // un tasto che manda valori di mezzo è una manopola
+        assertEquals(M, tipoDaSegnale(false, 127, 0, M))     // fader da un capo all'altro: resta fader
+    }
+
+    @Test
+    fun comandiUniciCheSiAdattanoAlControllo() {
+        // crossfader su un encoder: passi; su un fader: posizione
+        c.learnScegli(AzioneMidi.CROSSFADER, 0)
+        cc(0, 20, 1)
+        val partenza = stato.mixer.crossfader
+        cc(0, 20, 1)
+        assertEquals(TipoControllo.ENCODER, stato.midi.tipi[SorgenteMidi(false, 0, 20)])
+        assertEquals(partenza + 0.02f, stato.mixer.crossfader, 1e-4f)
+        c.learnScegli(AzioneMidi.CROSSFADER, 0)
+        cc(0, 21, 30)
+        cc(0, 21, 127)
+        assertEquals(TipoControllo.MANOPOLA, stato.midi.tipi[SorgenteMidi(false, 0, 21)])
+        assertEquals(1f, stato.mixer.crossfader, 1e-4f)
+        // scelta dell'effetto: tasto = il successivo, manopola = dove la metti
+        c.learnScegli(AzioneMidi.FX_SCELTA, 0)
+        nota(40, 127); nota(40, 0)
+        val t0 = stato.deck[0].fx.tipo
+        nota(40, 127); nota(40, 0)
+        assertEquals((t0 + 1) % EFFETTI.size, stato.deck[0].fx.tipo)
+        c.learnScegli(AzioneMidi.FX_SCELTA, 1)
+        cc(0, 22, 10)
+        cc(0, 22, 0)
+        assertEquals(0, stato.deck[1].fx.tipo)
+        cc(0, 22, 127)
+        assertEquals(EFFETTI.size - 1, stato.deck[1].fx.tipo)
+        // il tipo si salva con le assegnazioni e si vede nell'app riaperta
+        val altro = Controllore(StatoApp(), PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(TipoControllo.MANOPOLA, altro.stato.midi.tipi[SorgenteMidi(false, 0, 21)])
+        assertEquals(TipoControllo.TASTO, altro.stato.midi.tipi[SorgenteMidi(true, 0, 40)])
+        assertEquals(TipoControllo.MANOPOLA, altro.stato.midi.tipi[SorgenteMidi(false, 0, 22)])
+    }
+
+    @Test
+    fun vociDiPrimaDiventanoUna() {
+        val p = PiattaformaFinta()
+        p.preferenze["midi"] = "C0.5=CROSSFADER_MANOPOLA,0;N0.7=FX_SUCCESSIVO,1;C0.9=FX_SCELTA,0"
+        val s = StatoApp()
+        Controllore(s, PonteFinto(), p, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(
+            setOf(
+                Assegnazione(SorgenteMidi(false, 0, 5), AzioneMidi.CROSSFADER, 0),
+                Assegnazione(SorgenteMidi(true, 0, 7), AzioneMidi.FX_SCELTA, 1),
+                Assegnazione(SorgenteMidi(false, 0, 9), AzioneMidi.FX_SCELTA, 0),
+            ),
+            s.midi.assegnazioni.toSet(),
+        )
+        assertEquals(TipoControllo.ENCODER, s.midi.tipi[SorgenteMidi(false, 0, 5)])
+        assertEquals(TipoControllo.TASTO, s.midi.tipi[SorgenteMidi(true, 0, 7)])
+        assertEquals(TipoControllo.ENCODER, s.midi.tipi[SorgenteMidi(false, 0, 9)])
+    }
 }

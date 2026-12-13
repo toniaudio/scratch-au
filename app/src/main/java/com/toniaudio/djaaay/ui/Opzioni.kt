@@ -56,6 +56,7 @@ import com.toniaudio.djaaay.nomeBreve
 import com.toniaudio.djaaay.righeMidi
 import com.toniaudio.djaaay.schedaMidi
 import com.toniaudio.djaaay.SorgenteMidi
+import com.toniaudio.djaaay.TipoControllo
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.PROCEDURA_COMPLETA
 import com.toniaudio.djaaay.StatoApp
@@ -420,6 +421,8 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                 }
             }
             fun diQuesto(a: Assegnazione) = scelto == null || a.sorgente.controller == scelto || a.sorgente.controller.isEmpty()
+            // tipo del controllo (capito dal segnale): "tasto", "manopola / fader", "encoder"; null = non ancora capito
+            fun tipo(a: Assegnazione) = (midi.tipi[a.sorgente] ?: if (a.sorgente.nota) TipoControllo.TASTO else null)?.nome
             val lista = rememberLazyListState()
             var scheda by remember { mutableIntStateOf(0) }
             // comando scelto: toccato nell'elenco o mosso sul controller; resta finché non se ne sceglie un altro
@@ -473,7 +476,7 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                             if (assegnate.isEmpty()) Text("nessun controllo", color = Colori.Scuro, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
                             for (a in assegnate) {
-                                Text((if (a.shift) "SHIFT + " else "") + a.sorgente.testo, color = Colori.Verde, fontSize = 9.5.sp,
+                                Text((if (a.shift) "SHIFT + " else "") + a.sorgente.testo + (tipo(a)?.let { " ($it)" } ?: ""), color = Colori.Verde, fontSize = 9.5.sp,
                                     fontFamily = FontFamily.Monospace, maxLines = 1, softWrap = false)
                                 Box(
                                     Modifier.size(22.dp).pointerInput(a) { detectTapGestures { c.midiRimuovi(a) } },
@@ -494,7 +497,8 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                             return@items
                         }
                         val (azione, deck) = riga
-                        val assegnata = midi.assegnazioni.any { it.azione == azione && it.deck == deck && diQuesto(it) }
+                        val assegnata = midi.assegnazioni.filter { it.azione == azione && it.deck == deck && diQuesto(it) }
+                            .minByOrNull { it.shift }
                         val scelta = selezione == riga
                         Row(
                             Modifier
@@ -506,10 +510,11 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // pallino: verde = ha un controllo assegnato
-                            Box(Modifier.size(6.dp).background(if (assegnata) Colori.Verde else Colori.Scuro, RoundedCornerShape(3.dp)))
+                            Box(Modifier.size(6.dp).background(if (assegnata != null) Colori.Verde else Colori.Scuro, RoundedCornerShape(3.dp)))
                             Spacer(Modifier.width(8.dp))
                             val nome = nomeBreve(azione) + if (scheda == 2 && azione.perDeck) " ${if (deck == 0) "A" else "B"}" else ""
-                            Text(nome, color = if (scelta) Colori.Verde else Colori.Testo, fontSize = 10.5.sp, maxLines = 1)
+                            Text(nome, color = if (scelta) Colori.Verde else Colori.Testo, fontSize = 10.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                            assegnata?.let { tipo(it) }?.let { Text("($it)", color = Colori.Spento, fontSize = 9.5.sp, maxLines = 1) }
                         }
                     }
                 }

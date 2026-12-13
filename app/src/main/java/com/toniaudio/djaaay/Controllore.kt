@@ -3,6 +3,7 @@ package com.toniaudio.djaaay
 import com.toniaudio.djaaay.ui.SECONDI_PER_GIRO
 import java.util.Locale
 import kotlin.math.round
+import kotlin.math.roundToInt
 import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -804,7 +805,6 @@ class Controllore(
     private val jogScratch = BooleanArray(2)
     private val jogSecondi = DoubleArray(2)
     private val jogUltimo = LongArray(2)
-    private val encoder = HashSet<SorgenteMidi>()  // manopole infinite (valori relativi)
     private val spinta = FloatArray(2)  // pitch in più del jog o dei tasti pitch bend (0 = nessuna)
 
     private var collegati = emptyList<String>()
@@ -915,6 +915,7 @@ class Controllore(
         val s = m.sorgente
         val prima = ultimoValore[s]
         ultimoValore[s] = m.valore
+        aggiornaTipo(s, m.valore, prima)
         val midi = stato.midi
         midi.ultimo = (if (collegati.size > 1) "${s.controller} · " else "") + "${s.testo} = ${m.valore}"
         // nelle opzioni si vede la scheda del controller mosso, con il comando evidenziato; contano il tasto premuto
@@ -948,6 +949,30 @@ class Controllore(
         for (a in tutte) if (a.shift == strato && a.azione != AzioneMidi.SHIFT) esegui(a, m.valore, prima)
     }
 
+    /** Tipo dei controlli assegnati (o di quello che si sta assegnando col LEARN), capito dal segnale. */
+    private fun aggiornaTipo(s: SorgenteMidi, valore: Int, prima: Int?) {
+        val tipi = stato.midi.tipi
+        val chiavi = stato.midi.assegnazioni.filter { it.sorgente.corrisponde(s) }.mapTo(HashSet()) { it.sorgente }
+        // LEARN: il controllo che si assegna si riconosce da capo (si può rimappare un controllo capito male)
+        val nuovaAssegnazione = stato.midi.bersaglio != null && s !in assegnatiProcedura
+        if (nuovaAssegnazione) {
+            chiavi += s
+            tipi.remove(s)
+        }
+        var cambiato = false
+        for (k in chiavi) {
+            val daCapo = nuovaAssegnazione && k == s
+            val nuovo = tipoDaSegnale(s.nota, valore, if (daCapo) null else prima, tipi[k]) ?: continue
+            if (tipi[k] != nuovo) {
+                tipi[k] = nuovo
+                cambiato = true
+            }
+        }
+        if (cambiato && stato.midi.assegnazioni.any { it.sorgente in chiavi }) salvaMidi()
+    }
+
+    private fun tipoDi(a: Assegnazione) = stato.midi.tipi[a.sorgente] ?: if (a.sorgente.nota) TipoControllo.TASTO else null
+
     private val shiftPremuto = HashSet<String>()  // controller con SHIFT tenuto premuto
     private val stratoPremuto = HashMap<SorgenteMidi, Boolean>()
 
@@ -967,8 +992,17 @@ class Controllore(
         val pressione = premuto && (!eraPremuto || (!a.sorgente.nota && prima == valore))
         // manopole con lo zero al centro (filtro, pitch): 63-64 = centro
         val centro = if (valore in 63..64) 0f else ((valore - 63.5f) / 63.5f).coerceIn(-1f, 1f)
+        val tipo = tipoDi(a)
+        // passi di un comando "scorri": encoder = i suoi passi, manopola = verso del movimento, tasto = uno avanti
+        fun passi() = when (tipo) {
+            TipoControllo.ENCODER -> passiRelativi(a.sorgente, valore)
+            TipoControllo.TASTO -> if (pressione) 1 else 0
+            else -> if (prima == null) 0 else (valore - prima).coerceIn(-1, 1)
+        }
         when (a.azione) {
-            AzioneMidi.CROSSFADER -> crossfader(v)
+            AzioneMidi.CROSSFADER ->
+                if (tipo == TipoControllo.ENCODER) crossfader(stato.mixer.crossfader + passiRelativi(a.sorgente, valore) * 0.02f)
+                else crossfader(v)
             AzioneMidi.MASTER -> master(v)
             AzioneMidi.VOLUME -> mixer(ParMixer.VOLUME, d, v)
             AzioneMidi.GAIN -> mixer(ParMixer.GAIN, d, v)
@@ -1001,22 +1035,22 @@ class Controllore(
                 val pad = AZIONI_CAMPIONE.indexOf(a.azione)
                 if (pressione) padCampione(pad) else if (!premuto && eraPremuto) padCampioneRilascia(pad)
             }
-            // manopola normale: verso dal valore che cresce o cala; manopola infinita (encoder, es. Zomo MC-1000):
-            // manda sempre lo stesso valore per lo stesso verso, si riconosce alla prima ripetizione
-            AzioneMidi.LIB_SCORRI -> if (prima != null) {
-                if (valore == prima) encoder += a.sorgente
-                val passi = if (a.sorgente in encoder) passiJog(valore, valore in 56..72) else valore - prima
-                if (passi != 0) libreriaSposta(d, if (passi > 0) 1 else -1)
-            }
+            AzioneMidi.LIB_SCORRI -> passi().let { if (it != 0) libreriaSposta(d, if (it > 0) 1 else -1) }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
             AzioneMidi.JOG -> jog(d, a, valore)
             AzioneMidi.SHIFT -> Unit  // in midi(): vale per il suo controller
-            AzioneMidi.LOOP_MANOPOLA -> passiRelativi(a.sorgente, valore).let { if (it != 0) loopLunghezza(d, if (it > 0) 1 else -1) }
-            AzioneMidi.FX_SCELTA -> passiRelativi(a.sorgente, valore).let {
-                if (it != 0) fxTipo(d, (stato.deck[d].fx.tipo + (if (it > 0) 1 else -1) + EFFETTI.size) % EFFETTI.size)
+            AzioneMidi.LOOP_MANOPOLA -> if (tipo == TipoControllo.MANOPOLA) {
+                loopLunghezza(d, (v * (LUNGHEZZE_LOOP.size - 1)).roundToInt() - stato.deck[d].loopIndice)
+            } else {
+                passi().let { if (it != 0) loopLunghezza(d, if (it > 0) 1 else -1) }
             }
-            AzioneMidi.LIB_NAVIGA -> passiRelativi(a.sorgente, valore).let { if (it != 0) libreriaSposta(deckLibreria(), if (it > 0) 1 else -1) }
-            AzioneMidi.CROSSFADER_MANOPOLA -> crossfader(stato.mixer.crossfader + passiRelativi(a.sorgente, valore) * 0.02f)
+            AzioneMidi.FX_SCELTA -> if (tipo == TipoControllo.MANOPOLA) {
+                val t = (v * EFFETTI.size).toInt().coerceAtMost(EFFETTI.size - 1)
+                if (t != stato.deck[d].fx.tipo) fxTipo(d, t)
+            } else {
+                passi().let { if (it != 0) fxTipo(d, (stato.deck[d].fx.tipo + (if (it > 0) 1 else -1) + EFFETTI.size) % EFFETTI.size) }
+            }
+            AzioneMidi.LIB_NAVIGA -> passi().let { if (it != 0) libreriaSposta(deckLibreria(), if (it > 0) 1 else -1) }
             AzioneMidi.JOG_TOCCO -> {
                 jogToccato[d] = premuto
                 if (!premuto && jogScratch[d]) {
@@ -1046,7 +1080,6 @@ class Controllore(
                 AzioneMidi.LOOP -> loopTocco(d)
                 AzioneMidi.LOOP_MEZZO -> loopLunghezza(d, -1)
                 AzioneMidi.LOOP_DOPPIO -> loopLunghezza(d, +1)
-                AzioneMidi.FX_SUCCESSIVO -> fxTipo(d, (stato.deck[d].fx.tipo + 1) % EFFETTI.size)
                 AzioneMidi.FX_HOLD -> fxHoldMidi(d)
                 AzioneMidi.LIB_APRI -> apriLibreria(d)
                 AzioneMidi.LIB_SU -> libreriaSposta(d, -1)
@@ -1135,8 +1168,32 @@ class Controllore(
         stato.midi.bersaglio = null
     }
 
-    private fun testoAssegnazioni(lista: List<Assegnazione>, separatore: String = ";") =
-        lista.joinToString(separatore) { "${it.sorgente.codice()}=${it.azione.name},${it.deck}${if (it.shift) ",S" else ""}" }
+    /** Assegnazioni e, dopo, il tipo dei loro controlli ("tipo N0.36=TASTO"). */
+    private fun testoAssegnazioni(lista: List<Assegnazione>, separatore: String = ";", tipi: Map<SorgenteMidi, TipoControllo> = stato.midi.tipi) =
+        (lista.map { "${it.sorgente.codice()}=${it.azione.name},${it.deck}${if (it.shift) ",S" else ""}" } +
+            lista.map { it.sorgente }.distinct().mapNotNull { k -> tipi[k]?.let { "tipo ${k.codice()}=${it.name}" } })
+            .joinToString(separatore)
+
+    /** Tipi dei controlli scritti nel testo; per le voci di prima senza tipo, quello che il comando voleva. */
+    private fun leggiTipi(testo: String): Map<SorgenteMidi, TipoControllo> {
+        val tipi = HashMap<SorgenteMidi, TipoControllo>()
+        for (riga in testo.split(';', '\n')) {
+            val (codice, resto) = riga.trim().split('=').takeIf { it.size == 2 } ?: continue
+            if (codice.startsWith("tipo ")) {
+                val k = SorgenteMidi.daCodice(codice.removePrefix("tipo ").trim()) ?: continue
+                tipi[k] = TipoControllo.entries.firstOrNull { it.name == resto.trim() } ?: continue
+            } else {
+                val k = SorgenteMidi.daCodice(codice) ?: continue
+                val azione = resto.substringBefore(',')
+                val vecchio = AZIONI_VECCHIE[azione]?.second ?: when (azione) {
+                    "FX_SCELTA", "LOOP_MANOPOLA", "LIB_NAVIGA" -> TipoControllo.ENCODER  // prima erano solo encoder
+                    else -> null
+                }
+                if (vecchio != null) tipi.getOrPut(k) { vecchio }
+            }
+        }
+        return tipi
+    }
 
     /** Legge le assegnazioni (separate da ";" o una per riga, le righe con "#" sono commenti); le voci rotte si saltano. */
     private fun leggiAssegnazioni(testo: String): List<Assegnazione> = testo.split(';', '\n').mapNotNull { riga ->
@@ -1145,14 +1202,16 @@ class Controllore(
         val (codice, resto) = voce.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
         val parti = resto.split(',').takeIf { it.size in 2..3 } ?: return@mapNotNull null
         val sorgente = SorgenteMidi.daCodice(codice) ?: return@mapNotNull null
-        val azione = AzioneMidi.entries.firstOrNull { it.name == parti[0] } ?: return@mapNotNull null
+        val azione = AzioneMidi.entries.firstOrNull { it.name == parti[0] } ?: AZIONI_VECCHIE[parti[0]]?.first ?: return@mapNotNull null
         Assegnazione(sorgente, azione, parti[1].toIntOrNull()?.coerceIn(0, 1) ?: 0, parti.getOrNull(2) == "S")
     }.distinct()
 
     private fun salvaMidi() = piattaforma.salvaPreferenza("midi", testoAssegnazioni(stato.midi.assegnazioni))
 
     private fun caricaMidi() {
-        stato.midi.assegnazioni += leggiAssegnazioni(piattaforma.leggiPreferenza("midi") ?: return)
+        val testo = piattaforma.leggiPreferenza("midi") ?: return
+        stato.midi.assegnazioni += leggiAssegnazioni(testo)
+        stato.midi.tipi += leggiTipi(testo)
     }
 
     // ------------------------------------------------------------------ Mappature salvate (nome + assegnazioni)
@@ -1169,12 +1228,12 @@ class Controllore(
         }
         for ((nome, testo) in piattaforma.leggiMappature().sortedBy { it.first.lowercase() }) {
             val voci = leggiAssegnazioni(testo)
-            if (voci.isNotEmpty()) stato.midi.mappature += nome to testoAssegnazioni(voci)
+            if (voci.isNotEmpty()) stato.midi.mappature += nome to testoAssegnazioni(voci, tipi = leggiTipi(testo))
         }
     }
 
     private fun testoFileMappatura(nome: String, voci: String) =
-        "$INTESTAZIONE_MAPPATURA\n# nome: $nome\n" + testoAssegnazioni(leggiAssegnazioni(voci), "\n") + "\n"
+        "$INTESTAZIONE_MAPPATURA\n# nome: $nome\n" + testoAssegnazioni(leggiAssegnazioni(voci), "\n", leggiTipi(voci)) + "\n"
 
     /**
      * Salva con un nome le assegnazioni di un controller (null = tutte); lo stesso nome la sostituisce.
@@ -1214,8 +1273,8 @@ class Controllore(
             stato.midi.assegnazioni.removeAll { it.sorgente.controller == controller || (it.sorgente.controller.isEmpty() && it.sorgente in controlli) }
         }
         stato.midi.assegnazioni += nuove
+        for ((k, t) in leggiTipi(voci)) stato.midi.tipi[if (controller == null) k else k.copy(controller = controller)] = t
         jogCentrato.clear()
-        encoder.clear()
         salvaMidi()
         mostra("Mappatura caricata: $nome (${nuove.size} comandi)" + if (controller != null) " su $controller" else "")
     }
@@ -1237,7 +1296,7 @@ class Controllore(
         if (voci.isEmpty()) return mostra("Il file non contiene una mappatura MIDI di DVS")
         val nome = testo.lineSequence().firstOrNull { it.startsWith("# nome:") }?.substringAfter(':')?.filter { it >= ' ' }?.trim()?.take(40)
             ?.takeIf { it.isNotEmpty() } ?: nomeFile.substringBeforeLast('.').removePrefix("DVS - ").trim().take(40).ifEmpty { "Importata" }
-        aggiungiMappatura(nome, testoAssegnazioni(voci))
+        aggiungiMappatura(nome, testoAssegnazioni(voci, tipi = leggiTipi(testo)))
         mappaturaCarica(nome, stato.midi.scelto)  // sul controller scelto (il file può venire da un altro)
     }
 
