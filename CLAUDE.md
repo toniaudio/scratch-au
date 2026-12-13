@@ -337,6 +337,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   passa-alto che apre col consumo), lasciato continua la coda; knob 1 = dry/wet, knob 2 = tono ±12 st (centro =
   normale, `semitoniRoll`). Niente abbassamento automatico della traccia. Riacceso durante la coda: la coda sfuma
   (voce con la sua `ancora`) e riparte un pezzo nuovo.
+  **REVERB più grande e aperto** (13/12, l'utente: "troppo scatoloso, più stereo"): piastra 1,4× più grande
+  (`kGrandezza`, decadimento^1,4 così il RT60 della STANZA resta 1…4 s), pre-ritardo 15–70 ms (prima 5–50), entrata da
+  400 Hz (prima 300), uscita centro × 0,9: correlazione sinistra/destra da +0,05…+0,16 a −0,2…+0,02 (più larga
+  porterebbe controfase, problemi in mono).
   **Legge del dry/wet per tutti gli FX** (`bagnatoDi`, Effetti.h; dal 13/12, richiesta dell'utente): la traccia resta
   SEMPRE piena, l'effetto sale con curva x² fino a pari volume al 100% (anche il DUB ROLL suona sopra la traccia).
   Prima 70–100% la traccia usciva (`seccoDi`, tolto). Partenza ECHO 59%, TAPE 86%, REVERB 54%, ROLL 100% (= volume

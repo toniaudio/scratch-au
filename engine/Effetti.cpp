@@ -19,6 +19,10 @@ constexpr float kGDiffusori[4] = {0.75f, 0.75f, 0.625f, 0.625f};
 constexpr int kAp1[2] = {672, 908}, kD1[2] = {4453, 4217}, kAp2[2] = {1800, 2656}, kD2[2] = {3720, 3163};
 constexpr int kEscursione = 16;          // modulazione dei primi passa-tutto dell'anello
 constexpr double kGiroAnello = 21589.0;  // somma delle lunghezze dell'anello: il RT60 viene da qui
+// Piastra più grande dell'originale (13/12, l'utente: "troppo scatoloso"): riflessioni più rade e lontane, stanza ampia;
+// il decadimento si corregge (decad^kGrandezza) così il RT60 della STANZA resta quello di prima
+constexpr double kGrandezza = 1.4;
+constexpr float kLargo = 1.0f;  // lato rispetto al centro (× 0,9): sinistra e destra non correlate (~0), più largo di così suonerebbe in controfase
 
 // Saturazione morbida (approssimazione di tanh): il dub può andare in auto-oscillazione senza esplodere
 inline float satura(float x) {
@@ -73,9 +77,9 @@ void Effetto::prepara(double sampleRate) {
     const int linea = static_cast<int>(kLinea * sampleRate) + 8;
     eco_.prepara(linea);
     dub_.prepara(linea);
-    scalaRev_ = static_cast<float>(sampleRate / kFsPiastra);
+    scalaRev_ = static_cast<float>(sampleRate / kFsPiastra * kGrandezza);
     auto lung = [&](int n) { return std::max(1, static_cast<int>(std::lround(n * scalaRev_))); };
-    preRev_.prepara(static_cast<int>(0.06 * sampleRate) + 2);
+    preRev_.prepara(static_cast<int>(0.08 * sampleRate) + 2);
     for (int k = 0; k < 4; ++k) {
         diffusori_[k].n = lung(kDiffusori[k]);
         diffusori_[k].r.prepara(diffusori_[k].n);
@@ -434,20 +438,20 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             default: {  // REVERB (piastra): STANZA = pre-ritardo e coda insieme, DAMP = quanto si scuriscono le code
                 const float sr = static_cast<float>(sr_);
                 // stanza piccola → coda corta (RT60 ≈ 1 s), grande → lunga (≈ 4 s), senza scatti
-                const float decadBersaglio = 0.30f + 0.45f * p1[kReverb];
+                const float decadBersaglio = std::pow(0.30f + 0.45f * p1[kReverb], static_cast<float>(kGrandezza));
                 if (decad_ < 0.0f) decad_ = decadBersaglio;
                 const float smorza = std::exp(-2.0f * kPi * 12000.0f * std::pow(2.0f, -3.0f * p2[kReverb]) / sr);
-                const float preBersaglio = (0.005f + 0.045f * p1[kReverb]) * sr;  // 5…50 ms
+                const float preBersaglio = (0.015f + 0.055f * p1[kReverb]) * sr;  // 15…70 ms: la coda si stacca dal colpo
                 if (preRitardo_ < 0.0f) preRitardo_ = preBersaglio;
                 const float escursione = static_cast<float>(kEscursione) * scalaRev_;
                 const double passoMod = 2.0 * 3.14159265358979 * 0.9 / sr_;
                 const double cw = std::cos(passoMod), sw = std::sin(passoMod);
-                // entrata solo 300 Hz…10 kHz (richiesta dell'utente): niente bassi che rimbombano, più pulito nel mix
-                revHp_.imposta(300.0f, 0.6f, sr);
+                // entrata solo 400 Hz…10 kHz: niente bassi e medio-bassi che rimbombano ("scatola"), più pulito nel mix
+                revHp_.imposta(400.0f, 0.6f, sr);
                 revLp_.imposta(10000.0f, 0.6f, sr);
                 constexpr float kEntrata = 0.9f, kUscita = 0.6f;
                 // tetto: gli inviluppi calano come la coda (RT60 dell'anello), così una coda normale non viene schiacciata
-                const float rt60 = static_cast<float>(3.0 * kGiroAnello / kFsPiastra) / (-4.0f * std::log10(decadBersaglio));
+                const float rt60 = static_cast<float>(3.0 * kGiroAnello * kGrandezza / kFsPiastra) / (-4.0f * std::log10(decadBersaglio));
                 const float cala = std::exp(-6.9078f / (rt60 * sr));
                 constexpr float kTetto = 0.7f;  // la coda resta almeno 3 dB sotto la traccia
                 const auto fine = [](const Ritardo& r) { return static_cast<int>(r.b.size()) - 2; };  // = la sua lunghezza
@@ -489,7 +493,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     const float yr = kUscita * (T(anelloD1_[0], 353) + T(anelloD1_[0], 3627) - T(anelloAp2_[0].r, 1228) +
                                                 T(anelloD2_[0], 2673) - T(anelloD1_[1], 2111) - T(anelloAp2_[1].r, 335) -
                                                 T(anelloD2_[1], 121));
-                    const float cl = yl * bagnatoDi(wet), cr = yr * bagnatoDi(wet);
+                    const float centro = 0.45f * (yl + yr), lato = 0.5f * kLargo * (yl - yr);
+                    const float cl = (centro + lato) * bagnatoDi(wet), cr = (centro - lato) * bagnatoDi(wet);
                     // tetto: la traccia è il deck mentre il reverb è acceso; lasciato il pad il riferimento cala solo
                     // come la coda (un break dopo non la schiaccia a scatti)
                     invTraccia_ = bersaglio > 0.0f ? std::max(std::max(std::fabs(l[i]), std::fabs(r[i])), invTraccia_ * cala)
