@@ -480,6 +480,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   SYNC di chi segue, BPM, tempo FX e fader seguono il vinile; spegnendo il DVS il deck resta a quel tempo. Distacco
   di un dispositivo audio: nei 3 s di attesa il motore gira muto (comandi non persi, brani a tempo). Linee di ritardo azzerate a pezzi (`Linea::daPulire`, 4096
   campioni a pezzo). Campionatore: sostituire/togliere un pad che suona = coda che sfuma (`Voce::tracciaCoda`).
+- **Griglia magnetica e A TEMPO nel campionatore** (13/12, richiesta dell'utente): EDIT con la griglia del suono
+  (BPM e primo battito dell'analisi, `StatoPad.primo`; righe ad almeno 12 dp: 1/4, 1/2, 1, 4… battiti, più chiare a
+  inizio misura) e maniglie che si agganciano entro 10 dp (`agganciaGriglia`); tasto GRIGLIA (spento = taglio libero,
+  non salvato); − / + con la griglia saltano alla riga accanto. Tasto A TEMPO per pad (scelta dell'utente: partenza +
+  velocità, il tono cambia come col pitch): `Motore::tempoPerCampionatore` = deck con la griglia che suona da più tempo,
+  il pad premuto aspetta la sua prossima battuta (`Voce::inAttesa`) e suona a `bpsDeck × 60 / bpm` (0,5…2×). Serve il
+  BPM del suono (senza: suona libero). Salvato come 5° campo di "campionatore". Limiti: quantizza solo sul battito
+  intero; lo spegnimento del loop è subito; niente keylock sui pad; la fase non si riallinea se il deck salta.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
