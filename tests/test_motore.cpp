@@ -506,6 +506,30 @@ static void testMixer() {
         }
     }
 
+    // Risonanza sul taglio: LP a 2 kHz, una sinusoide a 2 kHz esce ~+6 dB (il "bozzo" dei filtri Pioneer)
+    {
+        auto picco = [](float filtro) {
+            Mixer mx;
+            mx.prepara(48000.0);
+            mx.crossfader = 0.0f;
+            mx.canale[0].volume = 1.0f;
+            mx.canale[0].filtro = filtro;
+            const int n = 240;
+            std::vector<float> l(n), r(n), z(n, 0.0f), z2(n, 0.0f), out(2 * n);
+            float p = 0.0f;
+            for (int k = 0; k < 400; ++k) {
+                for (int i = 0; i < n; ++i) l[i] = r[i] = 0.1f * static_cast<float>(std::sin(2.0 * M_PI * 2000.0 * (k * n + i) / 48000.0));
+                mx.render(l.data(), r.data(), z.data(), z2.data(), out.data(), n);
+                if (k > 300) for (int i = 0; i < n; ++i) p = std::max(p, std::fabs(out[2 * i]));
+            }
+            return p;
+        };
+        const double db = 20.0 * std::log10(picco(-(0.02f + 0.98f * 0.3964f)) / picco(0.0f));
+        char testo[80];
+        std::snprintf(testo, sizeof testo, "filtro LP: risonanza sul taglio %+.1f dB (+5…+7)", db);
+        verifica(db > 5.0 && db < 7.0, testo);
+    }
+
     // Filtro che salta da passa-basso a passa-alto (es. da MIDI): niente click
     {
         Motore m;
