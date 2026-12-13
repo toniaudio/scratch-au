@@ -473,6 +473,39 @@ static void testMixer() {
         verifica(filtrato < 0.05f, testo);
     }
 
+    // Filtro sui bassi: il kick non deve arrivare in ritardo (sembrerebbe fuori SYNC rispetto all'altro deck)
+    {
+        const int n = 24000;
+        auto attacco = [&](float filtro) {
+            Mixer mx;
+            mx.prepara(48000.0);
+            mx.crossfader = 0.0f;
+            mx.canale[0].volume = 1.0f;
+            mx.canale[0].filtro = filtro;
+            std::vector<float> l(n, 0.0f), r(n, 0.0f), z(n, 0.0f), z2(n, 0.0f), out(2 * n);
+            double fase = 0.0;
+            for (int i = 4800; i < n; ++i) {  // kick a 0,1 s: 150 → 50 Hz, coda 0,15 s
+                const double t = (i - 4800) / 48000.0;
+                fase += 2.0 * M_PI * (50.0 + 100.0 * std::exp(-t / 0.03)) / 48000.0;
+                l[i] = r[i] = static_cast<float>(0.5 * std::sin(fase) * std::exp(-t / 0.15));
+            }
+            for (int k = 0; k < n; k += 240) mx.render(&l[k], &r[k], &z[k], &z2[k], &out[2 * k], 240);
+            float inv = 0.0f, picco = 0.0f;
+            std::vector<float> e(n);
+            for (int i = 0; i < n; ++i) e[i] = inv += (std::fabs(out[2 * i]) - inv) * 0.0104f, picco = std::max(picco, inv);
+            int i = 0;
+            while (e[i] < 0.5f * picco) ++i;
+            return i / 48.0;  // ms
+        };
+        const double secco = attacco(0.0f);
+        for (float f : {-0.85f, -1.0f}) {
+            const double ms = attacco(f) - secco;
+            char testo[96];
+            std::snprintf(testo, sizeof testo, "filtro LP %.2f: attacco del kick spostato di %.1f ms (< 4)", f, ms);
+            verifica(std::fabs(ms) < 4.0, testo);
+        }
+    }
+
     // Filtro che salta da passa-basso a passa-alto (es. da MIDI): niente click
     {
         Motore m;
