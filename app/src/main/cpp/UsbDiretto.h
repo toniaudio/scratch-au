@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -124,12 +125,12 @@ public:
                       "Collegamento USB DIRETTO (USB Audio %d, %s velocità)\n"
                       "Frequenza: %d Hz, pacchetto ogni %.3f ms\n"
                       "Uscite: %d (%d bit, %s%s)\nIngressi: %d%s\n"
-                      "Pacchetti persi: %d, ingresso vuoto: %d\n%s",
+                      "Pacchetti persi: %d, ingresso vuoto: %d, uscita senza suono: %d\n%s",
                       s_.versione, alta_ ? "alta" : "piena", frequenza_, periodo(u) * 1000.0, u.canali, 8 * u.byte,
                       u.sincro == 1 ? "asincrona" : u.sincro == 2 ? "adattiva" : "sincrona",
                       u.feedback >= 0 ? ", feedback" : implicito_ ? ", segue l'ingresso" : "",
                       ingressi(), i.interfaccia >= 0 ? (" (" + std::to_string(8 * i.byte) + " bit)").c_str() : "",
-                      persi_.load(), vuoti_.load(), attivo_ ? "In funzione" : "Fermo");
+                      persi_.load(), vuoti_.load(), ritardi_.load(), attivo_ ? "In funzione" : "Fermo");
         return t;
     }
 
@@ -211,14 +212,15 @@ private:
         implicito_ = o.sincro == 1 && o.feedback < 0 && frameIngresso_ > 0 && i.intervallo == o.intervallo;
         codaIngresso_.assign(64, 0);
         testa_ = coda_ = 0;
-        // ~2 ms di suono per URB, 3 URB in volo per lato: ritardo basso ma margine per un ritardo del thread
+        // ~2 ms di suono per URB, kUrb in volo per lato. Con 3 (4 ms di margine) Android a volte teneva fermo il
+        // thread più a lungo e l'uscita restava senza suono (crack anche senza DVS): 6 = ~10 ms di margine
         pacchetti_ = std::max(1, static_cast<int>(std::lround(0.002 / periodo(o))));
         const int maxFrame = std::max(1, o.maxPacchetto / std::max(1, frameUscita_));
         maxFramePacchetto_ = maxFrame;
-        for (int k = 0; k < 3; ++k) urb_.push_back(nuovo(UrbUscita, o.endpoint, pacchetti_, o.maxPacchetto));
+        for (int k = 0; k < kUrb; ++k) urb_.push_back(nuovo(UrbUscita, o.endpoint, pacchetti_, o.maxPacchetto));
         if (frameIngresso_ > 0) {
             const int pi = std::max(1, static_cast<int>(std::lround(0.002 / periodo(i))));
-            for (int k = 0; k < 3; ++k) urb_.push_back(nuovo(UrbIngresso, i.endpoint, pi, i.maxPacchetto));
+            for (int k = 0; k < kUrb; ++k) urb_.push_back(nuovo(UrbIngresso, i.endpoint, pi, i.maxPacchetto));
             ingressoF_.assign(static_cast<size_t>(pi * (i.maxPacchetto / std::max(1, frameIngresso_)) * i.canali), 0.0f);
         }
         if (o.feedback >= 0)
@@ -229,6 +231,13 @@ private:
     // Dati di uscita: dimensioni dei pacchetti (frame a pacchetto dalla scheda) e suono del motore
     void riempiUscita(Urb& x) {
         usbdevfs_urb* u = x.u();
+        // tra un URB d'uscita e l'altro passano ~2 ms: se sono passati più dei kUrb − 1 ancora in volo, la scheda è
+        // rimasta senza suono (un crack)
+        const auto ora = std::chrono::steady_clock::now();
+        if (ultimaUscita_.time_since_epoch().count() != 0 &&
+            ora - ultimaUscita_ > std::chrono::microseconds(static_cast<int64_t>((kUrb - 1) * pacchetti_ * periodo(s_.uscita) * 1e6)))
+            ritardi_.fetch_add(1, std::memory_order_relaxed);
+        ultimaUscita_ = ora;
         int totale = 0;
         for (int p = 0; p < u->number_of_packets; ++p) {
             int f;
@@ -316,6 +325,7 @@ private:
 
     void gira() {
         setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), -19);
+        ultimaUscita_ = {};
         int inVolo = 0;
         for (Urb& x : urb_) {
             if (x.tipo == UrbUscita) riempiUscita(x);
@@ -375,7 +385,9 @@ private:
     std::atomic<bool> fermare_{false}, attivo_{false};
     std::mutex mutexErrore_;
     std::string errore_;
-    std::atomic<int> persi_{0}, vuoti_{0};
+    std::atomic<int> persi_{0}, vuoti_{0}, ritardi_{0};
+    static constexpr int kUrb = 6;
+    std::chrono::steady_clock::time_point ultimaUscita_{};
     // solo il thread della scheda
     int frameUscita_ = 0, frameIngresso_ = 0, pacchetti_ = 1, maxFramePacchetto_ = 1;
     double nominale_ = 48.0, frame_ = 48.0, accumulo_ = 0.0;

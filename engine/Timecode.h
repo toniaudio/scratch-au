@@ -46,6 +46,7 @@ public:
     std::atomic<float> guadagnoDb{0.0f};    // livello d'ingresso (−12…+24 dB)
     std::atomic<bool> chiediCalibra{false}; // il thread audio misura i canali per ~1 s
     std::atomic<bool> chiediAzzera{false};
+    std::atomic<double> inizio{0.0};        // "punto 0": secondi del disco dove comincia il brano (inizio del vinile)
 
     // Thread audio: `n` campioni stereo; scrive in `velocita` (se non è nullptr) la velocità di ogni campione
     // (1 = normale, negativa = indietro, 0 = fermo).
@@ -113,9 +114,13 @@ private:
     // bit e posizione
     Incrocio prim_, sec_;
     bool avanti_ = true;
-    float livelloBit_ = 0.0f;
-    uint32_t codice_ = 0, flusso_ = 0;
-    int validi_ = 0;
+    struct Lettore {
+        float livello = 0.0f;  // media dei picchi: sopra = 1
+        uint32_t codice = 0, flusso = 0;
+        int validi = 0;
+    };
+    Lettore lettori_[2];
+    float secPicco_ = 0.0f;
     int64_t senzaBit_ = 0;
     int64_t silenzio_ = 0;      // campioni consecutivi a disco fermo (o puntina alzata)
     int64_t ultimoSilenzio_ = 0;

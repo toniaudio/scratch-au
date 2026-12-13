@@ -60,6 +60,7 @@ private:
     int inOnda_ = -1;  // deck che suona da più tempo (-1 = nessuno)
     float velMedia_[2] = {0.0f, 0.0f};
     float ultimaVel_[2] = {0.0f, 0.0f};
+    double debitoTc_[2] = {0.0, 0.0};  // strada del vinile non ancora data ai deck (campioni a velocità 1)
     int64_t senzaIngresso_[2] = {0, 0};  // campioni di uscita senza audio dalla scheda
     // SYNC, per ogni deck che segue: rapporto tra le griglie lisciato (0 = appena agganciato), salti della guida già
     // visti; per ogni deck: suonava "libero" al blocco prima

@@ -925,7 +925,8 @@ JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsErrore(JNIEnv* env
 }
 
 // 0 tipo di timecode, 1 45 giri, 2 assoluta, 3 sensibilità a disco fermo, 4 protezione salto puntina,
-// 5 livello d'ingresso (dB), 6 calibra, 7 azzera (6 e 7: v = giradischi 0/1), 8 tipo e 9 45 giri del giradischi 2.
+// 5 livello d'ingresso (dB), 6 calibra, 7 azzera (6 e 7: v = giradischi 0/1), 8 tipo e 9 45 giri del giradischi 2,
+// 10 e 11 punto 0 (secondi del disco) del giradischi 1 e 2.
 // 0 e 1 valgono per il giradischi 1, il resto per tutti e due.
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDvs(JNIEnv*, jobject, jint parametro, jfloat v) {
     djaaay::Motore& m = uscita()->motore;
@@ -944,6 +945,8 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDvs(JNIEnv*, jobj
         case 1: m.timecode[0].giri45.store(v >= 0.5f); break;
         case 8: m.timecode[1].impostaTipo(static_cast<int>(v)); break;
         case 9: m.timecode[1].giri45.store(v >= 0.5f); break;
+        case 10: m.timecode[0].inizio.store(std::clamp(static_cast<double>(v), -60.0, 1200.0)); break;
+        case 11: m.timecode[1].inizio.store(std::clamp(static_cast<double>(v), -60.0, 1200.0)); break;
         case 6: scelto.chiediCalibra.store(true); break;
         case 7: scelto.chiediAzzera.store(true); break;
         default: break;

@@ -2010,7 +2010,7 @@ static void testEffetti() {
 template <class V>
 static void timecodeSintetico(const FormatoTimecode& f, double sr, double secondi, double inizio, V vel,
                               std::vector<float>& l, std::vector<float>& r, double giri = 1.0, float ampiezza = 0.3f,
-                              float squilibrio = 1.0f) {
+                              float squilibrio = 1.0f, bool comeLaPuntina = false) {
     const auto n = static_cast<size_t>(secondi * sr);
     l.assign(n, 0.0f);
     r.assign(n, 0.0f);
@@ -2030,9 +2030,11 @@ static void timecodeSintetico(const FormatoTimecode& f, double sr, double second
         // il bit si legge col primario al massimo (o al minimo se la polarità è invertita)
         const long k = f.polaritaInvertita ? static_cast<long>(std::floor(fase)) : std::lround(fase);
         const bool uno = k >= primo && k <= ultimo && bit[static_cast<size_t>(k)];
-        const float a = ampiezza * (uno ? 1.0f : 0.75f);
+        // la puntina vera dà un segnale che cresce con la velocità del disco
+        const float amp = comeLaPuntina ? ampiezza * static_cast<float>(std::min(2.0, std::fabs(vel(t)))) : ampiezza;
+        const float a = amp * (uno ? 1.0f : 0.75f);
         const float p = a * static_cast<float>(std::cos(2.0 * M_PI * fase));
-        float s = ampiezza * squilibrio * static_cast<float>(std::sin(2.0 * M_PI * fase));
+        float s = amp * squilibrio * static_cast<float>(std::sin(2.0 * M_PI * fase));
         if (f.faseInvertita) s = -s;  // stesso verso fisico, angolo che gira al contrario
         (f.primarioDestro ? r : l)[i] = p;
         (f.primarioDestro ? l : r)[i] = s;
@@ -2103,6 +2105,15 @@ static void testTimecode() {
         if (std::fabs(fine - 62.0) >= 0.01) std::printf("     posizione letta %.4f\n", fine);
     }
 
+    {  // punto 0: il disco comincia al secondo 20 → letto 20 s prima
+        Timecode tc;
+        tc.prepara(sr);
+        tc.inizio = 20.0;
+        std::vector<float> l, r;
+        timecodeSintetico(formatoTimecode(kSerato), sr, 2.0, 60000.0, [](double) { return 1.0; }, l, r);
+        auto o = leggiTc(tc, l, r);
+        verifica(std::fabs(o.pos.back() - 42.0) < 0.01, "dvs: punto 0 al secondo 20 del disco, il minuto 1 + 2 s si legge 42 s");
+    }
     const FormatoTimecode& serato = formatoTimecode(kSerato);
     {  // indietro, metà velocità, 45 giri, silenzio
         Timecode tc;
@@ -2235,6 +2246,58 @@ static void testTimecode() {
         spingi(1.0);
         verifica(vicino(m.deck[0].posizioneSecondi(), 31.0, 0.03), "dvs assoluta: il deck va dove è la puntina");
         if (!vicino(m.deck[0].posizioneSecondi(), 31.0, 0.03)) std::printf("     posizione deck %.3f\n", m.deck[0].posizioneSecondi());
+    }
+    {  // scratch vero: segnale che segue la velocità, colpi lenti avanti e veloci indietro, ingresso a pacchetti da 1 ms
+        // e uscita a blocchi di 192: dopo 10 s il deck è ancora dove il vinile (relativa e assoluta)
+        for (bool assoluta : {false, true}) {
+            Motore m;
+            m.prepara(sr);
+            m.deck[0].carica(sinusoide(440.0, 300.0, 44100.0));
+            m.deck[0].dvs = true;
+            m.dvsAssoluta = assoluta;
+            // 1 s fermo a velocità 1, poi scratch: avanti piano (0,4 s) e indietro in fretta (0,15 s), con pause
+            auto v = [](double t) {
+                if (t < 1.0) return 1.0;
+                const double c = std::fmod(t - 1.0, 0.7);
+                if (c < 0.4) return 0.6 * std::sin(M_PI * c / 0.4);
+                if (c < 0.55) return -1.6 * std::sin(M_PI * (c - 0.4) / 0.15);
+                return 0.0;
+            };
+            std::vector<float> l, r, inter;
+            timecodeSintetico(serato, sr, 11.45, 100000.0, v, l, r, 1.0, 0.3f, 1.0f, true);  // finisce in una pausa
+            double vinile = 100.0;
+            for (size_t i = 0; i < l.size(); ++i) vinile += v(static_cast<double>(i) / sr) / sr;
+            std::vector<float> out(2 * 512);
+            size_t scritti = 0;
+            int blocchi = 0, validi = 0;
+            uint32_t x = 7;
+            while (scritti < l.size() || m.ingresso[0].disponibili() > 0) {
+                // la scheda manda pacchetti da 48 campioni, a volte in ritardo: l'uscita chiede blocchi da 192
+                x = x * 1664525u + 1013904223u;
+                const size_t pacchetti = 2 + (x >> 24) % 5;  // 2…6 pacchetti prima di questo blocco (in media 4 = 192)
+                for (size_t p = 0; p < pacchetti && scritti < l.size(); ++p) {
+                    const int k = static_cast<int>(std::min<size_t>(48, l.size() - scritti));
+                    inter.resize(static_cast<size_t>(2 * k));
+                    for (int j = 0; j < k; ++j) {
+                        inter[static_cast<size_t>(2 * j)] = l[scritti + static_cast<size_t>(j)];
+                        inter[static_cast<size_t>(2 * j + 1)] = r[scritti + static_cast<size_t>(j)];
+                    }
+                    m.ingresso[0].scrivi(inter.data(), k, 2, 0);
+                    scritti += static_cast<size_t>(k);
+                }
+                m.render(out.data(), 192);
+                ++blocchi;
+                if (m.timecode[0].posizioneValida()) ++validi;
+            }
+            verifica(validi > blocchi * 8 / 10, "dvs: nello scratch (segnale che segue la velocità) la posizione si legge (> 80%)");
+            // assoluta: il deck va sul vinile; relativa: parte da 0 e fa la stessa strada
+            const double scarto = m.deck[0].posizioneSecondi() - (assoluta ? vinile : vinile - 100.0);
+            // relativa: lo scarto si fissa al primo aggancio (velocità letta ~3 ms in ritardo), poi non deriva più
+            const double massimo = assoluta ? 0.003 : 0.006;
+            if (std::fabs(scarto) >= massimo) std::printf("     scarto %.4f s\n", scarto);
+            verifica(std::fabs(scarto) < massimo, assoluta ? "dvs assoluta: dopo 10 s di scratch il deck è ancora sul vinile (< 3 ms)"
+                                                           : "dvs relativa: dopo 10 s di scratch il deck ha fatto la strada del vinile (< 6 ms)");
+        }
     }
     {  // due giradischi: ingressi 1-2 → deck A, 3-4 → deck B, ognuno alla sua velocità e posizione
         for (bool due : {false, true}) {

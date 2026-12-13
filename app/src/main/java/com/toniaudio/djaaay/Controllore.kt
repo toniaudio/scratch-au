@@ -1494,7 +1494,26 @@ class Controllore(
         mostra("Calibrazione: lascia girare il disco a velocità normale per un secondo")
     }
 
-    fun dvsAzzera() = ponte.impostaDvs(ParDvs.AZZERA, giradischiMostrato().toFloat())
+    fun dvsAzzera() {
+        val g = giradischiMostrato()
+        ponte.impostaDvs(ParDvs.AZZERA, g.toFloat())
+        dvsInizio(g, 0.0)
+    }
+
+    /** Punto 0: la puntina è all'inizio del disco, quel punto diventa l'inizio del brano (modalità assoluta). */
+    fun dvsPuntoZero() {
+        val dvs = stato.dvs
+        if (!dvs.aperto || dvs.posizione < 0) return mostra("Punto 0: appoggia la puntina all'inizio del disco e fallo girare finché si legge la Posizione")
+        val g = giradischiMostrato()
+        dvsInizio(g, (if (g == 1) dvs.inizioB else dvs.inizio) + dvs.posizione)
+        mostra("Punto 0 impostato: il brano comincia da qui")
+    }
+
+    private fun dvsInizio(g: Int, secondi: Double) {
+        if (g == 1) stato.dvs.inizioB = secondi else stato.dvs.inizio = secondi
+        ponte.impostaDvs(if (g == 1) ParDvs.INIZIO_B else ParDvs.INIZIO, secondi.toFloat())
+        salvaDvs()
+    }
 
     /** Con due giradischi: quale si vede (e si calibra) nella taratura. */
     fun dvsGiradischi(g: Int) {
@@ -1530,6 +1549,8 @@ class Controllore(
         ponte.impostaDvs(ParDvs.GIRI45, if (dvs.giri45) 1f else 0f)
         ponte.impostaDvs(ParDvs.TIPO_B, dvs.tipoB.toFloat())
         ponte.impostaDvs(ParDvs.GIRI45_B, if (dvs.giri45B) 1f else 0f)
+        ponte.impostaDvs(ParDvs.INIZIO, dvs.inizio.toFloat())
+        ponte.impostaDvs(ParDvs.INIZIO_B, dvs.inizioB.toFloat())
         ponte.impostaDvs(ParDvs.ASSOLUTA, if (dvs.assoluta) 1f else 0f)
         ponte.impostaDvs(ParDvs.SENSIBILITA, dvs.sensibilita)
         ponte.impostaDvs(ParDvs.PROTEZIONE, if (dvs.protezione) 1f else 0f)
@@ -1541,7 +1562,8 @@ class Controllore(
         piattaforma.salvaPreferenza(
             "dvs",
             listOf(d.coppia.toFloat(), d.guadagnoDb, d.tipo.toFloat(), if (d.giri45) 1f else 0f, if (d.assoluta) 1f else 0f,
-                d.sensibilita, if (d.protezione) 1f else 0f, d.coppiaB.toFloat(), d.tipoB.toFloat(), if (d.giri45B) 1f else 0f).joinToString(","),
+                d.sensibilita, if (d.protezione) 1f else 0f, d.coppiaB.toFloat(), d.tipoB.toFloat(), if (d.giri45B) 1f else 0f,
+                d.inizio.toFloat(), d.inizioB.toFloat()).joinToString(","),
         )
         d.scheda?.let { piattaforma.salvaPreferenza("dvsScheda", it.nome) }
     }
@@ -1569,6 +1591,8 @@ class Controllore(
         // salvataggi di prima: il giradischi 2 come l'1
         d.tipoB = v.getOrNull(8)?.toInt()?.coerceIn(0, TIPI_TIMECODE.size - 1) ?: d.tipo
         d.giri45B = v.getOrNull(9)?.let { it > 0.5f } ?: d.giri45
+        d.inizio = v.getOrNull(10)?.toDouble() ?: 0.0
+        d.inizioB = v.getOrNull(11)?.toDouble() ?: 0.0
     }
 
     // ------------------------------------------------------------------ pre-ascolto

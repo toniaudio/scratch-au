@@ -312,16 +312,34 @@ void Deck::render(float* l, float* r, int frame, const float* velocitaTimecode) 
     const float* tc = dvs.load(std::memory_order_relaxed) ? velocitaTimecode : nullptr;
     for (int fatti = 0; fatti < frame; fatti += kMaxBlocco)
         renderBlocco(l + fatti, r + fatti, std::min(kMaxBlocco, frame - fatti), tc ? tc + fatti : nullptr);
+    correzioneDvs_ = 0.0;  // vale solo per il blocco dopo la lettura della posizione
+    if (!tc) agganciatoDvs_ = false;
 }
 
-void Deck::dvsPosizione(double secondi, bool riacquisito, bool dopoSilenzio, bool protezione) {
-    if (traccia_ == nullptr || !dvs.load(std::memory_order_relaxed)) return;
+void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool dopoSilenzio, bool protezione) {
+    if (traccia_ == nullptr || !dvs.load(std::memory_order_relaxed)) {
+        agganciatoDvs_ = false;
+        return;
+    }
     const double sr = traccia_->sampleRate;
-    const double nuova = secondi * sr;
-    const double diff = std::fabs(nuova - pos_);
-    // puntina appoggiata: si va dove dice il vinile; con la protezione i salti mentre suona si ignorano
-    const bool salto = (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && diff > 0.25 * sr);
-    if (salto && diff > 0.02 * sr) salta(nuova);
+    const double vinile = secondi * sr;
+    const double diff = std::fabs(vinile - pos_);
+    const bool nuovo = !agganciatoDvs_ || tracciaDvs_ != traccia_;
+    // puntina appoggiata (o DVS appena acceso, brano appena caricato): si va dove dice il vinile; con la protezione i
+    // salti della puntina mentre suona si ignorano
+    if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && diff > 0.25 * sr))) {
+        if (diff > 0.02 * sr) salta(vinile);
+        scartoDvs_ = 0.0;
+    } else if (nuovo || (riacquisito && dopoSilenzio) || loop_ || salti_ != saltiDvs_ ||
+               std::fabs(vinile + scartoDvs_ - pos_) > 0.25 * sr) {
+        scartoDvs_ = pos_ - vinile;  // hot cue, loop, salto della puntina: si continua a seguire da qui
+    }
+    agganciatoDvs_ = true;
+    tracciaDvs_ = traccia_;
+    saltiDvs_ = salti_;
+    // lo scarto rimasto (deriva dello scratch, lettura a pacchetti) si recupera in ~30 ms, al massimo il 5% di velocità
+    const double limite = 0.05 * base_;
+    correzioneDvs_ = loop_ ? 0.0 : std::clamp((vinile + scartoDvs_ - pos_) / (0.03 * srUscita_), -limite, limite);
 }
 
 void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
@@ -372,7 +390,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         const double velMotore = motore_ ? velNormale : 0.0;
         if (timecode) {
             // DVS: il disco va come il vinile (il pitch del deck non conta: lo dà il giradischi)
-            vel_ = static_cast<double>(timecode[i]) * base_;
+            vel_ = static_cast<double>(timecode[i]) * base_ + correzioneDvs_;
             velDvs_ = vel_ + (velDvs_ - vel_) * coeffDvs_;
         } else if (tocco_) {
             campioniDaUltimoTocco_ += 1.0;

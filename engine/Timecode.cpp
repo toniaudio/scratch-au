@@ -105,9 +105,8 @@ void Timecode::azzeraStato() {
     ampMedia_ = ampQuad_ = 0.0f;
     qualita_ = 0.0f;
     prim_ = sec_ = Incrocio{};
-    livelloBit_ = 0.0f;
-    codice_ = flusso_ = 0;
-    validi_ = 0;
+    for (Lettore& x : lettori_) x = Lettore{};
+    secPicco_ = 0.0f;
     valida_ = false;
     posizione_ = 0.0;
     senzaBit_ = 0;
@@ -172,9 +171,13 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         const float fase = std::atan2(s, p);
         float d = avvolgi(fase - fasePrima_);
         fasePrima_ = fase;
-        const bool fermo = amp < ampRif_ * (0.03f + 0.3f * sens);
-        if (fermo) {
-            d = 0.0f;
+        // L'ampiezza segue la velocità (la puntina dà più segnale se il disco gira più in fretta): sotto la soglia
+        // l'angolo è solo rumore e il disco si tiene fermo. Va bassa (≤ 6,5% del segnale normale): ogni movimento
+        // lento buttato via (i cambi di verso dello scratch) sposterebbe il brano rispetto al vinile.
+        const bool fermo = amp < ampRif_ * (0.005f + 0.06f * sens);
+        if (fermo) d = 0.0f;
+        // puntina alzata o disco fermo per il "dopo silenzio" della modalità assoluta: soglia di prima, più alta
+        if (amp < ampRif_ * (0.03f + 0.3f * sens)) {
             ++silenzio_;
         } else if (silenzio_ > 0) {
             ultimoSilenzio_ = silenzio_;
@@ -234,34 +237,45 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         const float soglia = ampRif_ * 0.1f;
         prim_.processa(p, soglia);
         sec_.processa(s, soglia);
+        if (prim_.scambiato) secPicco_ = std::fabs(s);  // il primario passa per lo zero: il secondario è al massimo
         if (prim_.scambiato || sec_.scambiato) {
             bool avanti = prim_.scambiato ? (prim_.positivo != sec_.positivo) : (prim_.positivo == sec_.positivo);
             if (f.faseInvertita) avanti = !avanti;
             if (avanti != avanti_) {
                 avanti_ = avanti;
-                validi_ = 0;
+                for (Lettore& x : lettori_) x.validi = 0;
             }
         }
         ++senzaBit_;
         if (sec_.scambiato && prim_.positivo == !f.polaritaInvertita) {
+            // Il bit è nell'ampiezza del primario (alta = 1). Due letture: com'è (xwax: confronto con la media dei
+            // picchi) e rispetto al secondario appena passato, che non porta bit. Nello scratch il segnale cresce e
+            // cala con la velocità e la media resta indietro: lì la seconda continua a leggere la posizione.
             const float m = std::fabs(p);
-            const uint32_t bit = m > livelloBit_ ? 1u : 0u;
-            if (avanti_) {
-                codice_ = codiceSuccessivo(codice_, f);
-                flusso_ = (flusso_ >> 1) | (bit << (f.bit - 1));
-            } else {
-                codice_ = codicePrecedente(codice_, f);
-                flusso_ = ((flusso_ << 1) & maschera) | bit;
+            const float valori[2] = {m, secPicco_ > 1e-6f ? m / secPicco_ : 0.0f};
+            int ciclo = -1;
+            bool tuttiPersi = true;
+            for (int j = 0; j < 2; ++j) {
+                Lettore& x = lettori_[j];
+                const uint32_t bit = valori[j] > x.livello ? 1u : 0u;
+                if (avanti_) {
+                    x.codice = codiceSuccessivo(x.codice, f);
+                    x.flusso = (x.flusso >> 1) | (bit << (f.bit - 1));
+                } else {
+                    x.codice = codicePrecedente(x.codice, f);
+                    x.flusso = ((x.flusso << 1) & maschera) | bit;
+                }
+                if (x.codice == x.flusso) {
+                    ++x.validi;
+                } else {
+                    x.codice = x.flusso;
+                    x.validi = 0;
+                }
+                x.livello += (valori[j] - x.livello) / 48.0f;
+                if (x.validi > 0) tuttiPersi = false;
+                if (ciclo < 0 && x.validi > kBitValidi && tabella != nullptr) ciclo = tabella->cerca(x.flusso);
             }
-            if (codice_ == flusso_) {
-                ++validi_;
-            } else {
-                codice_ = flusso_;
-                validi_ = 0;
-            }
-            livelloBit_ += (m - livelloBit_) / 48.0f;
             senzaBit_ = 0;
-            const int ciclo = (validi_ > kBitValidi && tabella != nullptr) ? tabella->cerca(flusso_) : -1;
             if (ciclo >= 0) {
                 if (!valida_) {
                     riacquisito_ = true;
@@ -270,8 +284,9 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
                 }
                 valida_ = true;
                 // all'indietro il bit nuovo entra dal fondo: il codice letto finisce (bit − 1) cicli più avanti
-                posizione_ = (avanti_ ? ciclo : ciclo - (f.bit - 1)) / (f.risoluzione * giri);
-            } else if (validi_ == 0) {
+                posizione_ = (avanti_ ? ciclo : ciclo - (f.bit - 1)) / (f.risoluzione * giri) -
+                             inizio.load(std::memory_order_relaxed);
+            } else if (tuttiPersi) {
                 valida_ = false;
             }
         }

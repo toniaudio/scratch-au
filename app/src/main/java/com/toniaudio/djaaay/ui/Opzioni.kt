@@ -557,6 +557,14 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
                 PulsanteOpzioni("Calibra", acceso = true) { c.dvsCalibra() }
                 PulsanteOpzioni("Azzera", acceso = false) { c.dvsAzzera() }
             }
+            // punto 0 per la modalità assoluta: dove comincia il brano sul disco
+            val inizio = if (dvs.dueInUso && dvs.giradischi == 1) dvs.inizioB else dvs.inizio
+            Spacer(Modifier.height(6.dp))
+            PulsanteOpzioni("Punto 0", acceso = false, larghezza = 164.dp) { c.dvsPuntoZero() }
+            Text(
+                if (inizio != 0.0) "il brano comincia al ${durataDecimi(inizio)} del disco" else "puntina all'inizio del disco, poi tocca",
+                color = Colori.Spento, fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp),
+            )
             if (dvs.calibrato) {
                 Text(
                     if (dvs.invertiti) "calibrato · canali scambiati e corretti" else "calibrato",

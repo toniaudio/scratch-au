@@ -79,9 +79,11 @@ void Motore::leggiTimecode(int t, int n) {
     const int disponibili = ingresso[t].disponibili();
     const int k = ingresso[t].leggi(inL_, inR_, std::min(disponibili, disponibili > 2 * n ? 2 * n : n));
     float* vel = velTc_[t];
+    double fatto = 0.0;  // strada del vinile letta in questo blocco, meno quella data al deck
     if (k > 0) {
         timecode[t].processa(inL_, inR_, k, velIn_);
-        for (int i = 0; i < n; ++i) vel[i] = velIn_[std::min(k - 1, i * k / n)];
+        for (int j = 0; j < k; ++j) fatto += velIn_[j];
+        for (int i = 0; i < n; ++i) fatto -= vel[i] = velIn_[std::min(k - 1, i * k / n)];
         ultimaVel_[t] = velIn_[k - 1];
         senzaIngresso_[t] = 0;
     } else {
@@ -89,14 +91,26 @@ void Motore::leggiTimecode(int t, int n) {
         senzaIngresso_[t] += n;
         if (senzaIngresso_[t] > static_cast<int64_t>(0.05 * sr_)) ultimaVel_[t] = 0.0f;
         std::fill(vel, vel + n, ultimaVel_[t]);
+        fatto = -static_cast<double>(ultimaVel_[t]) * n;
     }
+    // Ingresso e uscita non arrivano sempre a blocchi uguali (pacchetti USB, recupero del ritardo): la velocità
+    // stirata sul blocco d'uscita farebbe al deck più o meno strada del vinile. La differenza si restituisce in ~20 ms
+    // (al massimo 0,1 di velocità), così nello scratch la strada torna sempre uguale.
+    debitoTc_[t] = std::clamp(debitoTc_[t] + fatto, -0.1 * sr_, 0.1 * sr_);
+    const double quota = std::clamp(debitoTc_[t] / std::max(static_cast<double>(n), 0.02 * sr_), -0.1, 0.1);
+    double strada = 0.0;
+    for (int i = 0; i < n; ++i) strada += vel[i] += static_cast<float>(quota);
+    debitoTc_[t] -= quota * n;
     const Timecode& tc = timecode[t];
-    if (k > 0 && dvsAssoluta.load(std::memory_order_relaxed) && tc.posizioneValida()) {
+    if (k > 0 && tc.posizioneValida()) {
+        // il deck deve arrivare dove il vinile è a fine blocco: lo si confronta col vinile meno la strada del blocco
+        // e quella ancora da dare (il debito la restituisce da solo: l'aggancio non deve correggerla due volte)
+        const double inizio = tc.posizioneSecondi() - (strada + debitoTc_[t]) / sr_;
         const bool due = dueGiradischi.load(std::memory_order_relaxed);
         for (int d = 0; d < 2; ++d) {
             if (due && d != t) continue;  // con due giradischi ognuno comanda solo il suo deck
-            deck[d].dvsPosizione(tc.posizioneSecondi(), tc.appenaRiacquisito(), tc.dopoSilenzio(),
-                                 dvsProtezione.load(std::memory_order_relaxed));
+            deck[d].dvsPosizione(inizio, dvsAssoluta.load(std::memory_order_relaxed), tc.appenaRiacquisito(),
+                                 tc.dopoSilenzio(), dvsProtezione.load(std::memory_order_relaxed));
         }
     }
 }

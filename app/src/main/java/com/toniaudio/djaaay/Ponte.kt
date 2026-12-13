@@ -59,6 +59,8 @@ object ParDvs {
     const val AZZERA = 7
     const val TIPO_B = 8    // tipo e giri del giradischi 2 (TIPO e GIRI45 = giradischi 1)
     const val GIRI45_B = 9
+    const val INIZIO = 10   // punto 0 (secondi del disco) del giradischi 1 e del 2
+    const val INIZIO_B = 11
 }
 
 /** Parametri di impostaMixer. */

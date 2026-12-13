@@ -109,9 +109,11 @@ public:
     // Thread audio: scrive `frame` campioni stereo non interleaved in l, r. `velocitaTimecode` (se il DVS è
     // acceso) = velocità del vinile per ogni campione (1 = normale).
     void render(float* l, float* r, int frame, const float* velocitaTimecode = nullptr);
-    // Thread audio, DVS in modalità assoluta: posizione letta dal vinile. Si salta lì quando la puntina viene
-    // appoggiata (`dopoSilenzio`) o, senza protezione, quando la puntina salta.
-    void dvsPosizione(double secondi, bool riacquisito, bool dopoSilenzio, bool protezione);
+    // Thread audio, prima di render: posizione del vinile all'inizio del blocco (secondi). Il deck resta agganciato
+    // al vinile (più uno scarto, che si rifà a ogni hot cue, loop o salto della puntina): niente deriva nello scratch.
+    // In assoluta lo scarto è 0: si salta dove dice il vinile quando il DVS si accende, si carica un brano, la puntina
+    // viene appoggiata (`dopoSilenzio`) o, senza protezione, quando la puntina salta.
+    void dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool dopoSilenzio, bool protezione);
 
 private:
     static constexpr int kMaxBlocco = 256;
@@ -166,6 +168,11 @@ private:
     double rapportoDvs_ = 0.0;  // tempo del vinile (1 = normale), 0 = non in DVS
     double velDvs_ = 0.0;       // velocità del vinile lisciata (~50 ms): il keylock in DVS la usa come riferimento
     double coeffDvs_ = 0.0;
+    double correzioneDvs_ = 0.0;  // aggancio al vinile: frame del brano per frame di uscita, solo per il prossimo render
+    double scartoDvs_ = 0.0;      // posizione del deck − posizione del vinile (frame del brano)
+    bool agganciatoDvs_ = false;
+    uint32_t saltiDvs_ = 0;
+    const Traccia* tracciaDvs_ = nullptr;
     double posVecchia_ = 0.0;   // durante la dissolvenza di un salto
     int sfumaRestanti_ = 0;
     BloccaDC dcL_, dcR_;
