@@ -20,6 +20,7 @@ data class Brano(
     val cartella: String,
     val dimensione: Long,
     val modificato: Long,
+    val archivio: String = "",  // archivio esterno (chiavetta USB…) dove sta il file; "" = memoria del telefono
 ) {
     /** Identifica il file così com'è: se viene modificato l'analisi si rifà. */
     val chiave: String get() = "$id-$dimensione-$modificato"
@@ -156,6 +157,7 @@ class StatoDeck(val indice: Int) {
     var libCerca by mutableStateOf("")
     var libScheda by mutableIntStateOf(0)  // 0 tutti, 1 cartelle, 2 playlist, 3 recenti
     var libCartella by mutableStateOf<String?>(null)
+    var libArchivio by mutableStateOf<String?>(null)  // dentro una chiavetta USB (libCartella = percorso, "" = radice)
     var libSelezione by mutableIntStateOf(0)  // riga scelta col controller MIDI
     val fx = StatoFx()
     var dvs by mutableStateOf(false)  // il deck segue il vinile timecode
@@ -217,11 +219,32 @@ fun braniVisibili(app: StatoApp, deck: StatoDeck): List<Brano> {
         (app.bpmNoti[b.chiave]?.let { "%.0f".format(it).startsWith(filtro) } ?: false)
     return when (deck.libScheda) {
         0 -> app.libreria
-        1 -> deck.libCartella?.let { c -> app.libreria.filter { it.cartella == c } } ?: emptyList()
+        1 -> {
+            val c = deck.libCartella
+            val arch = deck.libArchivio
+            when {
+                c == null -> emptyList()
+                arch == null -> app.libreria.filter { it.archivio.isEmpty() && it.cartella == c }
+                // nella chiavetta la ricerca guarda anche dentro le sottocartelle
+                filtro.isNotEmpty() -> app.libreria.filter { it.archivio == arch && (c.isEmpty() || it.cartella == c || it.cartella.startsWith("$c/")) }
+                else -> app.libreria.filter { it.archivio == arch && it.cartella == c }
+            }
+        }
         3 -> app.recenti.mapNotNull { id -> app.libreria.firstOrNull { it.id == id } }
         else -> emptyList()
     }.filter(::corrisponde)
 }
+
+/** Scheda Cartelle: gli archivi esterni (chiavette USB) presenti, ognuno una voce sola. */
+fun archivi(libreria: List<Brano>): List<String> =
+    libreria.map { it.archivio }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+
+/** Dentro un archivio: le sottocartelle dirette di `percorso` ("" = la radice). */
+fun sottocartelle(libreria: List<Brano>, archivio: String, percorso: String): List<String> =
+    libreria.asSequence().filter { it.archivio == archivio }.mapNotNull { b ->
+        val resto = if (percorso.isEmpty()) b.cartella else b.cartella.takeIf { it.startsWith("$percorso/") }?.substring(percorso.length + 1)
+        resto?.takeIf { it.isNotEmpty() }?.substringBefore('/')
+    }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER).toList()
 
 class StatoCanale {
     var gain by mutableFloatStateOf(0.5f)

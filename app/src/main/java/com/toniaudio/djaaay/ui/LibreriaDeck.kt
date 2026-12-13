@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.sp
 import com.toniaudio.djaaay.Brano
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.StatoApp
+import com.toniaudio.djaaay.archivi
 import com.toniaudio.djaaay.braniVisibili
+import com.toniaudio.djaaay.sottocartelle
 
 /** Libreria aperta da un deck, dentro lo spazio di quel deck: un tocco su un brano lo carica lì. */
 @Composable
@@ -92,7 +94,7 @@ fun LibreriaDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
         }
         Schede(
             listOf("Tutti", "Cartelle", "Playlist", "Recenti"), deck.libScheda,
-            { deck.libScheda = it; deck.libCartella = null; deck.libSelezione = 0 },
+            { deck.libScheda = it; deck.libCartella = null; deck.libArchivio = null; deck.libSelezione = 0 },
             Modifier.padding(horizontal = 7.dp).fillMaxWidth(),
         )
         Spacer(Modifier.height(3.dp))
@@ -106,8 +108,16 @@ fun LibreriaDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                 app.libreria.isEmpty() -> Avviso("Nessun brano trovato sul telefono.\nCopia dei file musicali (mp3, wav, m4a, flac…) nella memoria del telefono.")
                 deck.libScheda == 2 -> Avviso("Le playlist arriveranno in un prossimo aggiornamento.")
                 deck.libScheda == 1 && deck.libCartella == null -> {
-                    val cartelle = app.libreria.groupBy { it.cartella }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                    val cartelle = app.libreria.filter { it.archivio.isEmpty() }.groupBy { it.cartella }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
                     LazyColumn(Modifier.fillMaxSize()) {
+                        // ogni chiavetta USB = una voce sola, dentro si naviga per cartelle
+                        items(archivi(app.libreria)) { arch ->
+                            RigaCartella("USB · $arch", app.libreria.count { it.archivio == arch }) {
+                                deck.libArchivio = arch
+                                deck.libCartella = ""
+                                deck.libSelezione = 0
+                            }
+                        }
                         items(cartelle.keys.toList()) { nome ->
                             RigaCartella(nome.ifEmpty { "Memoria del telefono" }, cartelle[nome]?.size ?: 0) {
                                 deck.libCartella = nome
@@ -119,14 +129,35 @@ fun LibreriaDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                 else -> {
                     val brani = braniVisibili(app, deck)
                     val cartella = deck.libCartella
-                    val sopra = if (deck.libScheda == 1) 1 else 0  // riga "◂ cartella" in cima
+                    val arch = deck.libArchivio
+                    val sotto = if (deck.libScheda == 1 && arch != null && cartella != null && deck.libCerca.isBlank())
+                        sottocartelle(app.libreria, arch, cartella) else emptyList()
+                    val sopra = (if (deck.libScheda == 1) 1 else 0) + sotto.size  // riga "◂ cartella" e sottocartelle in cima
                     // il brano scelto col controller resta visibile
                     LaunchedEffect(deck.libSelezione, brani.size) {
                         if (brani.isNotEmpty()) lista.animateScrollToItem((deck.libSelezione.coerceIn(0, brani.size - 1) + sopra - 3).coerceAtLeast(0))
                     }
                     LazyColumn(Modifier.fillMaxSize(), state = lista) {
                         if (deck.libScheda == 1 && cartella != null) {
-                            item { RigaCartella("◂ ${cartella.ifEmpty { "Memoria del telefono" }}", brani.size) { deck.libCartella = null } }
+                            if (arch == null) {
+                                item { RigaCartella("◂ ${cartella.ifEmpty { "Memoria del telefono" }}", brani.size) { deck.libCartella = null } }
+                            } else {
+                                // indietro di una cartella; dalla radice della chiavetta all'elenco
+                                item {
+                                    RigaCartella("◂ ${if (cartella.isEmpty()) "USB · $arch" else cartella.substringAfterLast('/')}", brani.size) {
+                                        if (cartella.isEmpty()) { deck.libCartella = null; deck.libArchivio = null }
+                                        else deck.libCartella = cartella.substringBeforeLast('/', "")
+                                        deck.libSelezione = 0
+                                    }
+                                }
+                                items(sotto) { nome ->
+                                    val percorso = if (cartella.isEmpty()) nome else "$cartella/$nome"
+                                    RigaCartella(nome, app.libreria.count { it.archivio == arch && (it.cartella == percorso || it.cartella.startsWith("$percorso/")) }) {
+                                        deck.libCartella = percorso
+                                        deck.libSelezione = 0
+                                    }
+                                }
+                            }
                         }
                         itemsIndexed(brani, key = { _, b -> b.id }) { i, b ->
                             RigaBrano(

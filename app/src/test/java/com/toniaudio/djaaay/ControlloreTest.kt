@@ -1113,4 +1113,31 @@ class ControlloreTest {
         assertNull(stato.campionatore.pad[2].brano)
         assertEquals(CmdCampione.TOGLI, ponte.campioni.last().first)
     }
+
+    @Test
+    fun chiavettaUsbUnaCartellaSola() {
+        val app = StatoApp()
+        app.libreria = listOf(
+            branoFinto(1, "Uno", "A", 200),
+            branoFinto(2, "Due", "B", 200, "House").copy(archivio = "SanDisk"),
+            branoFinto(3, "Tre", "C", 200, "House/2024").copy(archivio = "SanDisk"),
+            branoFinto(4, "Quattro", "D", 200, "").copy(archivio = "SanDisk"),
+            branoFinto(5, "Cinque", "E", 200, "Techno").copy(archivio = "SanDisk"),
+        )
+        assertEquals(listOf("SanDisk"), archivi(app.libreria))
+        assertEquals(listOf("House", "Techno"), sottocartelle(app.libreria, "SanDisk", ""))
+        assertEquals(listOf("2024"), sottocartelle(app.libreria, "SanDisk", "House"))
+        assertEquals(emptyList<String>(), sottocartelle(app.libreria, "SanDisk", "House/2024"))
+        val d = app.deck[0]
+        d.libScheda = 1
+        d.libArchivio = "SanDisk"; d.libCartella = ""
+        assertEquals(listOf(4L), braniVisibili(app, d).map { it.id })  // radice: solo i brani lì
+        d.libCartella = "House"
+        assertEquals(listOf(2L), braniVisibili(app, d).map { it.id })
+        d.libCerca = "tre"
+        assertEquals(listOf(3L), braniVisibili(app, d).map { it.id })  // la ricerca entra nelle sottocartelle
+        d.libCerca = ""
+        d.libArchivio = null; d.libCartella = "Music"
+        assertEquals(listOf(1L), braniVisibili(app, d).map { it.id })  // le cartelle del telefono non vedono la chiavetta
+    }
 }

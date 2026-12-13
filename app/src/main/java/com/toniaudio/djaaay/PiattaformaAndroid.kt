@@ -73,6 +73,15 @@ class PiattaformaAndroid(
         val colonnaCartella =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
         colonne += colonnaCartella
+        // Android 10+: in che volume sta il file (chiavetta USB, scheda SD…) e il suo nome per l'utente
+        val conVolumi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        if (conVolumi) colonne += MediaStore.Audio.Media.VOLUME_NAME
+        val nomiVolumi = HashMap<String, String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching {
+            context.getSystemService(android.os.storage.StorageManager::class.java)?.storageVolumes?.forEach { v ->
+                if (!v.isPrimary) v.mediaStoreVolumeName?.let { nomiVolumi[it] = v.getDescription(context) ?: "Archivio USB" }
+            }
+        }
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             colonne.toTypedArray(),
@@ -87,11 +96,15 @@ class PiattaformaAndroid(
             val iDim = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
             val iMod = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
             val iCartella = c.getColumnIndexOrThrow(colonnaCartella)
+            val iVolume = if (conVolumi) c.getColumnIndex(MediaStore.Audio.Media.VOLUME_NAME) else -1
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 val artista = c.getString(iArtista)?.takeUnless { it == "<unknown>" } ?: ""
                 var cartella = c.getString(iCartella) ?: ""
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) cartella = File(cartella).parent ?: ""
+                val volume = if (iVolume >= 0) c.getString(iVolume) ?: "" else ""
+                val archivio = if (volume.isEmpty() || volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) ""
+                    else nomiVolumi[volume] ?: "Archivio USB"
                 brani += Brano(
                     id = id,
                     uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
@@ -101,6 +114,7 @@ class PiattaformaAndroid(
                     cartella = cartella.trimEnd('/'),
                     dimensione = c.getLong(iDim),
                     modificato = c.getLong(iMod),
+                    archivio = archivio,
                 )
             }
         }
