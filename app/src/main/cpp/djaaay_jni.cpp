@@ -935,14 +935,13 @@ JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_dvsErrore(JNIEnv* env
 }
 
 // 0 tipo di timecode, 1 45 giri, 2 assoluta, 3 sensibilità a disco fermo, 4 protezione salto puntina,
-// 5 livello d'ingresso (dB), 6 calibra, 7 azzera (6 e 7: v = giradischi 0/1). Il resto vale per tutti e due.
+// 5 livello d'ingresso (dB), 6 calibra, 7 azzera (6 e 7: v = giradischi 0/1), 8 tipo e 9 45 giri del giradischi 2.
+// 0 e 1 valgono per il giradischi 1, il resto per tutti e due.
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDvs(JNIEnv*, jobject, jint parametro, jfloat v) {
     djaaay::Motore& m = uscita()->motore;
     djaaay::Timecode& scelto = m.timecode[v >= 0.5f ? 1 : 0];
     for (djaaay::Timecode& t : m.timecode) {
         switch (parametro) {
-            case 0: t.impostaTipo(static_cast<int>(v)); break;  // la prima volta costruisce la tabella
-            case 1: t.giri45.store(v >= 0.5f); break;
             case 3: t.sensibilita.store(std::clamp(v, 0.0f, 1.0f)); break;
             case 5: t.guadagnoDb.store(std::clamp(v, -12.0f, 24.0f)); break;
             default: break;
@@ -951,6 +950,10 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDvs(JNIEnv*, jobj
     switch (parametro) {
         case 2: m.dvsAssoluta.store(v >= 0.5f); break;
         case 4: m.dvsProtezione.store(v >= 0.5f); break;
+        case 0: m.timecode[0].impostaTipo(static_cast<int>(v)); break;  // la prima volta costruisce la tabella
+        case 1: m.timecode[0].giri45.store(v >= 0.5f); break;
+        case 8: m.timecode[1].impostaTipo(static_cast<int>(v)); break;
+        case 9: m.timecode[1].giri45.store(v >= 0.5f); break;
         case 6: scelto.chiediCalibra.store(true); break;
         case 7: scelto.chiediAzzera.store(true); break;
         default: break;

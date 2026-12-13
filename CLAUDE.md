@@ -356,7 +356,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Due giradischi DVS** (12/12, richiesta dell'utente): Opzioni › DVS › Ingresso **1–2 · 3–4 · DUE** (`StatoDvs.coppia` 2).
   DUE = un flusso d'ingresso a 4 canali: 1-2 → `Motore::ingresso[0]`/`timecode[0]` → deck A, 3-4 → `[1]` → deck B
   (`Motore::dueGiradischi`); con un giradischi tutti i deck in DVS seguono lo 0 (scelta A / B / tutti e due come prima).
-  Tipo, giri, sensibilità e livello d'ingresso valgono per tutti e due; scope, letture, Calibra/Azzera per il giradischi
+  Sensibilità e livello d'ingresso valgono per tutti e due (tipo e giri per giradischi dal 13/12); scope, letture, Calibra/Azzera per il giradischi
   scelto in alto nella taratura (`StatoDvs.giradischi`, `statoDvs(dest, giradischi)`). Test con segnale sintetico.
   POI (12/12, "capisca da solo quanti ingressi e uscite ha la scheda"): niente più 1–2 · 3–4 · DUE. Android dichiara
   i canali (`canaliDi`: channelCounts o maschere a indice; 0 = non dichiarati → si propongono 4 coppie) e Opzioni › DVS
@@ -490,6 +490,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   intero; lo spegnimento del loop è subito; niente keylock sui pad; la fase non si riallinea se il deck salta; il pad in
   attesa della battuta non si illumina; la griglia dell'EDIT è fissa (niente griglia variabile). Deck che si ferma: il
   tocco in attesa parte subito, il pad che suona tiene la sua velocità; la coda di ripartenza va alla stessa velocità.
+- **Timecode diverso per giradischi** (13/12, richiesta dell'utente: un disco Serato e uno Traktor): con il giradischi 2
+  scelto, Opzioni › DVS mostra Timecode e Giri per ognuno (`StatoDvs.tipoB/giri45B`, ParDvs 8/9 → `timecode[1]`,
+  salvati in v[8]/v[9]; i salvataggi vecchi copiano l'1). Test: assoluta con Serato sull'1 e Traktor sul 2.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

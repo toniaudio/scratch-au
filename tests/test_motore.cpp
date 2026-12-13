@@ -2277,13 +2277,15 @@ static void testTimecode() {
         m.prepara(sr);
         m.dueGiradischi = true;
         m.dvsAssoluta = true;
+        m.timecode[1].impostaTipo(kTraktor);  // giradischi 2 con un disco di un altro tipo
         for (auto& d : m.deck) {
             d.carica(sinusoide(440.0, 300.0, 44100.0));
             d.dvs = true;
         }
         std::vector<float> l1, r1, l2, r2, inter(4 * 256), out(512);
         timecodeSintetico(serato, sr, 1.0, 30000.0, [](double) { return 1.0; }, l1, r1);
-        timecodeSintetico(serato, sr, 1.0, 60000.0, [](double) { return 1.0; }, l2, r2);
+        timecodeSintetico(formatoTimecode(kTraktor), sr, 1.0, 120000.0,  // Traktor 2 kHz: 120000 cicli = 60 s
+                           [](double) { return 1.0; }, l2, r2);
         const size_t z = static_cast<size_t>(0.5 * sr);  // prima mezzo secondo di silenzio: puntine appoggiate dopo
         for (size_t i = 0; i < z + l1.size(); i += 256) {
             const int k = static_cast<int>(std::min<size_t>(256, z + l1.size() - i));
@@ -2300,7 +2302,7 @@ static void testTimecode() {
             m.render(out.data(), k);
         }
         const double a = m.deck[0].posizioneSecondi(), b = m.deck[1].posizioneSecondi();
-        verifica(vicino(a, 31.0, 0.03) && vicino(b, 61.0, 0.03), "dvs due giradischi assoluta: A al 31 s, B al 61 s");
+        verifica(vicino(a, 31.0, 0.03) && vicino(b, 61.0, 0.03), "dvs due giradischi assoluta (Serato + Traktor): A al 31 s, B al 61 s");
         if (!vicino(a, 31.0, 0.03) || !vicino(b, 61.0, 0.03)) std::printf("     A %.3f B %.3f\n", a, b);
     }
 }

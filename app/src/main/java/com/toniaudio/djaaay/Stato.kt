@@ -363,6 +363,8 @@ class StatoDvs {
     var guadagnoDb by mutableFloatStateOf(0f)
     var tipo by mutableIntStateOf(0)
     var giri45 by mutableStateOf(false)
+    var tipoB by mutableIntStateOf(0)  // giradischi 2: può avere un disco di un altro tipo
+    var giri45B by mutableStateOf(false)
     var assoluta by mutableStateOf(false)
     var sensibilita by mutableFloatStateOf(0.45f)
     var protezione by mutableStateOf(true)

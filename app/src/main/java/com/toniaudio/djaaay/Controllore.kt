@@ -1340,15 +1340,17 @@ class Controllore(
         salvaDvs()
     }
 
-    fun dvsTipo(tipo: Int) {
-        stato.dvs.tipo = tipo.coerceIn(0, TIPI_TIMECODE.size - 1)
-        ponte.impostaDvs(ParDvs.TIPO, stato.dvs.tipo.toFloat())
+    /** Tipo di timecode del giradischi 1 (g = 0) o 2 (g = 1). */
+    fun dvsTipo(tipo: Int, g: Int = 0) {
+        val t = tipo.coerceIn(0, TIPI_TIMECODE.size - 1)
+        if (g == 1) stato.dvs.tipoB = t else stato.dvs.tipo = t
+        ponte.impostaDvs(if (g == 1) ParDvs.TIPO_B else ParDvs.TIPO, t.toFloat())
         salvaDvs()
     }
 
-    fun dvsGiri45(acceso: Boolean) {
-        stato.dvs.giri45 = acceso
-        ponte.impostaDvs(ParDvs.GIRI45, if (acceso) 1f else 0f)
+    fun dvsGiri45(acceso: Boolean, g: Int = 0) {
+        if (g == 1) stato.dvs.giri45B = acceso else stato.dvs.giri45 = acceso
+        ponte.impostaDvs(if (g == 1) ParDvs.GIRI45_B else ParDvs.GIRI45, if (acceso) 1f else 0f)
         salvaDvs()
     }
 
@@ -1410,6 +1412,8 @@ class Controllore(
         val dvs = stato.dvs
         ponte.impostaDvs(ParDvs.TIPO, dvs.tipo.toFloat())
         ponte.impostaDvs(ParDvs.GIRI45, if (dvs.giri45) 1f else 0f)
+        ponte.impostaDvs(ParDvs.TIPO_B, dvs.tipoB.toFloat())
+        ponte.impostaDvs(ParDvs.GIRI45_B, if (dvs.giri45B) 1f else 0f)
         ponte.impostaDvs(ParDvs.ASSOLUTA, if (dvs.assoluta) 1f else 0f)
         ponte.impostaDvs(ParDvs.SENSIBILITA, dvs.sensibilita)
         ponte.impostaDvs(ParDvs.PROTEZIONE, if (dvs.protezione) 1f else 0f)
@@ -1421,7 +1425,7 @@ class Controllore(
         piattaforma.salvaPreferenza(
             "dvs",
             listOf(d.coppia.toFloat(), d.guadagnoDb, d.tipo.toFloat(), if (d.giri45) 1f else 0f, if (d.assoluta) 1f else 0f,
-                d.sensibilita, if (d.protezione) 1f else 0f, d.coppiaB.toFloat()).joinToString(","),
+                d.sensibilita, if (d.protezione) 1f else 0f, d.coppiaB.toFloat(), d.tipoB.toFloat(), if (d.giri45B) 1f else 0f).joinToString(","),
         )
         d.scheda?.let { piattaforma.salvaPreferenza("dvsScheda", it.nome) }
     }
@@ -1446,6 +1450,9 @@ class Controllore(
         d.assoluta = v[4] > 0.5f
         d.sensibilita = v[5]
         d.protezione = v[6] > 0.5f
+        // salvataggi di prima: il giradischi 2 come l'1
+        d.tipoB = v.getOrNull(8)?.toInt()?.coerceIn(0, TIPI_TIMECODE.size - 1) ?: d.tipo
+        d.giri45B = v.getOrNull(9)?.let { it > 0.5f } ?: d.giri45
     }
 
     // ------------------------------------------------------------------ pre-ascolto

@@ -1141,4 +1141,23 @@ class ControlloreTest {
         d.libArchivio = null; d.libCartella = "Music"
         assertEquals(listOf(1L), braniVisibili(app, d).map { it.id })  // le cartelle del telefono non vedono la chiavetta
     }
+
+    @Test
+    fun timecodeDiversoPerGiradischi() {
+        c.dvsTipo(0)
+        c.dvsTipo(1, 1)
+        c.dvsGiri45(true, 1)
+        assertEquals(0f, ponte.dvs[ParDvs.TIPO])
+        assertEquals(1f, ponte.dvs[ParDvs.TIPO_B])
+        assertEquals(1f, ponte.dvs[ParDvs.GIRI45_B])
+        assertEquals(0, stato.dvs.tipo)
+        assertEquals(1, stato.dvs.tipoB)
+        assertFalse(stato.dvs.giri45)
+        // salvato e riletto
+        val altro = StatoApp()
+        Controllore(altro, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(1, altro.dvs.tipoB)
+        assertTrue(altro.dvs.giri45B)
+        assertEquals(0, altro.dvs.tipo)
+    }
 }

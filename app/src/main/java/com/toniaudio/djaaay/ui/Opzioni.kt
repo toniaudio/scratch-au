@@ -478,8 +478,14 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
                 Text("%+d dB".format(dvs.guadagnoDb.roundToInt()), color = Colori.Testo, fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace, modifier = Modifier.width(52.dp).padding(start = 6.dp))
             }
-            RigaScelta("Tipo di timecode", TIPI_TIMECODE, dvs.tipo, larghezzaVoce = 88.dp) { c.dvsTipo(it) }
-            RigaScelta("Giri", listOf("33⅓", "45"), if (dvs.giri45) 1 else 0) { c.dvsGiri45(it == 1) }
+            // con il giradischi 2 ognuno ha il suo disco (es. Serato sull'1, Traktor sul 2)
+            val due = dvs.coppiaB >= 0
+            RigaScelta(if (due) "Timecode · giradischi 1" else "Tipo di timecode", TIPI_TIMECODE, dvs.tipo, larghezzaVoce = 88.dp) { c.dvsTipo(it) }
+            RigaScelta(if (due) "Giri · giradischi 1" else "Giri", listOf("33⅓", "45"), if (dvs.giri45) 1 else 0) { c.dvsGiri45(it == 1) }
+            if (due) {
+                RigaScelta("Timecode · giradischi 2", TIPI_TIMECODE, dvs.tipoB, larghezzaVoce = 88.dp) { c.dvsTipo(it, 1) }
+                RigaScelta("Giri · giradischi 2", listOf("33⅓", "45"), if (dvs.giri45B) 1 else 0) { c.dvsGiri45(it == 1, 1) }
+            }
             Titolo("COME SEGUE IL VINILE")
             Riga("Modalità", "assoluta = posizione del vinile; relativa = solo velocità") {
                 Schede(listOf("Assoluta", "Relativa"), if (dvs.assoluta) 0 else 1, { c.dvsAssoluta(it == 0) }, Modifier.width(140.dp), 10.sp)

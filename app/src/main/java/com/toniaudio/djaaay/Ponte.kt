@@ -57,6 +57,8 @@ object ParDvs {
     const val GUADAGNO = 5
     const val CALIBRA = 6
     const val AZZERA = 7
+    const val TIPO_B = 8    // tipo e giri del giradischi 2 (TIPO e GIRI45 = giradischi 1)
+    const val GIRI45_B = 9
 }
 
 /** Parametri di impostaMixer. */
