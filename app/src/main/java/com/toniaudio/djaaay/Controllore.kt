@@ -691,19 +691,20 @@ class Controllore(
     }
 
     // ------------------------------------------------------------------ libreria
-    fun apriLibreria(d: Int) {
-        stato.vista = 0  // telefono: la libreria si apre nella vista dei deck
-        val deck = stato.deck[d]
-        deck.libreriaAperta = !deck.libreriaAperta
-        if (deck.libreriaAperta) {
+    /** Apre o chiude la libreria (una sola per i due deck; aperta dalla barra o dal MIDI è per i deck, non per un pad). */
+    fun apriLibreria() {
+        stato.campionatore.scegliPer = null
+        stato.libreriaAperta = !stato.libreriaAperta
+        if (stato.libreriaAperta) {
             if (!piattaforma.haPermessoLibreria()) piattaforma.chiediPermessoLibreria() else aggiornaLibreria()
         }
     }
 
     fun chiediPermessoLibreria() = piattaforma.chiediPermessoLibreria()
 
-    fun chiudiLibreria(d: Int) {
-        stato.deck[d].libreriaAperta = false
+    fun chiudiLibreria() {
+        stato.libreriaAperta = false
+        stato.campionatore.scegliPer = null
     }
 
     /** Dopo il permesso, o a ogni apertura: rilegge i brani del telefono. */
@@ -721,7 +722,7 @@ class Controllore(
         if (deck.inPlay) return mostra("Il deck ${deck.lettera} sta suonando: fermalo prima di caricare un altro brano")
         caricamenti[d]?.cancel()
         playInAttesa[d] = false
-        deck.libreriaAperta = false
+        stato.libreriaAperta = false
         deck.caricamento = 0f
         caricamenti[d] = scope.launch {
             var nelDeck = false
@@ -776,18 +777,23 @@ class Controllore(
     }
 
     // ------------------------------------------------------------------ libreria col controller
-    /** Sposta la riga scelta della libreria del deck (la apre se è chiusa). */
-    fun libreriaSposta(d: Int, passi: Int) {
-        val deck = stato.deck[d]
-        if (!deck.libreriaAperta) apriLibreria(d)
-        val n = braniVisibili(stato, deck).size
-        if (n > 0) deck.libSelezione = (deck.libSelezione + passi).coerceIn(0, n - 1)
+    /** Sposta la riga scelta della libreria (la apre se è chiusa). */
+    fun libreriaSposta(passi: Int) {
+        if (!stato.libreriaAperta) apriLibreria()
+        val n = braniVisibili(stato).size
+        if (n > 0) stato.libSelezione = (stato.libSelezione + passi).coerceIn(0, n - 1)
     }
 
+    /** Il brano scelto va nel deck `d` (o nel pad che aspetta un suono); a libreria chiusa la apre. */
     fun libreriaCarica(d: Int) {
-        val deck = stato.deck[d]
-        if (!deck.libreriaAperta) return apriLibreria(d)
-        braniVisibili(stato, deck).getOrNull(deck.libSelezione)?.let { caricaBrano(d, it) }
+        if (!stato.libreriaAperta) return apriLibreria()
+        val brano = braniVisibili(stato).getOrNull(stato.libSelezione) ?: return
+        val pad = stato.campionatore.scegliPer
+        when {
+            pad != null -> caricaCampione(pad, brano)
+            d == 1 && stato.opzioni.unDeck -> Unit  // in One Deck il deck B non c'è
+            else -> caricaBrano(d, brano)
+        }
     }
 
     // ------------------------------------------------------------------ MIDI
@@ -906,7 +912,7 @@ class Controllore(
             AzioneMidi.FX_HOLD -> deck.fx.hold
             in AZIONI_PAD_FX -> deck.fx.accesi[AZIONI_PAD_FX.indexOf(a.azione)]
             AzioneMidi.CUFFIA -> stato.mixer.canale[a.deck].cuffia
-            AzioneMidi.LIB_APRI -> deck.libreriaAperta
+            AzioneMidi.LIB_APRI -> stato.libreriaAperta
             else -> null
         }
     }
@@ -980,8 +986,6 @@ class Controllore(
     /** Passi di una manopola infinita (valori relativi, la codifica si decide dal primo valore). */
     private fun passiRelativi(s: SorgenteMidi, valore: Int) = passiJog(valore, jogCentrato.getOrPut(s) { valore in 56..72 })
 
-    /** Deck con la libreria aperta (A se nessuna o tutte e due). */
-    private fun deckLibreria() = if (!stato.deck[0].libreriaAperta && stato.deck[1].libreriaAperta) 1 else 0
 
     private fun esegui(a: Assegnazione, valore: Int, prima: Int?) {
         val d = a.deck
@@ -1036,7 +1040,7 @@ class Controllore(
                 val pad = AZIONI_CAMPIONE.indexOf(a.azione)
                 if (pressione) padCampione(pad) else if (!premuto && eraPremuto) padCampioneRilascia(pad)
             }
-            AzioneMidi.LIB_SCORRI -> passi().let { if (it != 0) libreriaSposta(d, if (it > 0) 1 else -1) }
+            AzioneMidi.LIB_SCORRI -> passi().let { if (it != 0) libreriaSposta(if (it > 0) 1 else -1) }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
             AzioneMidi.JOG -> jog(d, a, valore)
             AzioneMidi.SHIFT -> Unit  // in midi(): vale per il suo controller
@@ -1052,7 +1056,6 @@ class Controllore(
             } else {
                 passi().let { if (it != 0) fxTipo(d, (stato.deck[d].fx.tipo + (if (it > 0) 1 else -1) + EFFETTI.size) % EFFETTI.size) }
             }
-            AzioneMidi.LIB_NAVIGA -> passi().let { if (it != 0) libreriaSposta(deckLibreria(), if (it > 0) 1 else -1) }
             AzioneMidi.JOG_TOCCO -> {
                 jogToccato[d] = premuto
                 if (!premuto && jogScratch[d]) {
@@ -1078,14 +1081,13 @@ class Controllore(
                 in AZIONI_CANCELLA_CUE -> cancellaHotCue(d, AZIONI_CANCELLA_CUE.indexOf(a.azione))
                 AzioneMidi.PITCH_GIU -> impostaPitch(d, stato.deck[d].pitch - 0.001f)
                 AzioneMidi.PITCH_SU -> impostaPitch(d, stato.deck[d].pitch + 0.001f)
-                AzioneMidi.LIB_CARICA_APERTA -> libreriaCarica(deckLibreria())
                 AzioneMidi.LOOP -> loopTocco(d)
                 AzioneMidi.LOOP_MEZZO -> loopLunghezza(d, -1)
                 AzioneMidi.LOOP_DOPPIO -> loopLunghezza(d, +1)
                 AzioneMidi.FX_HOLD -> fxHoldMidi(d)
-                AzioneMidi.LIB_APRI -> apriLibreria(d)
-                AzioneMidi.LIB_SU -> libreriaSposta(d, -1)
-                AzioneMidi.LIB_GIU -> libreriaSposta(d, +1)
+                AzioneMidi.LIB_APRI -> apriLibreria()
+                AzioneMidi.LIB_SU -> libreriaSposta(-1)
+                AzioneMidi.LIB_GIU -> libreriaSposta(+1)
                 AzioneMidi.LIB_CARICA -> libreriaCarica(d)
                 AzioneMidi.CUFFIA -> cuffia(d)
                 else -> Unit
@@ -1190,7 +1192,7 @@ class Controllore(
                 val k = SorgenteMidi.daCodice(codice) ?: continue
                 val azione = resto.substringBefore(',')
                 val vecchio = AZIONI_VECCHIE[azione]?.second ?: when (azione) {
-                    "FX_SCELTA", "LOOP_MANOPOLA", "LIB_NAVIGA" -> TipoControllo.ENCODER  // prima erano solo encoder
+                    "FX_SCELTA", "LOOP_MANOPOLA" -> TipoControllo.ENCODER  // prima erano solo encoder
                     else -> null
                 }
                 if (vecchio != null && (vecchioFormato || azione in AZIONI_VECCHIE)) tipi.getOrPut(k) { vecchio }
@@ -1207,7 +1209,9 @@ class Controllore(
         val parti = resto.split(',').takeIf { it.size in 2..3 } ?: return@mapNotNull null
         val sorgente = SorgenteMidi.daCodice(codice) ?: return@mapNotNull null
         val azione = AzioneMidi.entries.firstOrNull { it.name == parti[0] } ?: AZIONI_VECCHIE[parti[0]]?.first ?: return@mapNotNull null
-        Assegnazione(sorgente, azione, parti[1].toIntOrNull()?.coerceIn(0, 1) ?: 0, parti.getOrNull(2) == "S")
+        // i comandi comuni (es. la libreria, prima per deck) valgono col deck 0
+        val deck = if (azione.perDeck) parti[1].toIntOrNull()?.coerceIn(0, 1) ?: 0 else 0
+        Assegnazione(sorgente, azione, deck, parti.getOrNull(2) == "S")
     }.distinct()
 
     private fun salvaMidi() = piattaforma.salvaPreferenza("midi", testoAssegnazioni(stato.midi.assegnazioni))
@@ -1688,7 +1692,6 @@ class Controllore(
             val b = stato.deck[1]
             if (b.inPlay) ponte.comando(1, Cmd.PLAY, 0.0)
             if (b.dvs) dvs(1)
-            b.libreriaAperta = false
         } else {
             stato.campionatore.scegliPer = null
             stato.campionatore.menu = null
@@ -1731,16 +1734,11 @@ class Controllore(
         camp.menu = null
         camp.edit = null
         camp.scegliPer = i
-        if (!stato.opzioni.unDeck) {  // la libreria del pad è nel pannello del campionatore: si mostra
-            stato.vista = 4
-            stato.mixer.tab = 2
-        }
+        stato.libreriaAperta = true  // la stessa finestra della libreria, per il pad
         if (!piattaforma.haPermessoLibreria()) piattaforma.chiediPermessoLibreria() else aggiornaLibreria()
     }
 
-    fun chiudiSceltaCampione() {
-        stato.campionatore.scegliPer = null
-    }
+    fun chiudiSceltaCampione() = chiudiLibreria()
 
     fun campioneModo(i: Int, modo: Int) {
         val pad = stato.campionatore.pad[i]
@@ -1819,6 +1817,7 @@ class Controllore(
     fun caricaCampione(i: Int, brano: Brano) {
         val pad = stato.campionatore.pad[i]
         stato.campionatore.scegliPer = null
+        stato.libreriaAperta = false
         pad.caricamento = 0f
         scope.launch {
             try {

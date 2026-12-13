@@ -90,7 +90,6 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
             }
             if (d == 0) ColonnaPitch(app, d, c)
         }
-        if (deck.libreriaAperta) LibreriaDeck(app, d, c, Modifier.fillMaxSize())
     }
 }
 

@@ -118,10 +118,10 @@ private fun InfoDeck(app: StatoApp, deck: StatoDeck, c: Controllore, modifier: M
                 Box(
                     Modifier
                         .size(width = if (telefono) 42.dp else 30.dp, height = if (telefono) 32.dp else 26.dp)
-                        .background(if (deck.libreriaAperta) Colori.Neutro else Colori.Pannello2, RoundedCornerShape(7.dp))
-                        .pointerInput(Unit) { detectTapGestures { c.apriLibreria(deck.indice) } },
+                        .background(if (app.libreriaAperta) Colori.Neutro else Colori.Pannello2, RoundedCornerShape(7.dp))
+                        .pointerInput(Unit) { detectTapGestures { c.apriLibreria() } },
                     contentAlignment = Alignment.Center,
-                ) { IconaLibreria(if (deck.libreriaAperta) Colori.Sfondo else Colori.Testo, if (telefono) 19.dp else 15.dp) }
+                ) { IconaLibreria(if (app.libreriaAperta) Colori.Sfondo else Colori.Testo, if (telefono) 19.dp else 15.dp) }
             }
         }
         val lettera = @Composable {

@@ -154,12 +154,6 @@ class StatoDeck(val indice: Int) {
     var loopBattuta by mutableDoubleStateOf(0.0)  // battuta (della griglia) dove parte il loop
     var loopIndice by mutableIntStateOf(7)  // 4 battute
     var tabPad by mutableIntStateOf(0)  // 0 hot cue, 1 loop, 2 griglia
-    var libreriaAperta by mutableStateOf(false)
-    var libCerca by mutableStateOf("")
-    var libScheda by mutableIntStateOf(0)  // 0 tutti, 1 cartelle, 2 playlist, 3 recenti
-    var libCartella by mutableStateOf<String?>(null)
-    var libArchivio by mutableStateOf<String?>(null)  // dentro una chiavetta USB (libCartella = percorso, "" = radice)
-    var libSelezione by mutableIntStateOf(0)  // riga scelta col controller MIDI
     val fx = StatoFx()
     var dvs by mutableStateOf(false)  // il deck segue il vinile timecode
 
@@ -213,8 +207,9 @@ class StatoDeck(val indice: Int) {
     val bpmMostrati: Double get() = bpm * (1.0 + pitch)
 }
 
-/** I brani che la libreria del deck mostra adesso (scheda, cartella e ricerca); vuota per l'elenco delle cartelle. */
-fun braniVisibili(app: StatoApp, deck: StatoDeck): List<Brano> {
+/** I brani che la libreria mostra adesso (scheda, cartella e ricerca); vuota per l'elenco delle cartelle. */
+fun braniVisibili(app: StatoApp): List<Brano> {
+    val deck = app
     val filtro = deck.libCerca.trim()
     fun corrisponde(b: Brano) = filtro.isEmpty() || b.titolo.contains(filtro, true) || b.artista.contains(filtro, true) ||
         (app.bpmNoti[b.chiave]?.let { "%.0f".format(it).startsWith(filtro) } ?: false)
@@ -390,6 +385,13 @@ class StatoDvs {
 }
 
 class StatoApp {
+    // libreria unica per i due deck (finestra sotto le waveform; il brano va nel deck col tasto A / B)
+    var libreriaAperta by mutableStateOf(false)
+    var libCerca by mutableStateOf("")
+    var libScheda by mutableIntStateOf(0)  // 0 tutti, 1 cartelle, 2 playlist, 3 recenti
+    var libCartella by mutableStateOf<String?>(null)
+    var libArchivio by mutableStateOf<String?>(null)  // dentro una chiavetta USB (libCartella = percorso, "" = radice)
+    var libSelezione by mutableIntStateOf(0)  // riga scelta col controller MIDI
     var vista by mutableIntStateOf(0)  // telefono: 0 DECK, 1 MIXER, 2 PAD, 3 FX, 4 SAMPLER (non in One Deck)
     val campionatore = StatoCampionatore()
     var cuffieAttive by mutableStateOf(false)  // uscita aperta a 4 canali sulla scheda

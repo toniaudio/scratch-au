@@ -701,13 +701,13 @@ class ControlloreTest {
         piattaforma.brani = (1..5).map { branoFinto(it.toLong(), "Brano $it", "", 200) }
         c.learnScegli(AzioneMidi.LIB_SCORRI, 0)
         cc(0, 30, 1)  // assegnata
-        c.apriLibreria(0)
-        val partenza = stato.deck[0].libSelezione
+        c.apriLibreria()
+        val partenza = stato.libSelezione
         cc(0, 30, 1)  // stesso valore ripetuto: è un encoder, avanti di una riga
         cc(0, 30, 1)
-        assertEquals(partenza + 2, stato.deck[0].libSelezione)
+        assertEquals(partenza + 2, stato.libSelezione)
         cc(0, 30, 127)  // indietro
-        assertEquals(partenza + 1, stato.deck[0].libSelezione)
+        assertEquals(partenza + 1, stato.libSelezione)
     }
 
     @Test
@@ -721,13 +721,31 @@ class ControlloreTest {
     @Test
     fun libreriaColController() {
         piattaforma.brani = (1..5).map { branoFinto(it.toLong(), "Brano $it", "", 200) }  // letti all'apertura
-        c.libreriaSposta(1, 2)
-        assertTrue(stato.deck[1].libreriaAperta)
-        assertEquals(2, stato.deck[1].libSelezione)
-        c.libreriaSposta(1, 10)
-        assertEquals(4, stato.deck[1].libSelezione)
+        c.libreriaSposta(2)
+        assertTrue(stato.libreriaAperta)
+        assertEquals(2, stato.libSelezione)
+        c.libreriaSposta(10)
+        assertEquals(4, stato.libSelezione)
         c.libreriaCarica(1)
         assertEquals("Brano 5", stato.deck[1].brano?.titolo)
+        assertFalse(stato.libreriaAperta)  // caricando si chiude
+        // la stessa libreria per l'altro deck: il brano scelto resta quello
+        c.libreriaCarica(0)  // chiusa: la apre
+        assertTrue(stato.libreriaAperta)
+        c.libreriaCarica(0)
+        assertEquals("Brano 5", stato.deck[0].brano?.titolo)
+        // aperta da un pad vuoto: il brano va nel pad, non nel deck
+        c.apriSceltaCampione(2)
+        assertTrue(stato.libreriaAperta)
+        c.libreriaSposta(-4)
+        c.libreriaCarica(0)
+        assertEquals("Brano 1", stato.campionatore.pad[2].brano?.titolo)
+        assertEquals("Brano 5", stato.deck[0].brano?.titolo)
+        // aprirla dalla barra (o dal MIDI) toglie la scelta del pad
+        c.apriSceltaCampione(3)
+        c.apriLibreria()
+        c.apriLibreria()
+        assertNull(stato.campionatore.scegliPer)
     }
 
     @Test
@@ -994,10 +1012,9 @@ class ControlloreTest {
         assertEquals(0f, ponte.mixer[ParMixer.CAMPIONATORE_SU_B to 0])  // modalità normale: al master
         c.volumeCampionatore(0.6f)
         assertEquals(0.6f, ponte.mixer[ParMixer.VOLUME_CAMPIONATORE to 0])
-        // pad vuoto dal MIDI: si apre la vista SAMPLER (telefono) / la scheda SAMPLER (tablet) con la libreria
+        // pad vuoto dal MIDI: si apre la libreria (la stessa dei deck) per quel pad
         c.padCampione(0)
-        assertEquals(4, stato.vista)
-        assertEquals(2, stato.mixer.tab)
+        assertTrue(stato.libreriaAperta)
         assertEquals(0, stato.campionatore.scegliPer)
         c.chiudiSceltaCampione()
         // One Deck: sul canale B, e la vista SAMPLER non c'è più
@@ -1116,17 +1133,17 @@ class ControlloreTest {
         assertEquals(listOf("House", "Techno"), sottocartelle(app.libreria, "SanDisk", ""))
         assertEquals(listOf("2024"), sottocartelle(app.libreria, "SanDisk", "House"))
         assertEquals(emptyList<String>(), sottocartelle(app.libreria, "SanDisk", "House/2024"))
-        val d = app.deck[0]
+        val d = app
         d.libScheda = 1
         d.libArchivio = "SanDisk"; d.libCartella = ""
-        assertEquals(listOf(4L), braniVisibili(app, d).map { it.id })  // radice: solo i brani lì
+        assertEquals(listOf(4L), braniVisibili(app).map { it.id })  // radice: solo i brani lì
         d.libCartella = "House"
-        assertEquals(listOf(2L), braniVisibili(app, d).map { it.id })
+        assertEquals(listOf(2L), braniVisibili(app).map { it.id })
         d.libCerca = "tre"
-        assertEquals(listOf(3L), braniVisibili(app, d).map { it.id })  // la ricerca entra nelle sottocartelle
+        assertEquals(listOf(3L), braniVisibili(app).map { it.id })  // la ricerca entra nelle sottocartelle
         d.libCerca = ""
         d.libArchivio = null; d.libCartella = "Music"
-        assertEquals(listOf(1L), braniVisibili(app, d).map { it.id })  // le cartelle del telefono non vedono la chiavetta
+        assertEquals(listOf(1L), braniVisibili(app).map { it.id })  // le cartelle del telefono non vedono la chiavetta
     }
 
     @Test
@@ -1315,5 +1332,24 @@ class ControlloreTest {
         assertEquals(TipoControllo.ENCODER, s.midi.tipi[SorgenteMidi(false, 0, 5)])
         assertEquals(TipoControllo.TASTO, s.midi.tipi[SorgenteMidi(true, 0, 7)])
         assertEquals(TipoControllo.ENCODER, s.midi.tipi[SorgenteMidi(false, 0, 9)])
+    }
+
+    @Test
+    fun libreriaComuneNelleAssegnazioniVecchie() {
+        val p = PiattaformaFinta()
+        p.preferenze["midi"] = "C0.3=LIB_NAVIGA,0;N0.4=LIB_CARICA_APERTA,0;N0.6=LIB_APRI,1;C0.8=LIB_SCORRI,1;N0.9=LIB_CARICA,1"
+        val s = StatoApp()
+        Controllore(s, PonteFinto(), p, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(
+            setOf(
+                Assegnazione(SorgenteMidi(false, 0, 3), AzioneMidi.LIB_SCORRI, 0),
+                Assegnazione(SorgenteMidi(true, 0, 4), AzioneMidi.LIB_CARICA, 0),
+                Assegnazione(SorgenteMidi(true, 0, 6), AzioneMidi.LIB_APRI, 0),
+                Assegnazione(SorgenteMidi(false, 0, 8), AzioneMidi.LIB_SCORRI, 0),
+                Assegnazione(SorgenteMidi(true, 0, 9), AzioneMidi.LIB_CARICA, 1),
+            ),
+            s.midi.assegnazioni.toSet(),
+        )
+        assertEquals(TipoControllo.ENCODER, s.midi.tipi[SorgenteMidi(false, 0, 3)])
     }
 }

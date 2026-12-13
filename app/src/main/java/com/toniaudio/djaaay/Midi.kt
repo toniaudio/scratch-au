@@ -65,13 +65,11 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     FX_PARAM1("FX scelto · knob 2", true, true),
     FX_PARAM2("FX scelto · damp (reverb) / al contrario (roll)", true, true),
     FX_TEMPO("FX scelto · barra (non usata)", true, true),
-    LIB_APRI("Libreria apri/chiudi", true, false),
-    LIB_SU("Libreria su", true, false),
-    LIB_GIU("Libreria giù", true, false),
-    LIB_SCORRI("Libreria scorri (manopola)", true, true),
-    LIB_CARICA("Libreria carica", true, false),
-    LIB_NAVIGA("Libreria aperta: scorri", false, true),
-    LIB_CARICA_APERTA("Libreria aperta: carica", false, false),
+    LIB_APRI("Libreria apri/chiudi", false, false),
+    LIB_SU("Libreria su", false, false),
+    LIB_GIU("Libreria giù", false, false),
+    LIB_SCORRI("Libreria scorri", false, true),
+    LIB_CARICA("Libreria carica nel deck", true, false),
     CUFFIA("Cuffia (pre-ascolto)", true, false),
     MIX_CUFFIE("Cuffie CUE/MASTER", false, true),
     VOLUME_CUFFIE("Volume cuffie", false, true),
@@ -140,6 +138,9 @@ enum class TipoControllo(val nome: String) { TASTO("tasto"), MANOPOLA("manopola 
 val AZIONI_VECCHIE = mapOf(
     "CROSSFADER_MANOPOLA" to (AzioneMidi.CROSSFADER to TipoControllo.ENCODER),
     "FX_SUCCESSIVO" to (AzioneMidi.FX_SCELTA to TipoControllo.TASTO),
+    // libreria unica (13/12): "scorri la libreria aperta" = scorri, "carica nella libreria aperta" = carica nel deck A
+    "LIB_NAVIGA" to (AzioneMidi.LIB_SCORRI to TipoControllo.ENCODER),
+    "LIB_CARICA_APERTA" to (AzioneMidi.LIB_CARICA to TipoControllo.TASTO),
 )
 
 /**
@@ -225,11 +226,13 @@ val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
             AzioneMidi.FX_ROLL, AzioneMidi.FX_ROLL_1, AzioneMidi.FX_ROLL_2,
             AzioneMidi.FX_HOLD,
             AzioneMidi.VOLUME, AzioneMidi.GAIN, AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI,
-            AzioneMidi.FILTRO, AzioneMidi.CUFFIA,
-            AzioneMidi.LIB_APRI, AzioneMidi.LIB_SCORRI, AzioneMidi.LIB_SU, AzioneMidi.LIB_GIU, AzioneMidi.LIB_CARICA,
+            AzioneMidi.FILTRO, AzioneMidi.CUFFIA, AzioneMidi.LIB_CARICA,
         )) add(a to d)
     }
-    for (a in listOf(AzioneMidi.CROSSFADER, AzioneMidi.CURVA, AzioneMidi.MASTER, AzioneMidi.MIX_CUFFIE, AzioneMidi.VOLUME_CUFFIE))
+    for (a in listOf(
+        AzioneMidi.CROSSFADER, AzioneMidi.CURVA, AzioneMidi.MASTER, AzioneMidi.MIX_CUFFIE, AzioneMidi.VOLUME_CUFFIE,
+        AzioneMidi.LIB_APRI, AzioneMidi.LIB_SCORRI, AzioneMidi.LIB_SU, AzioneMidi.LIB_GIU,
+    ))
         add(a to 0)
 }
 
@@ -311,8 +314,6 @@ fun nomeBreve(a: AzioneMidi): String = when (a) {
     AzioneMidi.FX_ROLL -> "Dub Roll · tasto"
     AzioneMidi.FX_PARAM2 -> "FX scelto · damp / al contrario"
     AzioneMidi.FX_TEMPO -> "FX scelto · barra"
-    AzioneMidi.LIB_NAVIGA -> "Libreria aperta · scorri"
-    AzioneMidi.LIB_CARICA_APERTA -> "Libreria aperta · carica"
     else -> a.nome.substringBefore(" (")
 }
 
@@ -368,13 +369,11 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.FX_PARAM1 -> "Manopola: knob 2 dell'effetto scelto (comando di prima, vale ancora)."
     AzioneMidi.FX_PARAM2 -> "Manopola: damp del Reverb, o roll al contrario."
     AzioneMidi.FX_TEMPO -> "Comando di prima: ora non fa niente."
-    AzioneMidi.LIB_APRI -> "Tasto: apre o chiude la libreria del deck."
+    AzioneMidi.LIB_APRI -> "Tasto: apre o chiude la libreria (una sola per i due deck)."
     AzioneMidi.LIB_SU -> "Tasto: brano sopra nella libreria."
     AzioneMidi.LIB_GIU -> "Tasto: brano sotto nella libreria."
-    AzioneMidi.LIB_SCORRI -> "Scorre i brani della libreria del deck (manopola o encoder)."
-    AzioneMidi.LIB_CARICA -> "Tasto: carica nel deck il brano scelto nella libreria."
-    AzioneMidi.LIB_NAVIGA -> "Scorre la libreria aperta, di qualsiasi deck (manopola o encoder)."
-    AzioneMidi.LIB_CARICA_APERTA -> "Tasto: carica il brano scelto nel deck della libreria aperta."
+    AzioneMidi.LIB_SCORRI -> "Scorre i brani della libreria (manopola, encoder o tasto = avanti)."
+    AzioneMidi.LIB_CARICA -> "Tasto: carica il brano scelto in questo deck (o nel pad che aspetta un suono); a libreria chiusa la apre."
     AzioneMidi.CUFFIA -> "Tasto: ascolti il canale in cuffia (pre-ascolto, serve una scheda a 4 uscite)."
     AzioneMidi.MIX_CUFFIE -> "Manopola: in cuffia più canali in pre-ascolto (sinistra) o più master (destra)."
     AzioneMidi.VOLUME_CUFFIE -> "Volume delle cuffie."

@@ -86,9 +86,12 @@ class SchermateTest {
         c.fxTrackpadGiu(0, 1, 0.5f, 0.6f)  // DUB DELAY sul deck A, dito appoggiato
     }
 
-    @Test fun libreriaDeckA() = foto("2-libreria-deck-a") { s, _ -> s.deck[0].libreriaAperta = true }
+    @Test fun libreria() = foto("2-libreria") { s, _ -> s.libreriaAperta = true }
 
-    @Test fun libreriaCartelleDeckB() = foto("3-libreria-deck-b") { s, _ -> s.deck[1].libreriaAperta = true; s.deck[1].inPlay = false }
+    @Test fun libreriaCartelle() = foto("3-libreria-cartelle") { s, _ -> s.libreriaAperta = true; s.libScheda = 1; s.deck[1].inPlay = false }
+
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun libreriaTablet() = foto("2t-libreria-tablet") { s, _ -> s.libreriaAperta = true }
 
     @Test fun opzioni() = foto("4-opzioni") { s, _ -> s.opzioniAperte = true }
 

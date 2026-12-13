@@ -82,15 +82,19 @@ private fun Corpo(app: StatoApp, c: Controllore, telefono: Boolean) {
                     drawLine(Color.White, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 2.dp.toPx())
                 }
             }
-            if (telefono) {
-                CorpoTelefono(app, c, Modifier.weight(1f).fillMaxWidth())
-            } else {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    PannelloDeck(app, 0, c, Modifier.weight(0.33f))
-                    PannelloMixer(app, c, Modifier.weight(0.34f))
-                    if (app.opzioni.unDeck) PannelloCampionatore(app, c, Modifier.weight(0.33f))
-                    else PannelloDeck(app, 1, c, Modifier.weight(0.33f))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (telefono) {
+                    CorpoTelefono(app, c, Modifier.fillMaxSize())
+                } else {
+                    Row(Modifier.fillMaxSize()) {
+                        PannelloDeck(app, 0, c, Modifier.weight(0.33f))
+                        PannelloMixer(app, c, Modifier.weight(0.34f))
+                        if (app.opzioni.unDeck) PannelloCampionatore(app, c, Modifier.weight(0.33f))
+                        else PannelloDeck(app, 1, c, Modifier.weight(0.33f))
+                    }
                 }
+                // libreria unica: copre deck e mixer sotto le waveform (caricando un brano si chiude)
+                if (app.libreriaAperta) Libreria(app, c, Modifier.fillMaxSize())
             }
         }
         if (app.midi.learn || app.midi.procedura != null) BarraLearn(app, c)

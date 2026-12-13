@@ -72,11 +72,9 @@ fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Mod
             }
             GrigliaCampionatore(app, c, Modifier.weight(1f).fillMaxWidth(), grande = m.telefono)
         }
-        val scegli = camp.scegliPer
         val menu = camp.menu
         val edit = camp.edit
-        if (scegli != null) LibreriaDeck(app, 1, c, Modifier.fillMaxSize(), perCampione = scegli)
-        else if (menu != null) MenuPad(app, c, menu, Modifier.fillMaxSize())
+        if (menu != null) MenuPad(app, c, menu, Modifier.fillMaxSize())
         else if (edit != null) EditPad(app, c, edit, Modifier.fillMaxSize())
     }
 }

@@ -39,7 +39,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (#FF3B47, bassi #5C1219), deck B **blu** (#3D7BFF, bassi #0F2766); nelle waveform bassi = tono scuro del deck,
   medi = colore del deck, alti = bianco. Hot cue: 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF, 4 fucsia #FF4FD8 (non bianco: si confonderebbe con la puntina).
   Niente bottoni/scritte colorati per deck (eccezione: KEY acceso in verde).
-- In alto: per deck pulsante **libreria** all'estremità (A a sinistra, B a destra), titolo, artista, BPM, tempo mancante.
+- In alto: pulsante **libreria** alle due estremità (stessa libreria unica), titolo, artista, BPM, tempo mancante.
   Al centro il nome **DVS**: toccandolo si aprono le **Opzioni** (nessun pulsante ingranaggio).
 - **Waveform alte** (2 strisce, A sopra B), puntina fissa al centro, griglia battute, bandierine hot cue,
   panoramica traccia sotto, **toccabile** (29/10: tocco = vai lì, trascinare = il brano segue il dito; striscia 14 dp,
@@ -65,9 +65,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   deck** sempre presenti (telefono: in fila; tablet: 2×2), un dito per effetto; sopra ognuno il nome (pieno = suona,
   punto verde = HOLD, tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
   Niente FX nei deck (29/10: pad del deck solo HOT CUE · LOOP). Valori comandabili da MIDI. Keylock è separato (tasto KEY).
-- **Libreria per deck**: il pulsante libreria di un deck apre la libreria DENTRO lo spazio di quel deck (sotto le waveform,
-  senza coprire il mixer). Ricerca, tab Tutti / Cartelle / Playlist / Recenti, BPM e durata; tocco su un brano = caricato
-  in quel deck. Il brano già caricato è in grigio.
+- **Libreria unica** (13/12, prima una per deck): i pulsanti libreria della barra (A a sinistra, B a destra) aprono
+  la STESSA finestra, sotto le waveform, che copre deck e mixer (tablet e telefono, ogni vista). Ricerca, tab Tutti /
+  Cartelle / Playlist / Recenti, BPM e durata; ogni brano ha i tasti **A** e **B** (One Deck: solo A) che lo caricano
+  in quel deck e sono accesi se il brano è già lì; caricando la finestra si chiude. Stato in `StatoApp.lib*`
+  (`braniVisibili(app)`). Pad vuoto del campionatore → la stessa finestra per il pad (`campionatore.scegliPer`, un
+  tocco sul brano). MIDI: LIB_APRI/SU/GIU/SCORRI comuni, LIB_CARICA per deck ("carica nel deck A/B", o nel pad che
+  aspetta); LIB_NAVIGA → LIB_SCORRI e LIB_CARICA_APERTA → LIB_CARICA A (`AZIONI_VECCHIE`); i comandi comuni salvati
+  con deck 1 diventano deck 0.
 - **Opzioni** (si aprono toccando DVS) a schede:
   - *Generale*: frizione slipmat, avvio, frenata, sensibilità piatto, escursione pitch ±8/16/50,
     curva e inverti crossfader, uscita audio, pre-ascolto (scheda USB).
