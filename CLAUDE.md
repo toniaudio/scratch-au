@@ -491,8 +491,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   attesa della battuta non si illumina; la griglia dell'EDIT è fissa (niente griglia variabile). Deck che si ferma: il
   tocco in attesa parte subito, il pad che suona tiene la sua velocità; la coda di ripartenza va alla stessa velocità.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
-  ha `Brano.archivio` (nome del volume non principale da `StorageManager`, "Archivio USB" se manca; "" = telefono).
-  Scheda Cartelle: una riga "USB · nome" per chiavetta, dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);
+  ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
+  da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);
   la ricerca dentro la chiavetta guarda anche le sottocartelle. Da provare sul telefono (Android 10+, chiavetta FAT32/exFAT).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.

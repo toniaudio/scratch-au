@@ -20,7 +20,8 @@ data class Brano(
     val cartella: String,
     val dimensione: Long,
     val modificato: Long,
-    val archivio: String = "",  // archivio esterno (chiavetta USB…) dove sta il file; "" = memoria del telefono
+    val archivio: String = "",  // volume esterno (chiavetta USB, scheda SD) dove sta il file, nome di MediaStore; "" = telefono
+    val nomeArchivio: String = "",  // come lo chiama Android per l'utente ("SanDisk USB drive")
 ) {
     /** Identifica il file così com'è: se viene modificato l'analisi si rifà. */
     val chiave: String get() = "$id-$dimensione-$modificato"
@@ -238,6 +239,9 @@ fun braniVisibili(app: StatoApp, deck: StatoDeck): List<Brano> {
 /** Scheda Cartelle: gli archivi esterni (chiavette USB) presenti, ognuno una voce sola. */
 fun archivi(libreria: List<Brano>): List<String> =
     libreria.map { it.archivio }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+
+fun nomeArchivio(libreria: List<Brano>, archivio: String): String =
+    libreria.firstOrNull { it.archivio == archivio }?.nomeArchivio?.ifEmpty { null } ?: "Archivio esterno"
 
 /** Dentro un archivio: le sottocartelle dirette di `percorso` ("" = la radice). */
 fun sottocartelle(libreria: List<Brano>, archivio: String, percorso: String): List<String> =

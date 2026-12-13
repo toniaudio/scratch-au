@@ -1125,6 +1125,7 @@ class ControlloreTest {
             branoFinto(5, "Cinque", "E", 200, "Techno").copy(archivio = "SanDisk"),
         )
         assertEquals(listOf("SanDisk"), archivi(app.libreria))
+        assertEquals("Archivio esterno", nomeArchivio(app.libreria, "SanDisk"))
         assertEquals(listOf("House", "Techno"), sottocartelle(app.libreria, "SanDisk", ""))
         assertEquals(listOf("2024"), sottocartelle(app.libreria, "SanDisk", "House"))
         assertEquals(emptyList<String>(), sottocartelle(app.libreria, "SanDisk", "House/2024"))

@@ -45,6 +45,7 @@ import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.archivi
 import com.toniaudio.djaaay.braniVisibili
+import com.toniaudio.djaaay.nomeArchivio
 import com.toniaudio.djaaay.sottocartelle
 
 /** Libreria aperta da un deck, dentro lo spazio di quel deck: un tocco su un brano lo carica lì. */
@@ -112,7 +113,7 @@ fun LibreriaDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                     LazyColumn(Modifier.fillMaxSize()) {
                         // ogni chiavetta USB = una voce sola, dentro si naviga per cartelle
                         items(archivi(app.libreria)) { arch ->
-                            RigaCartella("USB · $arch", app.libreria.count { it.archivio == arch }) {
+                            RigaCartella(nomeArchivio(app.libreria, arch), app.libreria.count { it.archivio == arch }) {
                                 deck.libArchivio = arch
                                 deck.libCartella = ""
                                 deck.libSelezione = 0
@@ -134,8 +135,11 @@ fun LibreriaDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                         sottocartelle(app.libreria, arch, cartella) else emptyList()
                     val sopra = (if (deck.libScheda == 1) 1 else 0) + sotto.size  // riga "◂ cartella" e sottocartelle in cima
                     // il brano scelto col controller resta visibile
+                    // cambiando cartella si riparte dall'alto
+                    LaunchedEffect(cartella, arch) { lista.scrollToItem(0) }
                     LaunchedEffect(deck.libSelezione, brani.size) {
-                        if (brani.isNotEmpty()) lista.animateScrollToItem((deck.libSelezione.coerceIn(0, brani.size - 1) + sopra - 3).coerceAtLeast(0))
+                        if (brani.isNotEmpty() && deck.libSelezione > 0)
+                            lista.animateScrollToItem((deck.libSelezione.coerceIn(0, brani.size - 1) + sopra - 3).coerceAtLeast(0))
                     }
                     LazyColumn(Modifier.fillMaxSize(), state = lista) {
                         if (deck.libScheda == 1 && cartella != null) {
@@ -144,7 +148,7 @@ fun LibreriaDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                             } else {
                                 // indietro di una cartella; dalla radice della chiavetta all'elenco
                                 item {
-                                    RigaCartella("◂ ${if (cartella.isEmpty()) "USB · $arch" else cartella.substringAfterLast('/')}", brani.size) {
+                                    RigaCartella("◂ ${if (cartella.isEmpty()) nomeArchivio(app.libreria, arch) else cartella.substringAfterLast('/')}", brani.size) {
                                         if (cartella.isEmpty()) { deck.libCartella = null; deck.libArchivio = null }
                                         else deck.libCartella = cartella.substringBeforeLast('/', "")
                                         deck.libSelezione = 0

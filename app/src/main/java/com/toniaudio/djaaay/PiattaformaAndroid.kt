@@ -79,7 +79,7 @@ class PiattaformaAndroid(
         val nomiVolumi = HashMap<String, String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching {
             context.getSystemService(android.os.storage.StorageManager::class.java)?.storageVolumes?.forEach { v ->
-                if (!v.isPrimary) v.mediaStoreVolumeName?.let { nomiVolumi[it] = v.getDescription(context) ?: "Archivio USB" }
+                if (!v.isPrimary) v.mediaStoreVolumeName?.let { nomiVolumi[it] = v.getDescription(context) ?: "" }
             }
         }
         context.contentResolver.query(
@@ -103,8 +103,7 @@ class PiattaformaAndroid(
                 var cartella = c.getString(iCartella) ?: ""
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) cartella = File(cartella).parent ?: ""
                 val volume = if (iVolume >= 0) c.getString(iVolume) ?: "" else ""
-                val archivio = if (volume.isEmpty() || volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) ""
-                    else nomiVolumi[volume] ?: "Archivio USB"
+                val archivio = if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) "" else volume
                 brani += Brano(
                     id = id,
                     uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
@@ -115,6 +114,7 @@ class PiattaformaAndroid(
                     dimensione = c.getLong(iDim),
                     modificato = c.getLong(iMod),
                     archivio = archivio,
+                    nomeArchivio = if (archivio.isEmpty()) "" else nomiVolumi[archivio] ?: "",
                 )
             }
         }
