@@ -17,6 +17,7 @@ object Sessione {
     private var stato: StatoApp? = null
     private var controllore: Controllore? = null
     private var attivita = WeakReference<MainActivity>(null)
+    var avvisoArresto: String? = null  // lo mostra la schermata dopo i suoi messaggi d'avvio
 
     /** I lavori in corso (caricamento dei brani…) non dipendono dalla schermata aperta. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -28,6 +29,7 @@ object Sessione {
         if (esistente != null) return Triple(stato!!, esistente, false)
         val s = StatoApp()
         val contesto: Context = attivita.applicationContext
+        Arresti.installa(contesto)
         lateinit var piattaforma: PiattaformaAndroid
         piattaforma = PiattaformaAndroid(
             contesto,
@@ -37,6 +39,12 @@ object Sessione {
             scegli = { this.attivita.get()?.scegliFile() },
         )
         val c = Controllore(s, PonteNativo, piattaforma, scope)
+        val (arresto, quando) = Arresti.ultimo(contesto)
+        piattaforma.ultimoArresto = arresto
+        if (quando > (piattaforma.leggiPreferenza("arrestoVisto")?.toLongOrNull() ?: 0L)) {
+            piattaforma.salvaPreferenza("arrestoVisto", quando.toString())
+            avvisoArresto = "DVS si era chiuso per un errore: Opzioni › Audio › Diagnostica › COPIA, e incollalo in chat"
+        }
         stato = s
         controllore = c
         return Triple(s, c, true)

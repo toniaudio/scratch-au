@@ -493,6 +493,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Timecode diverso per giradischi** (13/12, richiesta dell'utente: un disco Serato e uno Traktor): con il giradischi 2
   scelto, Opzioni › DVS mostra Timecode e Giri per ognuno (`StatoDvs.tipoB/giri45B`, ParDvs 8/9 → `timecode[1]`,
   salvati in v[8]/v[9]; i salvataggi vecchi copiano l'1). Test: assoluta con Serato sull'1 e Traktor sul 2.
+- **Snellimento** (13/12, scelta dell'utente tra 5 proposte: fatti il 2 e il 5): tolta l'opzione Buffer 1×/2×/4× (il minimo
+  resta 2 burst e il LatencyTuner cresce da solo; v[6] delle opzioni scritto 2 e non più letto). **Registro degli arresti**
+  (`Arresti.kt`): errori Kotlin su file (`ultimo_arresto.txt`, gestore di Java che poi passa a quello di Android), crash
+  nativi e ANR da `ApplicationExitInfo` (Android 11+, ultime 8 chiusure; del tombstone binario si tengono segnale, motivo
+  e funzioni `djaaay`, `righeTombstone`). In Diagnostica (COPIA) e una volta all'avvio un messaggio ("arrestoVisto").
+  Proposte NON fatte: campionatore col mixer esterno sempre su un canale, togliere il calcolo in anticipo, togliere le
+  voci MIDI vecchie (FX_DRY_WET, FX_PARAM1/2, FX_TEMPO).
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

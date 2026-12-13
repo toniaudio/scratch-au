@@ -248,9 +248,10 @@ class PiattaformaAndroid(
 
     override fun fermaRec() = Registrazione.ferma(context)
 
-    override fun impostaBuffer(multiplo: Int) = Motore.impostaBuffer(multiplo)
+    var ultimoArresto = ""  // letto all'avvio (Arresti)
 
-    override fun diagnostica(): String = Motore.diagnostica()
+    override fun diagnostica(): String =
+        Motore.diagnostica() + if (ultimoArresto.isNotEmpty()) "\n\nULTIMO ARRESTO PER ERRORE\n$ultimoArresto" else ""
 
     override fun leggiPreferenza(chiave: String): String? = preferenze.getString(chiave, null)
 

@@ -259,12 +259,6 @@ public:
         return stream_ ? stream_->getSampleRate() : 0;
     }
 
-    void impostaBuffer(int multiplo) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        multiplo_ = std::clamp(multiplo, 1, 8);
-        multiploRichiesto_.store(multiplo_);
-    }
-
     std::string diagnostica() {
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto& d : motore.deck) d.raccogliTracceVecchie();  // libera i brani sostituiti
@@ -655,10 +649,6 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_keylock(JNIEnv*, jobject
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_pitch(JNIEnv*, jobject, jint deck, jfloat valore) {
     if (deck >= 0 && deck < 2) uscita()->motore.deck[deck].pitch.store(std::clamp(valore, -0.5f, 0.5f));
-}
-
-JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaBuffer(JNIEnv*, jobject, jint multiplo) {
-    uscita()->impostaBuffer(multiplo);
 }
 
 JNIEXPORT jstring JNICALL Java_com_toniaudio_djaaay_Motore_diagnostica(JNIEnv* env, jobject) {

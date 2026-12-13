@@ -1160,4 +1160,13 @@ class ControlloreTest {
         assertTrue(altro.dvs.giri45B)
         assertEquals(0, altro.dvs.tipo)
     }
+
+    @Test
+    fun scritteDelCrashDelMotore() {
+        // come nel formato vero: tag e lunghezze, a volte stampabili ("2" e "\"" davanti alle scritte)
+        val dati = byteArrayOf(8, 1, 0x12, 7) + "SIGSEGV".toByteArray() + byteArrayOf(0x1A, 20) + "FORTIFY: mutex rotto".toByteArray() +
+            byteArrayOf(0x0A, 0x22, 21) + "/system/lib64/libc.so".toByteArray() + byteArrayOf(0x0A) + "\"\u001a_ZN6djaaay4Deck6renderEPfi".toByteArray() +
+            byteArrayOf(0x0A, 0x32, 0x2F) + "/data/app/x/lib/arm64/libdjaaay.so".toByteArray() + byteArrayOf(0x0A) + "\"_ZN6djaaay4Deck6renderEPfi".toByteArray()
+        assertEquals("SIGSEGV\nFORTIFY: mutex rotto\n_ZN6djaaay4Deck6renderEPfi", righeTombstone(dati))
+    }
 }

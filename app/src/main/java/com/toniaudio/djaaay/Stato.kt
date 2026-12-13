@@ -281,7 +281,6 @@ class Opzioni {
     var frenata by mutableFloatStateOf(0.40f)
     var sensibilita by mutableFloatStateOf(1.0f)  // 1 = un giro di dito = un giro di vinile a 33⅓
     var escursione by mutableIntStateOf(8)  // pitch ±8, ±16, ±50 %
-    var buffer by mutableIntStateOf(2)
     var usbDiretto by mutableStateOf(false)  // collegamento USB diretto (la scheda senza Android)
     var unDeck by mutableStateOf(false)   // One Deck: deck A + campionatore al posto del deck B
     var cuffie by mutableStateOf(false)   // scheda a 4 uscite in uso (scelta salvata): pre-ascolto o mixer esterno

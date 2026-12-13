@@ -15,8 +15,6 @@ object Motore {
     /** Pitch del deck: −0,5…+0,5 (0,08 = +8%). */
     external fun pitch(deck: Int, valore: Float)
 
-    /** Buffer = multiplo × burst del dispositivo: più piccolo = meno ritardo, più grande = più stabile. */
-    external fun impostaBuffer(multiplo: Int)
     /** Collegamento USB diretto: la scheda la gestisce l'app (fd e descrittori della UsbDeviceConnection). "" = in funzione */
     external fun usbDirettoApri(fd: Int, descrittori: ByteArray): String
     external fun usbDirettoChiudi()

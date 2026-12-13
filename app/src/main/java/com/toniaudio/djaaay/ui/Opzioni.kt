@@ -151,13 +151,6 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Titolo("USCITA")
-            RigaScelta("Buffer", listOf("1×", "2×", "4×"), listOf(1, 2, 4).indexOf(app.opzioni.buffer)) {
-                c.impostaBuffer(listOf(1, 2, 4)[it])
-            }
-            Text(
-                "Più piccolo = meno ritardo tra dito e suono. Se \"Interruzioni del suono\" cresce mentre suona, scegline uno più grande.",
-                color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
-            )
             RigaScelta("Collegamento", listOf("ANDROID", "DIRETTO"), if (app.opzioni.usbDiretto) 1 else 0) {
                 c.usbDiretto(it == 1)
             }

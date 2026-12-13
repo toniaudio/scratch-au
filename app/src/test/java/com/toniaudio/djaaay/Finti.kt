@@ -136,7 +136,6 @@ class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
     override fun fermaRec() {
         rec = false
     }
-    override fun impostaBuffer(multiplo: Int) {}
     var usbDiretto = 0
     var erroreUsb = ""
     override fun apriUsbDiretto(nome: String, esito: (String) -> Unit) {

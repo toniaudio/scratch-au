@@ -111,7 +111,8 @@ class MainActivity : ComponentActivity() {
         if (!nuova) controllore.riapertura()
         // collegamento diretto scelto: si riapre (il permesso USB Android lo può chiedere di nuovo)
         if (stato.opzioni.usbDiretto && Motore.usbDirettoStato()[0] == 0) controllore.usbDiretto(true)
-        Motore.impostaBuffer(stato.opzioni.buffer)
+        Sessione.avvisoArresto?.let { controllore.mostra(it) }
+        Sessione.avvisoArresto = null
         if (!audioOk) controllore.mostra("Audio non disponibile: riavvia l'app")
         controllore.aggiornaLibreria()
         midi = MidiUsb(this, { controllore.midi(it) }, { controllore.midiCollegato(*it.toTypedArray()) }).also { it.avvia() }

@@ -37,7 +37,6 @@ interface Piattaforma {
     fun mettiNelDeck(caricato: BranoCaricato, deck: Int)
     fun avviaRec(): String?
     fun fermaRec()
-    fun impostaBuffer(multiplo: Int)
     /** Collegamento USB diretto con la scheda `nome` (o la prima): [esito] = "" in funzione, altrimenti il problema. */
     fun apriUsbDiretto(nome: String, esito: (String) -> Unit)
     fun chiudiUsbDiretto()
@@ -1797,12 +1796,6 @@ class Controllore(
         stato.diagnostica = piattaforma.diagnostica()
     }
 
-    fun impostaBuffer(multiplo: Int) {
-        stato.opzioni.buffer = multiplo
-        piattaforma.impostaBuffer(multiplo)
-        salvaOpzioni()
-    }
-
     fun escursione(percento: Int) {
         stato.opzioni.escursione = percento
         faderPitch.clear()  // con la scala nuova i fader del controller devono riagganciare
@@ -1831,7 +1824,7 @@ class Controllore(
             "opzioni",
             // il quinto valore era "scratch sulla waveform" (tolto): resta il posto, così le opzioni salvate si rileggono
             listOf(o.frizione, o.avvio, o.frenata, o.sensibilita, 0f, o.escursione.toFloat(),
-                o.buffer.toFloat(), stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
+                2f /* v[6]: ex buffer, ora lo regola il motore */, stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
                 if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, 0f /* v[12]: ex modo compatibile */, if (o.usbDiretto) 1f else 0f).joinToString(","),
         )
     }
@@ -1845,7 +1838,6 @@ class Controllore(
         o.frenata = v[2]
         o.sensibilita = v[3]
         o.escursione = v[5].toInt()
-        o.buffer = v[6].toInt()
         stato.mixer.curva = v[7].toInt()
         stato.mixer.inverti = v[8] > 0.5f
         if (v.size >= 11) {
