@@ -563,6 +563,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   - USB diretto: 6 URB per lato (prima 3: ~4 ms di margine, crack se Android ferma il thread), ritardo +~6 ms;
     diagnostica "uscita senza suono" = URB d'uscita arrivati più tardi del margine e "campioni per pacchetto"
     mandati/nominali. L'utente sente anche una qualità peggiore in diretto: in attesa del testo di DIAGNOSTICA.
+- **CUE come i CDJ** (13/12, scelte dell'utente): in play = torna al cue e si ferma; da fermo = nuovo cue lì (con Q
+  sulla battuta più vicina, `CueGiu` a = 1), tenuto = ascolto, Play intanto = continua. **Auto cue**: alla prima griglia
+  del brano caricato (deck mai mosso, fermo, non in DVS) cue e puntina vanno sulla prima battuta ≥ 0; il Play premuto
+  durante il caricamento parte dopo la griglia. Luce CUE (schermo e LED, `luceCue`): fissa da fermo sul cue, lampeggia
+  (250 ms) da fermo altrove, spenta in play e in DVS.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

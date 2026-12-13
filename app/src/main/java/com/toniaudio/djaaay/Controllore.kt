@@ -729,14 +729,14 @@ class Controllore(
         caricamenti[d] = scope.launch {
             var nelDeck = false
             var grigliaMandata = false
+            var primoGiro = false
             try {
                 piattaforma.carica(brano) { c ->
                     if (!nelDeck) {
                         // l'inizio è pronto: il brano va subito nel deck, il resto arriva mentre suona
                         nelDeck = true
                         piattaforma.mettiNelDeck(c, d)
-                        if (playInAttesa[d] == true) ponte.comando(d, Cmd.PLAY, 1.0)
-                        playInAttesa[d] = null
+                        primoGiro = true
                         deck.brano = brano
                         deck.posizione = 0.0
                         deck.hotCue.indices.forEach { deck.hotCue[it] = null }
@@ -754,6 +754,12 @@ class Controllore(
                     if ((grigliaNuova || !grigliaMandata) && g.bpm > 0) {
                         inviaGriglia(d)
                         grigliaMandata = true
+                    }
+                    if (primoGiro) {
+                        // Play dopo la griglia: così l'auto cue (prima battuta) vale anche premendo Play subito
+                        primoGiro = false
+                        if (playInAttesa[d] == true) ponte.comando(d, Cmd.PLAY, 1.0)
+                        playInAttesa[d] = null
                     }
                     deck.durata = c.durata
                     deck.caricamento = if (c.finito) null else c.progresso
@@ -1987,4 +1993,4 @@ class Controllore(
 
 /** Luce del CUE come sui CDJ: fissa da fermo sul cue, lampeggia (`lampo`) da fermo altrove, spenta in play. */
 fun luceCue(deck: StatoDeck, lampo: Boolean): Boolean =
-    deck.brano != null && !deck.inPlay && (abs(deck.posizione - deck.cue) < 0.02 || lampo)
+    deck.brano != null && !deck.inPlay && !deck.dvs && (abs(deck.posizione - deck.cue) < 0.02 || lampo)

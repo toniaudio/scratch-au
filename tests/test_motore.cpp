@@ -194,6 +194,16 @@ static void testCueLoop() {
     d.impostaGriglia(new Griglia(*g));  // griglia rimandata (es. corretta a mano): il cue non si sposta
     gira(m, 0.05);
     verifica(vicino(d.cueSecondi(), 1.3, 1e-6), "griglia rimandata: niente auto cue");
+    d.invia(cmd(ComandoDeck::Vai, 2.15));
+    d.invia(cmd(ComandoDeck::CueGiu));
+    d.invia(cmd(ComandoDeck::CueSu));
+    gira(m, 0.05);
+    verifica(vicino(d.cueSecondi(), 2.15, 1e-6), "CUE senza QUANTIZE: il cue resta dov'è la puntina");
+    d.carica(sinusoide(440.0, 30.0));
+    d.invia(cmd(ComandoDeck::Play, 1.0));
+    d.impostaGriglia(new Griglia(*g));
+    gira(m, 0.05);
+    verifica(vicino(d.cueSecondi(), 0.0, 1e-6), "griglia arrivata col deck in play: niente auto cue");
 }
 
 static void testRevisione() {
