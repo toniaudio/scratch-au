@@ -40,7 +40,7 @@ void Mixer::prepara(double sampleRate) {
     sr_ = static_cast<float>(sampleRate);
     for (auto& s : st_) {
         for (int c = 0; c < 2; ++c) {
-            s.eq[c].imposta(250.0f, 2500.0f, sr_);
+            s.eq[c].imposta(180.0f, 2500.0f, sr_);  // bassi a 180 Hz (scelta dell'utente; prima 250)
             s.eq[c].azzera();
             s.filtro[c].azzera();
         }

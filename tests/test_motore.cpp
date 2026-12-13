@@ -413,12 +413,12 @@ static void testMixer() {
     verifica(vicino(guadagnoEQ(0.5f), 1.0, 1e-6) && guadagnoEQ(0.0f) == 0.0f && vicino(guadagnoEQ(1.0f), 2.0, 1e-6),
              "EQ: centro neutro, tutto a sinistra kill, tutto a destra +6 dB");
 
-    // EQ: kill dei bassi su 80 Hz, kill degli alti su 6 kHz; neutro lascia passare
+    // EQ: kill dei bassi su 50 Hz, kill degli alti su 6 kHz; neutro lascia passare
     struct Caso {
         double hz;
         int banda;  // 0 bassi, 2 alti
     };
-    for (Caso c : {Caso{80.0, 0}, Caso{6000.0, 2}}) {
+    for (Caso c : {Caso{50.0, 0}, Caso{6000.0, 2}}) {
         Motore m;
         m.prepara(48000.0);
         m.deck[0].avvioSecondi = 0.0f;
@@ -437,8 +437,26 @@ static void testMixer() {
         verifica(neutro > 0.45f && kill < 0.1f * neutro, testo);
     }
 
+    // BASSI in kill: i medi restano (taglio a 180 Hz, 12 dB/ottava)
+    for (double hz : {500.0, 1000.0}) {
+        Motore m;
+        m.prepara(48000.0);
+        m.deck[0].avvioSecondi = 0.0f;
+        m.deck[0].carica(sinusoide(hz, 10.0));
+        m.mixer.crossfader = 0.0f;
+        m.mixer.canale[0].volume = 1.0f;
+        m.mixer.master = 1.0f;
+        m.mixer.canale[0].bassi = 0.0f;
+        m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+        gira(m, 0.5);
+        const float p = gira(m, 0.5).picco;
+        char testo[80];
+        std::snprintf(testo, sizeof testo, "EQ bassi in kill: %.0f Hz resta (%.3f)", hz, p);
+        verifica(p > 0.5 * 0.85, testo);
+    }
+
     // EQ al centro: volume invariato anche sulle frequenze di confine tra le bande
-    for (double hz : {250.0, 1000.0, 2500.0}) {
+    for (double hz : {100.0, 180.0, 300.0, 1000.0, 2500.0}) {
         Motore m;
         m.prepara(48000.0);
         m.deck[0].avvioSecondi = 0.0f;
