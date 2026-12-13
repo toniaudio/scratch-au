@@ -497,7 +497,12 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   controller scelto (+ quelle vecchie "per tutti"), CARICA e IMPORTA = sul controller scelto (sorgenti riportate a lui,
   tolte le sue e quelle "per tutti" sugli stessi controlli), AZZERA del controller; ASSEGNAZIONI del controller scelto
   a gruppi (`GRUPPI_MIDI`/`RIGHE_MIDI`). Muovendo un controllo (tasto premuto o manopola ≥ 3 passi, non il tremolio) si
-  passa alla scheda del suo controller e la riga si evidenzia in verde per 2 s con scorrimento (`toccato`/`tocchi`).
+  passa alla scheda del suo controller e la riga si evidenzia (`toccato`/`tocchi`).
+  Poi (13/12, foto dell'utente: nomi tagliati): l'elenco ha solo i nomi corti (`nomeBreve`) con un pallino verde se
+  assegnato, diviso in schede **DECK A · DECK B · COMUNI** (`schedaMidi`/`righeMidi`: nei deck trasporto, pitch e jog,
+  hot cue, loop, effetti; in COMUNI mixer, cuffie, libreria, campionatore, shift, con A/B nel nome). Sopra un riquadro
+  col comando scelto (toccato o mosso sul controller, resta finché non se ne sceglie un altro): nome, `descrizioneMidi`,
+  controlli assegnati con ✕, tasto ASSEGNA (= LEARN di quel comando; toccare una riga non assegna più).
 - **Timecode diverso per giradischi** (13/12, richiesta dell'utente: un disco Serato e uno Traktor): con il giradischi 2
   scelto, Opzioni › DVS mostra Timecode e Giri per ognuno (`StatoDvs.tipoB/giri45B`, ParDvs 8/9 → `timecode[1]`,
   salvati in v[8]/v[9]; i salvataggi vecchi copiano l'1). Test: assoluta con Serato sull'1 e Traktor sul 2.

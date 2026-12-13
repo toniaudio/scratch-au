@@ -1214,4 +1214,20 @@ class ControlloreTest {
         assertTrue(p.mappature["Vecchia"]!!.startsWith(INTESTAZIONE_MAPPATURA))
         assertEquals("", p.preferenze["mappature"])
     }
+
+    @Test
+    fun elencoMidiATreSchedeSenzaDoppioni() {
+        val righe = (0..2).flatMap { sc -> righeMidi(sc).mapNotNull { it.second }.map { sc to it } }
+        val attese = AzioneMidi.entries.flatMap { a -> if (a.perDeck) listOf(a to 0, a to 1) else listOf(a to 0) }
+        assertEquals(attese.toSet(), righe.map { it.second }.toSet())
+        assertEquals(attese.size, righe.size)  // ogni comando una volta sola
+        for ((sc, r) in righe) assertEquals(sc, schedaMidi(r.first, r.second))
+        assertTrue(righe.any { it.first == 1 && it.second == (AzioneMidi.PLAY to 1) })
+        assertTrue(righe.any { it.first == 2 && it.second.first == AzioneMidi.CROSSFADER })
+        for (sc in 0..2) {
+            val nomi = righeMidi(sc).mapNotNull { it.second }.map { (a, d) -> nomeBreve(a) + if (sc == 2 && a.perDeck) d else "" }
+            assertEquals(nomi.size, nomi.toSet().size)
+        }
+        for (a in AzioneMidi.entries) assertTrue(descrizioneMidi(a).isNotBlank())
+    }
 }

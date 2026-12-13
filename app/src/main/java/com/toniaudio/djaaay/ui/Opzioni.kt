@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -47,12 +48,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.toniaudio.djaaay.Assegnazione
-import com.toniaudio.djaaay.RIGHE_MIDI
+import com.toniaudio.djaaay.AzioneMidi
+import com.toniaudio.djaaay.descrizioneMidi
+import com.toniaudio.djaaay.nomeBreve
+import com.toniaudio.djaaay.righeMidi
+import com.toniaudio.djaaay.schedaMidi
 import com.toniaudio.djaaay.SorgenteMidi
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.PROCEDURA_COMPLETA
 import com.toniaudio.djaaay.PROCEDURA_ZOMO
-import com.toniaudio.djaaay.nomeComando
 import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.StatoDvs
 import com.toniaudio.djaaay.TIPI_TIMECODE
@@ -363,72 +367,100 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                 PulsanteOpzioni("AZZERA", acceso = false, larghezza = 66.dp) { c.midiAzzera(scelto) }
             }
         }
-        // 3) le assegnazioni del controller scelto, a gruppi; il controllo mosso si evidenzia
+        // 3) le assegnazioni del controller scelto: schede DECK A · DECK B · COMUNI, riquadro col comando scelto
         Column(Modifier.weight(1.3f)) {
             Titolo(if (scelto != null) "ASSEGNAZIONI · $scelto" else "ASSEGNAZIONI")
             fun diQuesto(a: Assegnazione) = scelto == null || a.sorgente.controller == scelto || a.sorgente.controller.isEmpty()
             val lista = rememberLazyListState()
-            var evidenziato by remember { mutableStateOf<SorgenteMidi?>(null) }
+            var scheda by remember { mutableIntStateOf(0) }
+            // comando scelto: toccato nell'elenco o mosso sul controller; resta finché non se ne sceglie un altro
+            var selezione by remember { mutableStateOf<Pair<AzioneMidi, Int>?>(null) }
+            var nonAssegnato by remember { mutableStateOf<SorgenteMidi?>(null) }
+            val righe = righeMidi(scheda)
             val tocchiAllApertura = remember { midi.tocchi }
             LaunchedEffect(midi.tocchi) {
                 if (midi.tocchi == tocchiAllApertura) return@LaunchedEffect  // solo i controlli mossi con la scheda aperta
                 val t = midi.toccato ?: return@LaunchedEffect
-                evidenziato = t
-                val riga = RIGHE_MIDI.indexOfFirst { (_, r) ->
-                    r != null && midi.assegnazioni.any { it.azione == r.first && it.deck == r.second && diQuesto(it) && it.sorgente.corrisponde(t) }
+                val a = midi.assegnazioni.firstOrNull { diQuesto(it) && it.sorgente.corrisponde(t) && !it.shift }
+                    ?: midi.assegnazioni.firstOrNull { diQuesto(it) && it.sorgente.corrisponde(t) }
+                if (a == null) {
+                    nonAssegnato = t
+                    return@LaunchedEffect
                 }
+                nonAssegnato = null
+                selezione = a.azione to a.deck
+                scheda = schedaMidi(a.azione, a.deck)
+                val riga = righeMidi(scheda).indexOfFirst { it.second == selezione }
                 if (riga >= 0) lista.animateScrollToItem((riga - 2).coerceAtLeast(0))
-                delay(2000)
-                evidenziato = null
             }
-            val t = evidenziato
-            if (t != null) {
-                val usato = midi.assegnazioni.any { diQuesto(it) && it.sorgente.corrisponde(t) }
-                Text(
-                    t.testo + if (usato) " · evidenziato nell'elenco" else " · non assegnato",
-                    color = if (usato) Colori.Verde else Colori.Spento, fontSize = 9.sp, fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(bottom = 3.dp),
-                )
+            // riquadro: cosa fa il comando scelto, i controlli assegnati, ASSEGNA
+            Column(
+                Modifier.fillMaxWidth().height(92.dp).padding(bottom = 6.dp)
+                    .background(Colori.Pannello, RoundedCornerShape(8.dp))
+                    .border(1.dp, Colori.Linea, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                val sel = selezione
+                val na = nonAssegnato
+                when {
+                    na != null -> {
+                        Text("${na.testo}: non assegnato", color = Colori.Testo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Tocca un comando nell'elenco, premi ASSEGNA e muovi questo controllo.", color = Colori.Spento, fontSize = 9.5.sp)
+                    }
+                    sel == null -> Text(
+                        "Tocca un comando dell'elenco per vedere cosa fa, oppure muovi un controllo del controller per trovarlo.",
+                        color = Colori.Spento, fontSize = 9.5.sp,
+                    )
+                    else -> {
+                        val (azione, deck) = sel
+                        val assegnate = midi.assegnazioni.filter { it.azione == azione && it.deck == deck && diQuesto(it) }.sortedBy { it.shift }
+                        val inAttesa = midi.bersaglio == sel
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(nomeBreve(azione) + if (azione.perDeck) " · deck ${if (deck == 0) "A" else "B"}" else "", color = Colori.Testo, fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                            PulsanteOpzioni(if (inAttesa) "MUOVI…" else "ASSEGNA", acceso = inAttesa, larghezza = 70.dp) { c.learnScegli(azione, deck) }
+                        }
+                        Text(descrizioneMidi(azione), color = Colori.Spento, fontSize = 9.5.sp, maxLines = 2)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (assegnate.isEmpty()) Text("nessun controllo", color = Colori.Scuro, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
+                            for (a in assegnate) {
+                                Text((if (a.shift) "SHIFT + " else "") + a.sorgente.testo, color = Colori.Verde, fontSize = 9.5.sp,
+                                    fontFamily = FontFamily.Monospace)
+                                Box(
+                                    Modifier.size(22.dp).pointerInput(a) { detectTapGestures { c.midiRimuovi(a) } },
+                                    contentAlignment = Alignment.Center,
+                                ) { Text("✕", color = Colori.Spento, fontSize = 10.sp) }
+                                Spacer(Modifier.width(6.dp))
+                            }
+                        }
+                    }
+                }
             }
+            Schede(listOf("DECK A", "DECK B", "COMUNI"), scheda, { scheda = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp), 10.sp)
             Column(Modifier.fillMaxSize().border(1.dp, Colori.Linea, RoundedCornerShape(8.dp))) {
                 LazyColumn(Modifier.fillMaxSize(), state = lista) {
-                    items(RIGHE_MIDI) { (gruppo, riga) ->
+                    items(righe) { (gruppo, riga) ->
                         if (riga == null) {
                             Etichetta(gruppo, Colori.Spento, 8.sp, Modifier.fillMaxWidth().padding(start = 10.dp, top = 8.dp, bottom = 2.dp))
                             return@items
                         }
                         val (azione, deck) = riga
-                        val assegnate = midi.assegnazioni.filter { it.azione == azione && it.deck == deck && diQuesto(it) }.sortedBy { it.shift }
-                        val inAttesa = midi.bersaglio == riga
-                        val acceso = t != null && assegnate.any { it.sorgente.corrisponde(t) }
+                        val assegnata = midi.assegnazioni.any { it.azione == azione && it.deck == deck && diQuesto(it) }
+                        val scelta = selezione == riga
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .height(26.dp)
-                                .background(
-                                    when {
-                                        inAttesa || acceso -> Colori.Verde.copy(alpha = 0.18f)
-                                        else -> Color.Transparent
-                                    },
-                                )
-                                .pointerInput(azione, deck) { detectTapGestures { c.learnScegli(azione, deck) } }
+                                .background(if (scelta) Colori.Verde.copy(alpha = 0.18f) else Color.Transparent)
+                                .pointerInput(azione, deck) { detectTapGestures { selezione = riga; nonAssegnato = null } }
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(nomeComando(azione, deck), color = Colori.Testo, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                            Text(
-                                when {
-                                    inAttesa -> "muovi il controllo…"
-                                    assegnate.isNotEmpty() -> assegnate.joinToString(" / ") { (if (it.shift) "SHIFT + " else "") + it.sorgente.testo }
-                                    else -> "—"
-                                },
-                                color = if (inAttesa || acceso) Colori.Verde else if (assegnate.isNotEmpty()) Colori.Neutro else Colori.Scuro,
-                                fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1,
-                            )
-                            Box(
-                                Modifier.size(22.dp).pointerInput(assegnate) { detectTapGestures { assegnate.forEach { c.midiRimuovi(it) } } },
-                                contentAlignment = Alignment.Center,
-                            ) { if (assegnate.isNotEmpty()) Text("✕", color = Colori.Spento, fontSize = 10.sp) }
+                            // pallino: verde = ha un controllo assegnato
+                            Box(Modifier.size(6.dp).background(if (assegnata) Colori.Verde else Colori.Scuro, RoundedCornerShape(3.dp)))
+                            Spacer(Modifier.width(8.dp))
+                            val nome = nomeBreve(azione) + if (scheda == 2 && azione.perDeck) " ${if (deck == 0) "A" else "B"}" else ""
+                            Text(nome, color = if (scelta) Colori.Verde else Colori.Testo, fontSize = 10.5.sp, maxLines = 1)
                         }
                     }
                 }

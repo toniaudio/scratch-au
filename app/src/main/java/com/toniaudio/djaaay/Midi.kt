@@ -280,9 +280,11 @@ class StatoMidi {
 }
 
 /** Gruppi dell'elenco delle assegnazioni, nell'ordine in cui si vedono. */
-val GRUPPI_MIDI = listOf("TRASPORTO", "PITCH E JOG", "HOT CUE", "LOOP", "EFFETTI", "MIXER", "CUFFIE", "LIBRERIA", "CAMPIONATORE")
+val GRUPPI_DECK = listOf("TRASPORTO", "PITCH E JOG", "HOT CUE", "LOOP", "EFFETTI")
+val GRUPPI_COMUNI = listOf("CONTROLLER", "MIXER", "CUFFIE", "LIBRERIA", "CAMPIONATORE", "TRASPORTO", "PITCH E JOG", "HOT CUE", "LOOP", "EFFETTI")
 
 fun gruppoMidi(a: AzioneMidi): String = when {
+    a == AzioneMidi.SHIFT -> "CONTROLLER"
     a.name.startsWith("CAMPIONE") -> "CAMPIONATORE"
     a.name.startsWith("LIB_") -> "LIBRERIA"
     a.name.startsWith("FX_") -> "EFFETTI"
@@ -291,19 +293,111 @@ fun gruppoMidi(a: AzioneMidi): String = when {
     a.name.startsWith("PITCH") || a.name.startsWith("JOG") -> "PITCH E JOG"
     a == AzioneMidi.CUFFIA || a == AzioneMidi.MIX_CUFFIE || a == AzioneMidi.VOLUME_CUFFIE -> "CUFFIE"
     a in setOf(AzioneMidi.PLAY, AzioneMidi.CUE, AzioneMidi.SYNC, AzioneMidi.KEY, AzioneMidi.DVS, AzioneMidi.SLIP,
-        AzioneMidi.QUANTIZE, AzioneMidi.SHIFT) -> "TRASPORTO"
+        AzioneMidi.QUANTIZE) -> "TRASPORTO"
     else -> "MIXER"
 }
 
-/** Righe dell'elenco delle assegnazioni: titolo del gruppo (azione null) o comando con il suo deck. */
-val RIGHE_MIDI: List<Pair<String, Pair<AzioneMidi, Int>?>> = buildList {
-    for (g in GRUPPI_MIDI) {
-        add(g to null)
-        for (a in AzioneMidi.entries.filter { gruppoMidi(it) == g }) {
-            add(g to (a to 0))
-            if (a.perDeck) add(g to (a to 1))
+/** Scheda dell'elenco: 0 = deck A, 1 = deck B, 2 = comandi comuni (mixer, cuffie, libreria, campionatore…). */
+fun schedaMidi(a: AzioneMidi, deck: Int) = if (a.perDeck && gruppoMidi(a) in GRUPPI_DECK) deck else 2
+
+/** Righe di una scheda dell'elenco: titolo del gruppo (comando null) o comando con il suo deck. */
+fun righeMidi(scheda: Int): List<Pair<String, Pair<AzioneMidi, Int>?>> = buildList {
+    for (g in if (scheda < 2) GRUPPI_DECK else GRUPPI_COMUNI) {
+        val righe = AzioneMidi.entries.filter { gruppoMidi(it) == g }
+            .flatMap { a -> if (a.perDeck) listOf(a to 0, a to 1) else listOf(a to 0) }
+            .filter { (a, d) -> schedaMidi(a, d) == scheda }
+        if (righe.isNotEmpty()) {
+            add(g to null)
+            for (r in righe) add(g to r)
         }
     }
+}
+
+/** Nome corto del comando, per l'elenco (la spiegazione sta in `descrizioneMidi`). */
+fun nomeBreve(a: AzioneMidi): String = when (a) {
+    AzioneMidi.SHIFT -> "Shift"
+    AzioneMidi.CROSSFADER_MANOPOLA -> "Crossfader · encoder"
+    AzioneMidi.JOG -> "Jog · giro"
+    AzioneMidi.JOG_TOCCO -> "Jog · tocco"
+    AzioneMidi.LOOP_MANOPOLA -> "Loop lunghezza · encoder"
+    AzioneMidi.FX_ON -> "FX scelto · tasto"
+    AzioneMidi.FX_SCELTA -> "FX scelta · encoder"
+    AzioneMidi.FX_ECHO -> "Beat Echo · tasto"
+    AzioneMidi.FX_DUB -> "Tape · tasto"
+    AzioneMidi.FX_REVERB -> "Reverb · tasto"
+    AzioneMidi.FX_ROLL -> "Dub Roll · tasto"
+    AzioneMidi.FX_PARAM2 -> "FX scelto · damp / al contrario"
+    AzioneMidi.FX_TEMPO -> "FX scelto · barra"
+    AzioneMidi.LIB_NAVIGA -> "Libreria aperta · scorri"
+    AzioneMidi.LIB_CARICA_APERTA -> "Libreria aperta · carica"
+    else -> a.nome.substringBefore(" (")
+}
+
+/** Cosa fa il comando (riquadro sopra l'elenco). */
+fun descrizioneMidi(a: AzioneMidi): String = when (a) {
+    AzioneMidi.CROSSFADER -> "Fader o manopola: sposta il crossfader tra A e B."
+    AzioneMidi.CROSSFADER_MANOPOLA -> "Manopola infinita (encoder): ogni scatto sposta il crossfader di un passo."
+    AzioneMidi.SHIFT -> "Tasto tenuto: gli altri controlli di questo controller fanno la loro seconda funzione (quelle con SHIFT +)."
+    AzioneMidi.CURVA -> "Tasto: cambia la curva del crossfader (taglio, lineare, morbida)."
+    AzioneMidi.MASTER -> "Volume generale dell'uscita."
+    AzioneMidi.VOLUME -> "Fader del volume del canale."
+    AzioneMidi.GAIN -> "Guadagno del canale, prima dell'EQ."
+    AzioneMidi.ALTI -> "EQ: frequenze alte del canale (tutto a sinistra = spente)."
+    AzioneMidi.MEDI -> "EQ: frequenze medie del canale."
+    AzioneMidi.BASSI -> "EQ: frequenze basse del canale."
+    AzioneMidi.FILTRO -> "Filtro del canale: a sinistra passa-basso, a destra passa-alto, al centro spento."
+    AzioneMidi.PLAY -> "Tasto: avvia o ferma il brano."
+    AzioneMidi.CUE -> "Tasto: a brano fermo mette il punto CUE; tenuto suona da lì, lasciato torna al CUE."
+    AzioneMidi.SYNC -> "Tasto: il deck segue il tempo e le battute dell'altro."
+    AzioneMidi.KEY -> "Tasto: keylock, il tono resta uguale quando cambi il pitch."
+    AzioneMidi.DVS -> "Tasto: il deck segue il disco timecode."
+    AzioneMidi.SLIP -> "Tasto: durante scratch e loop il brano continua sotto; lasciato, riparte da dove sarebbe."
+    AzioneMidi.QUANTIZE -> "Tasto: hot cue e salti cadono sulla battuta."
+    AzioneMidi.PITCH -> "Fader del pitch (velocità del brano), dentro l'escursione scelta nelle opzioni."
+    AzioneMidi.PITCH_MENO -> "Tasto tenuto: rallenta il brano del 4% finché lo tieni (per rimetterlo a tempo)."
+    AzioneMidi.PITCH_PIU -> "Tasto tenuto: accelera il brano del 4% finché lo tieni."
+    AzioneMidi.PITCH_GIU -> "Tasto: abbassa il pitch dello 0,1%."
+    AzioneMidi.PITCH_SU -> "Tasto: alza il pitch dello 0,1%."
+    AzioneMidi.JOG -> "Il giro del jog: a disco toccato fa scratch, in play spinge avanti o indietro."
+    AzioneMidi.JOG_TOCCO -> "Il sensore di tocco sopra il jog: toccato = scratch."
+    AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4 ->
+        "Tasto: la prima volta mette l'hot cue, poi salta lì."
+    AzioneMidi.CANCELLA_CUE_1, AzioneMidi.CANCELLA_CUE_2, AzioneMidi.CANCELLA_CUE_3 -> "Tasto: cancella l'hot cue."
+    AzioneMidi.LOOP -> "Tasto: accende o spegne il loop dalla battuta più vicina."
+    AzioneMidi.LOOP_MEZZO -> "Tasto: dimezza la lunghezza del loop."
+    AzioneMidi.LOOP_DOPPIO -> "Tasto: raddoppia la lunghezza del loop."
+    AzioneMidi.LOOP_MANOPOLA -> "Manopola infinita: ogni scatto dimezza o raddoppia la lunghezza del loop."
+    AzioneMidi.FX_ON -> "Tasto dell'effetto scelto: tocco = acceso/spento, tenuto = suona finché lo tieni."
+    AzioneMidi.FX_HOLD -> "Tasto: l'effetto resta acceso anche quando lasci il tasto o il trackpad."
+    AzioneMidi.FX_SUCCESSIVO -> "Tasto: passa all'effetto successivo."
+    AzioneMidi.FX_SCELTA -> "Manopola infinita: sceglie l'effetto."
+    AzioneMidi.FX_ECHO -> "Tasto del Beat Echo: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
+    AzioneMidi.FX_DUB -> "Tasto del Tape: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
+    AzioneMidi.FX_REVERB -> "Tasto del Reverb: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
+    AzioneMidi.FX_ROLL -> "Tasto del Dub Roll: tocco = acceso/spento, tenuto = ripete finché lo tieni."
+    AzioneMidi.FX_ECHO_1 -> "Manopola: dry/wet del Beat Echo (quanto si sente l'eco)."
+    AzioneMidi.FX_ECHO_2 -> "Manopola: tempo del Beat Echo, a scatti da 1/8 a 1/1 di battito."
+    AzioneMidi.FX_TAPE_1 -> "Manopola: quantità del Tape (livello, ripetizioni e filtro insieme)."
+    AzioneMidi.FX_TAPE_2 -> "Manopola: tempo del Tape da 10 a 1000 ms (girandola mentre suona fa il glissato)."
+    AzioneMidi.FX_REVERB_1 -> "Manopola: dry/wet del Reverb."
+    AzioneMidi.FX_REVERB_2 -> "Manopola: grandezza della stanza e lunghezza della coda del Reverb."
+    AzioneMidi.FX_ROLL_1 -> "Manopola: dry/wet del Dub Roll."
+    AzioneMidi.FX_ROLL_2 -> "Manopola: tono del Dub Roll, ±12 semitoni (al centro normale)."
+    AzioneMidi.FX_DRY_WET -> "Manopola: knob 1 dell'effetto scelto (comando di prima, vale ancora)."
+    AzioneMidi.FX_PARAM1 -> "Manopola: knob 2 dell'effetto scelto (comando di prima, vale ancora)."
+    AzioneMidi.FX_PARAM2 -> "Manopola: damp del Reverb, o roll al contrario."
+    AzioneMidi.FX_TEMPO -> "Comando di prima: ora non fa niente."
+    AzioneMidi.LIB_APRI -> "Tasto: apre o chiude la libreria del deck."
+    AzioneMidi.LIB_SU -> "Tasto: brano sopra nella libreria."
+    AzioneMidi.LIB_GIU -> "Tasto: brano sotto nella libreria."
+    AzioneMidi.LIB_SCORRI -> "Manopola: scorre i brani della libreria del deck."
+    AzioneMidi.LIB_CARICA -> "Tasto: carica nel deck il brano scelto nella libreria."
+    AzioneMidi.LIB_NAVIGA -> "Manopola infinita: scorre la libreria aperta (di qualsiasi deck)."
+    AzioneMidi.LIB_CARICA_APERTA -> "Tasto: carica il brano scelto nel deck della libreria aperta."
+    AzioneMidi.CUFFIA -> "Tasto: ascolti il canale in cuffia (pre-ascolto, serve una scheda a 4 uscite)."
+    AzioneMidi.MIX_CUFFIE -> "Manopola: in cuffia più canali in pre-ascolto (sinistra) o più master (destra)."
+    AzioneMidi.VOLUME_CUFFIE -> "Volume delle cuffie."
+    else -> if (a.name.startsWith("CAMPIONE")) "Tasto: suona il pad del campionatore (come lo tocchi sullo schermo)." else a.nome
 }
 
 /** Il nome di una mappatura usabile come nome di file (niente / \\ : * ? " < > |). */
