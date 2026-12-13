@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -421,11 +422,11 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                             PulsanteOpzioni(if (inAttesa) "MUOVI…" else "ASSEGNA", acceso = inAttesa, larghezza = 70.dp) { c.learnScegli(azione, deck) }
                         }
                         Text(descrizioneMidi(azione), color = Colori.Spento, fontSize = 9.5.sp, maxLines = 2)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                             if (assegnate.isEmpty()) Text("nessun controllo", color = Colori.Scuro, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
                             for (a in assegnate) {
                                 Text((if (a.shift) "SHIFT + " else "") + a.sorgente.testo, color = Colori.Verde, fontSize = 9.5.sp,
-                                    fontFamily = FontFamily.Monospace)
+                                    fontFamily = FontFamily.Monospace, maxLines = 1, softWrap = false)
                                 Box(
                                     Modifier.size(22.dp).pointerInput(a) { detectTapGestures { c.midiRimuovi(a) } },
                                     contentAlignment = Alignment.Center,
