@@ -386,7 +386,7 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(n, color = Colori.Testo, fontSize = 10.5.sp, maxLines = 1)
-                        Text("${voci.count { it == ';' } + 1} comandi", color = Colori.Spento, fontSize = 8.5.sp)
+                        Text("${voci.split(';').count { !it.startsWith("tipo ") }} comandi", color = Colori.Spento, fontSize = 8.5.sp)
                     }
                     if (gestisci) {
                         PulsanteOpzioni("CARICA", acceso = false, larghezza = 56.dp) {
