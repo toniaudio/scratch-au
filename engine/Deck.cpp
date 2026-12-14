@@ -529,8 +529,14 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         if (pos_ >= fine) {
             pos_ = fine;
             if (!tocco_ && !timecode) {
+                // brano finito suonando: torna al punto di inizio (il CUE, di solito la prima battuta) e resta fermo lì
+                const bool suonava = motore_ || vel_ > 0.0;
                 motore_ = anteprimaCue_ = scivola_ = false;
                 vel_ = 0.0;
+                if (suonava) {
+                    inOmbra_ = rientroLoop_ = false;
+                    salta(std::min(cue_, fine));
+                }
             }
         } else if (pos_ < -60.0 * t.sampleRate) {
             pos_ = -60.0 * t.sampleRate;

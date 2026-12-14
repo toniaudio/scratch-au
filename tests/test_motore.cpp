@@ -174,7 +174,7 @@ static void testCueLoop() {
 
     d.invia(cmd(ComandoDeck::Vai, 29.5));
     gira(m, 1.0);
-    verifica(!d.inPlay() && vicino(d.posizioneSecondi(), 30.0, 1e-3), "a fine brano il deck si ferma");
+    verifica(!d.inPlay() && vicino(d.posizioneSecondi(), 5.0, 1e-3), "a fine brano il deck torna al cue e si ferma");
 
     // come i CDJ: auto cue sulla prima battuta al caricamento, CUE con QUANTIZE sulla battuta più vicina
     d.carica(sinusoide(440.0, 30.0));

@@ -606,6 +606,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   scratch serve il segnale vero: Opzioni › DVS › **Registra segnale 10 s** (`ParDvs.REGISTRA`,
   `Motore::registraTimecode`: il REC riceve l'ingresso grezzo del giradischi mostrato invece del master, WAV 16 bit in
   Musica/DVS, si ferma da solo). In attesa dei file Serato e MK2 dell'utente.
+- **Fine brano** (14/12, richiesta dell'utente): finito suonando (motore, non dito né DVS) il deck torna al CUE
+  (di solito la prima battuta, auto cue) e resta fermo lì (`Deck::render`, fine del brano).
 - **Blocco alla chiusura** (14/12, registro dell'utente: "app bloccata", 20 s in `MainActivity.onDestroy` →
   `MidiInputPort.close`, Flow 8 in DIRETTO): le porte MIDI si chiudono in un thread a parte (`MidiUsb.chiudi`).
 - **Passa-alto con volume compensato** (14/12, richiesta dell'utente, "si svuota troppo"; proposti +4 dB, scelti +2):
