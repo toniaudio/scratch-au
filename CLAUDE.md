@@ -599,6 +599,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **CUE sulla waveform** (13/12): riga bianca leggera con triangolino bianco in basso nel punto del CUE.
 - **Filtro con risonanza** (13/12, scelta dell'utente: bozzo solo sopra i bassi; prima +6 dB, "troppo aggressivo" → +2 dB
   fisso): Q 1,13 con il taglio sopra 400 Hz, Butterworth sotto 200 Hz (kick sempre entro ~3 ms), raccordo in mezzo.
+- **Scope e registrazione del segnale DVS** (14/12, foto dell'utente: Serato a puntini, MK2 con due anelli sfasati,
+  "a velocità lentissima e nello scratch veloce perde la posizione pian piano"): lo scope prendeva un punto ogni 4
+  campioni = sempre gli stessi 12 punti del ciclo Serato a 48 kHz (anello "tratteggiato", il segnale era buono): ora
+  ogni 5. MK2: lo scope mostra la derivata, i due anelli sono i due livelli dei bit (normale). Per la deriva nello
+  scratch serve il segnale vero: Opzioni › DVS › **Registra segnale 10 s** (`ParDvs.REGISTRA`,
+  `Motore::registraTimecode`: il REC riceve l'ingresso grezzo del giradischi mostrato invece del master, WAV 16 bit in
+  Musica/DVS, si ferma da solo). In attesa dei file Serato e MK2 dell'utente.
 - **Passa-alto con volume compensato** (14/12, richiesta dell'utente, "si svuota troppo"; proposti +4 dB, scelti +2):
   sul lato HP il segnale filtrato sale da 0 dB (taglio a 150 Hz) a +2 dB (1 kHz e oltre), curva a S sulla frequenza in
   scala logaritmica, lisciato come le manopole (`Stato::compenso`). LP invariato. Se ancora vuoto: +3 dB (un numero).

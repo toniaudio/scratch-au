@@ -565,6 +565,8 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
                 if (inizio != 0.0) "il brano comincia al ${durataDecimi(inizio)} del disco" else "puntina all'inizio del disco, poi tocca",
                 color = Colori.Spento, fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp),
             )
+            Spacer(Modifier.height(8.dp))
+            PulsanteOpzioni("Registra segnale 10 s", acceso = false, larghezza = 164.dp) { c.dvsRegistra() }
             if (dvs.calibrato) {
                 Text(
                     if (dvs.invertiti) "calibrato · canali scambiati e corretti" else "calibrato",

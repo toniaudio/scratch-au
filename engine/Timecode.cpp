@@ -439,8 +439,9 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
             invertiLetto_.store(scambia_);
         }
 
-        // --- scope (un punto ogni 4 campioni)
-        if (++scopeConta_ >= 4) {
+        // --- scope (un punto ogni 5 campioni: con 4 i punti cadevano sempre negli stessi 12 punti del ciclo Serato
+        // a 48 kHz e l'anello sembrava tratteggiato)
+        if (++scopeConta_ >= 5) {
             scopeConta_ = 0;
             const int k = scopeIndice_.load(std::memory_order_relaxed);
             const float scala = 1.0f / (ampRif_ * 1.6f);

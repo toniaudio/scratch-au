@@ -117,6 +117,7 @@ class Controllore(
     /** A ogni fotogramma: legge posizione, velocità e livelli dal motore. */
     fun aggiornaDaMotore() {
         ponte.stato(istantanea)
+        controllaRegistraDvs()
         for (d in stato.deck) {
             val o = d.indice * 8
             d.posizione = istantanea[o]
@@ -1516,6 +1517,29 @@ class Controllore(
         if (!stato.dvs.aperto) return mostra("DVS: prima attiva l'ingresso della scheda")
         ponte.impostaDvs(ParDvs.CALIBRA, giradischiMostrato().toFloat())
         mostra("Calibrazione: lascia girare il disco a velocità normale per un secondo")
+    }
+
+    /** 10 s del segnale timecode grezzo in un WAV (Musica/DVS), da mandare per studiare il disco vero. */
+    private var registraDvsFino = 0L
+
+    fun dvsRegistra() {
+        if (!stato.dvs.aperto) return mostra("DVS: prima attiva l'ingresso della scheda")
+        if (stato.mixer.rec || registraDvsFino != 0L) return mostra("C'è già una registrazione in corso")
+        ponte.impostaDvs(ParDvs.REGISTRA, giradischiMostrato().toFloat())
+        if (piattaforma.avviaRec() == null) {
+            ponte.impostaDvs(ParDvs.REGISTRA, -1f)
+            return mostra("Non riesco a creare il file")
+        }
+        registraDvsFino = orologio() + 10_000_000_000L
+        mostra("Registro 10 s: play normale, poi piano piano, poi scratch veloce")
+    }
+
+    private fun controllaRegistraDvs() {
+        if (registraDvsFino == 0L || orologio() < registraDvsFino) return
+        piattaforma.fermaRec()
+        ponte.impostaDvs(ParDvs.REGISTRA, -1f)
+        registraDvsFino = 0L
+        mostra("Segnale salvato in Musica/DVS: mandamelo in chat")
     }
 
     fun dvsAzzera() {

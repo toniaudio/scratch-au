@@ -26,6 +26,8 @@ public:
     Effetto effetto[2];  // FX di ogni deck, prima del mixer
     Mixer mixer;
     Registratore registratore;  // REC: riceve l'uscita del master
+    // ≥ 0: il REC riceve invece il segnale timecode grezzo di quel giradischi (per studiare un disco vero)
+    std::atomic<int> registraTimecode{-1};
 
     // DVS: l'ingresso della scheda audio arriva negli anelli (dal thread d'ingresso), i timecode lo decodificano
     // e i deck con DVS acceso li seguono. Un giradischi (anello e timecode 0): lo seguono tutti i deck in DVS.
@@ -50,6 +52,7 @@ private:
     int64_t suonaDa_[2] = {0, 0};  // frame da cui ogni deck suona (con la griglia)
     float aL_[kBlocco], aR_[kBlocco], bL_[kBlocco], bR_[kBlocco];
     float inL_[2 * kBlocco], inR_[2 * kBlocco], velIn_[2 * kBlocco], velTc_[2][kBlocco];
+    float tcRec_[4 * kBlocco];  // segnale timecode da registrare, sinistro e destro alternati
     float master_[2 * kBlocco], cuffie_[2 * kBlocco];
     float sL_[kBlocco], sR_[kBlocco];  // campionatore fuori da One Deck
     float volC_ = 1.0f, kVolC_ = 0.0f;

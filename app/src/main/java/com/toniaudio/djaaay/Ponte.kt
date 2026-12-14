@@ -62,6 +62,7 @@ object ParDvs {
     const val GIRI45_B = 9
     const val INIZIO = 10   // punto 0 (secondi del disco) del giradischi 1 e del 2
     const val INIZIO_B = 11
+    const val REGISTRA = 12  // REC del segnale timecode grezzo: v = giradischi, -1 = spento
 }
 
 /** Parametri di impostaMixer. */

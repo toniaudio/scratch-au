@@ -81,6 +81,13 @@ void Motore::leggiTimecode(int t, int n) {
     float* vel = velTc_[t];
     if (k > 0) {
         timecode[t].processa(inL_, inR_, k, velIn_);
+        if (registraTimecode.load(std::memory_order_relaxed) == t) {
+            for (int i = 0; i < k; ++i) {
+                tcRec_[2 * i] = inL_[i];
+                tcRec_[2 * i + 1] = inR_[i];
+            }
+            registratore.scrivi(tcRec_, k);
+        }
         for (int i = 0; i < n; ++i) vel[i] = velIn_[std::min(k - 1, i * k / n)];
         ultimaVel_[t] = velIn_[k - 1];
         senzaIngresso_[t] = 0;
@@ -218,10 +225,10 @@ void Motore::render(float* uscita, int frame, int canali) {
                 f[3] = cuffie_[2 * i + 1];
                 for (int ch = 4; ch < canali; ++ch) f[ch] = 0.0f;
             }
-            registratore.scrivi(master_, n);
+            if (registraTimecode.load(std::memory_order_relaxed) < 0) registratore.scrivi(master_, n);
         } else {
             mixer.somma(aL_, aR_, bL_, bR_, uscita, n, nullptr, exL, exR);
-            registratore.scrivi(uscita, n);
+            if (registraTimecode.load(std::memory_order_relaxed) < 0) registratore.scrivi(uscita, n);
         }
         uscita += static_cast<ptrdiff_t>(canali) * n;
         frame -= n;
