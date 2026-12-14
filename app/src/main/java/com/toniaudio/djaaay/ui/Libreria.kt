@@ -177,9 +177,9 @@ fun Libreria(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
                                 // A / B caricano (in One Deck solo A); la riga da sola non fa niente
                                 RigaBrano(b, app.bpmNoti[b.chiave], false, scelto, {}) {
                                     for (d in if (app.opzioni.unDeck) listOf(0) else listOf(0, 1)) {
-                                        Spacer(Modifier.width(5.dp))
+                                        Spacer(Modifier.width(if (d == 0) 10.dp else 28.dp))  // A e B ben separati (dito sul telefono)
                                         val qui = app.deck[d].brano?.id == b.id
-                                        Tasto(Modifier.height(24.dp).width(30.dp), acceso = qui, onTocco = { c.caricaBrano(d, b) }) {
+                                        Tasto(Modifier.height(26.dp).width(38.dp), acceso = qui, onTocco = { c.caricaBrano(d, b) }) {
                                             Text(app.deck[d].lettera, color = if (qui) Colori.Sfondo else Colori.Testo, fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold)
                                         }
