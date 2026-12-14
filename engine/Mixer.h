@@ -30,7 +30,7 @@ Guadagni guadagniCrossfader(float x, int curva, bool inverti);
 
 // Manopola EQ (0…1, centro 0,5 = neutro): EQ classico −26…+6 dB (dbEQ) e, nell'ultimo tratto a sinistra, la banda
 // che sfuma fino al silenzio (killEQ: 1 = intera, 0 = kill).
-constexpr float kZonaKill = 0.06f;
+constexpr float kZonaKill = 0.10f;  // ultimo 10% della corsa (scelta dell'utente)
 float dbEQ(float manopola);
 float killEQ(float manopola);
 

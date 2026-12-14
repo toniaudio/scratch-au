@@ -602,7 +602,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **EQ "classico + kill in fondo"** (14/12, l'utente: "più musicale"; scelta tra classico / classico+kill / isolatore
   con manopola dolce / isolatore morbido): `BandaEQ` (Filtri.h, SVF di Simper) = BASSI mensola 70 Hz, MEDI campana 1 kHz
   (Q 0,5), ALTI mensola 13 kHz; manopola: centro 0 dB, destra +6 dB, sinistra fino a −26 dB (`dbEQ`, lineare in dB) e
-  nell'ultimo 6% della corsa (`kZonaKill`) la banda dell'isolatore (220 Hz / 2,5 kHz) sfuma fino al silenzio (`killEQ`).
+  nell'ultimo 10% della corsa (`kZonaKill`, prima 6%) la banda dell'isolatore (220 Hz / 2,5 kHz) sfuma morbida
+  (curva a S) fino al silenzio (`killEQ`).
   Coefficienti ogni 16 campioni raggiunti in linea retta mentre le manopole si muovono (la revisione ha trovato click a
   ogni bordo di blocco; test "manopola che salta senza click"). Costo con FTZ: < 1% di un core.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano

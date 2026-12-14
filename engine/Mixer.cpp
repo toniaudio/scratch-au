@@ -28,7 +28,7 @@ float killEQ(float m) {
     m = std::clamp(m, 0.0f, 1.0f);
     if (m >= kZonaKill) return 1.0f;
     const float v = m / kZonaKill;
-    return v * v;
+    return v * v * (3.0f - 2.0f * v);  // morbido: parte piano dall'inizio della zona e arriva piano al silenzio
 }
 
 namespace {
