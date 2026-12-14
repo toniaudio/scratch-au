@@ -352,6 +352,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   coincidono), a ore 3 +~2 dB; il limitatore del master protegge.
   Le voci MIDI vecchie restano (FX_DUB = tasto TAPE; FX_DRY_WET/PARAM1 = knob 1/2 dell'effetto scelto,
   FX_PARAM2 = damp / roll al contrario, FX_TEMPO = non usato: le assegnazioni salvate valgono ancora).
+  **Manopola e riverbero** (14/12, scelte dell'utente: "giro troppo e perdo la traccia", "riverbero più largo"): traccia
+  piena fino al 90% della corsa, poi giù fino a 0 in fondo (`seccoDi`, tutti e 4; l'effetto resta 0·20·50·100·100%).
+  REVERB: uscita 0,6 → 0,9 (+3,5 dB; il tetto 0,7 × traccia resta), centro 0,44 e `kLargo` 1,08 (correlazione
+  −0,07…−0,29, prima −0,2…+0,02 circa; con 1,15/0,42 arrivava a −0,39: troppo vicino alla controfase).
 - **Campionatore anche fuori da One Deck** (12/12, richiesta dell'utente): telefono = vista **SAMPLER** (DECK · MIXER ·
   PAD · FX · SAMPLER, `StatoApp.vista` 4), tablet = scheda SAMPLER accanto a MIXER / FX (`StatoMixer.tab` 2; col mixer
   esterno FX / SAMPLER); in One Deck non ci sono (il campionatore è al posto del deck B). Stesso pannello

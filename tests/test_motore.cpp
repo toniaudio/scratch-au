@@ -2167,6 +2167,7 @@ static void testEffetti() {
             }
             energia[coda] = dopo / prima;
             verifica(std::fabs(lr) / std::sqrt(ll * rr) < 0.3, "reverb: stereo largo");
+            if (std::fabs(lr) / std::sqrt(ll * rr) >= 0.3) std::printf("     correlazione %.3f\n", lr / std::sqrt(ll * rr));
         }
         verifica(energia[0] < energia[1] && energia[1] < energia[2], "reverb: coda corta (stanza piccola) < media < lunga (stanza grande)");
     }
@@ -2233,8 +2234,8 @@ static void testEffetti() {
     }
     {  // tabella: ore 9 / 12 / 3 (tutti gli effetti); lasciato il roll la traccia torna in pochi ms
         verifica(std::fabs(bagnatoDi(0.2f) - 0.2f) < 1e-6f && std::fabs(bagnatoDi(0.8f) - 1.0f) < 1e-6f && seccoDi(0.5f) == 1.0f &&
-                     std::fabs(seccoDi(0.8f) - 0.75f) < 1e-6f && seccoDi(1.0f) == 0.0f,
-                 "dry/wet: punti delle tabelle (ore 9, 12, 3)");
+                     seccoDi(0.9f) == 1.0f && std::fabs(seccoDi(0.95f) - 0.5f) < 1e-5f && seccoDi(1.0f) == 0.0f,
+                 "dry/wet: punti delle tabelle (ore 9, 12, 3; traccia piena fino al 90%)");
         Effetto e;
         e.prepara(sr);
         e.secondiBattito = 0.5f;

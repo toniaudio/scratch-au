@@ -30,9 +30,10 @@ inline float traPunti(float w, const float (&x)[5], const float (&y)[5]) {
     return y[4];
 }
 constexpr float kOre[5] = {0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
-// ECHO, TAPE, REVERB: effetto 0 · 20 · 50 · 100 · 100%, traccia 100 · 100 · 100 · 75 · 0%
+// ECHO, TAPE, REVERB: effetto 0 · 20 · 50 · 100 · 100%. Traccia piena fino al 90% della corsa, poi giù fino a 0 in
+// fondo (14/12, l'utente la perdeva girando troppo; prima 75% a ore 3).
 inline float bagnatoDi(float w) { return traPunti(w, kOre, {0.0f, 0.2f, 0.5f, 1.0f, 1.0f}); }
-inline float seccoDi(float w) { return traPunti(w, kOre, {1.0f, 1.0f, 1.0f, 0.75f, 0.0f}); }
+inline float seccoDi(float w) { return std::min(1.0f, std::max(0.0f, (1.0f - w) / 0.1f)); }
 // ROLL: stessa tabella (13/12, l'utente vuole la traccia sotto il dub roll)
 float semitoniRoll(float param1);  // 0…1 → −12…+12 (con una zona morta al centro)
 constexpr int kNumRoll = 6;

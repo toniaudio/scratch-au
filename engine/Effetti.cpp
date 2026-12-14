@@ -22,7 +22,7 @@ constexpr double kGiroAnello = 21589.0;  // somma delle lunghezze dell'anello: i
 // Piastra più grande dell'originale (13/12, l'utente: "troppo scatoloso"): riflessioni più rade e lontane, stanza ampia;
 // il decadimento si corregge (decad^kGrandezza) così il RT60 della STANZA resta quello di prima
 constexpr double kGrandezza = 1.4;
-constexpr float kLargo = 1.0f;  // lato rispetto al centro (× 0,9): sinistra e destra non correlate (~0), più largo di così suonerebbe in controfase
+constexpr float kLargo = 1.08f;  // lato rispetto al centro (14/12 più aperto, richiesta dell'utente); più largo suonerebbe in controfase
 
 // Saturazione morbida (approssimazione di tanh): il dub può andare in auto-oscillazione senza esplodere
 inline float satura(float x) {
@@ -456,7 +456,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 // entrata solo 400 Hz…10 kHz: niente bassi e medio-bassi che rimbombano ("scatola"), più pulito nel mix
                 revHp_.imposta(400.0f, 0.6f, sr);
                 revLp_.imposta(10000.0f, 0.6f, sr);
-                constexpr float kEntrata = 0.9f, kUscita = 0.6f;
+                constexpr float kEntrata = 0.9f, kUscita = 0.9f;  // uscita 0,6 → 0,9 (14/12: +3,5 dB, più presente)
                 // tetto: gli inviluppi calano come la coda (RT60 dell'anello), così una coda normale non viene schiacciata
                 const float rt60 = static_cast<float>(3.0 * kGiroAnello * kGrandezza / kFsPiastra) / (-4.0f * std::log10(decadBersaglio));
                 const float cala = std::exp(-6.9078f / (rt60 * sr));
@@ -500,7 +500,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     const float yr = kUscita * (T(anelloD1_[0], 353) + T(anelloD1_[0], 3627) - T(anelloAp2_[0].r, 1228) +
                                                 T(anelloD2_[0], 2673) - T(anelloD1_[1], 2111) - T(anelloAp2_[1].r, 335) -
                                                 T(anelloD2_[1], 121));
-                    const float centro = 0.45f * (yl + yr), lato = 0.5f * kLargo * (yl - yr);
+                    const float centro = 0.44f * (yl + yr), lato = 0.5f * kLargo * (yl - yr);
                     const float cl = (centro + lato) * bagnatoDi(wet), cr = (centro - lato) * bagnatoDi(wet);
                     // tetto: la traccia è il deck mentre il reverb è acceso; lasciato il pad il riferimento cala solo
                     // come la coda (un break dopo non la schiaccia a scatti)
