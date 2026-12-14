@@ -39,6 +39,7 @@ const FormatoTimecode& formatoTimecode(int tipo);
 uint32_t codiceSuccessivo(uint32_t codice, const FormatoTimecode& f);
 Codice128 codiceSuccessivo(Codice128 codice, const FormatoTimecode& f);
 Codice128 semeMk2(const FormatoTimecode& f);
+uint64_t chiave(Codice128 codice);  // chiave della tabella del Traktor MK2 (riassunto a 64 bit)
 
 class Timecode {
 public:
@@ -97,9 +98,10 @@ private:
 
     double sr_ = 48000.0;
     std::atomic<int> tipo_{kSerato};
-    std::unique_ptr<Tabella> tabelle_[kTipiTimecode];
-    std::atomic<const Tabella*> pronte_[kTipiTimecode];
-    std::mutex tabelleMutex_;  // impostaTipo da interfaccia e da prepara (mai dal thread audio)
+    // condivise dai giradischi (la tabella del Traktor MK2 pesa ~22 MB)
+    static std::unique_ptr<Tabella> tabelle_[kTipiTimecode];
+    static std::atomic<const Tabella*> pronte_[kTipiTimecode];
+    static std::mutex tabelleMutex_;  // impostaTipo da interfaccia e da prepara (mai dal thread audio)
 
     // filtri d'ingresso
     float dcP_ = 0.0f, dcS_ = 0.0f, kDc_ = 0.0f;

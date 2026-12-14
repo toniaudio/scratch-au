@@ -615,7 +615,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   bit invertito (Mixxx) sia no. Provato SOLO con un segnale sintetico (modello nostro): da provare col disco vero.
   Trovato anche: canale primario invertito rispetto a xwax per Serato/MixVibes/Traktor MK1 (senza Calibra la velocità
   si leggeva al contrario e la posizione mai). Ora come xwax, e in più i cavi invertiti si riconoscono da soli
-  (−1 regolare per 1,5 s senza posizione → canali scambiati; non per l'MK2).
+  (−1 regolare per 1,5 s senza posizione → canali scambiati; non per l'MK2); non durante Calibra). Polarità invertita del MK1 solo in avanti (come xwax).
+  Revisione: soglie "disco fermo" dell'MK2 sulla radice della derivata (cresce col quadrato della velocità: 0,2× era
+  preso per fermo), incrocio letto prima del Savitzky-Golay (lettura sul picco vero), tabelle condivise dai due
+  giradischi. Limite: la tabella MK2 (~160 ms, ~50 MB durante la costruzione) si fa sul thread dell'interfaccia.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

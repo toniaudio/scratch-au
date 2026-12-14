@@ -2491,7 +2491,7 @@ static void testTimecode() {
         chiavi.reserve(static_cast<size_t>(f.lunghezza));
         Codice128 c = semeMk2(f);
         for (int i = 0; i < f.lunghezza; ++i, c = codiceSuccessivo(c, f))
-            chiavi.push_back(static_cast<uint64_t>(c) ^ (static_cast<uint64_t>(c >> 64) * 0x9E3779B97F4A7C15ULL));
+            chiavi.push_back(chiave(c));
         std::sort(chiavi.begin(), chiavi.end());
         verifica(std::adjacent_find(chiavi.begin(), chiavi.end()) == chiavi.end(), "timecode Traktor MK2: codici tutti diversi");
     }
@@ -2545,11 +2545,19 @@ static void testTimecode() {
         std::vector<float> l, r;
         timecodeSintetico(f, sr, 1.0, 250000.0, [](double) { return -1.0; }, l, r);
         auto o = leggiTc(tc, l, r);
-        verifica(std::fabs(mediaTra(o.vel, 0.5, 1.0, sr) + 1.0f) < 0.01f && std::fabs(o.pos.back() - 99.0) < 0.06,
+        verifica(std::fabs(mediaTra(o.vel, 0.5, 1.0, sr) + 1.0f) < 0.01f && std::fabs(o.pos.back() - 99.0) < 0.01,
                  "Traktor MK2: all'indietro velocità = −1 e posizione che scende");
         timecodeSintetico(f, sr, 1.0, 250000.0, [](double) { return 0.5; }, l, r);
         o = leggiTc(tc, l, r);
         verifica(std::fabs(mediaTra(o.vel, 0.5, 1.0, sr) - 0.5f) < 0.01f, "Traktor MK2: metà velocità = 0,5");
+        // partenza lenta dopo una sosta, segnale come la puntina: 0,2× non va preso per disco fermo
+        Timecode tc2;
+        tc2.impostaTipo(kTraktorMk2);
+        tc2.prepara(sr);
+        timecodeSintetico(f, sr, 3.0, 250000.0, [](double t) { return t < 1.0 ? 1.0 : t < 1.5 ? 0.0 : 0.2; }, l, r, 1.0,
+                          0.3f, 1.0f, true);
+        o = leggiTc(tc2, l, r);
+        verifica(std::fabs(mediaTra(o.vel, 2.2, 3.0, sr) - 0.2f) < 0.02f, "Traktor MK2: lento (0,2×) dopo una sosta");
     }
     {  // punto 0: il disco comincia al secondo 20 → letto 20 s prima
         Timecode tc;

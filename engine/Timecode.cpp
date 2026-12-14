@@ -49,11 +49,6 @@ inline Codice128 codicePrecedente(Codice128 c, const FormatoTimecode& f) {
     return ((c << 1) & maschera) | l;
 }
 
-// chiave della tabella: il codice (fino a 32 bit) o un riassunto a 64 bit di quello da 110 (tutti diversi, test)
-inline uint64_t chiave(Codice128 c) {
-    return static_cast<uint64_t>(c) ^ (static_cast<uint64_t>(c >> 64) * 0x9E3779B97F4A7C15ULL);
-}
-
 inline float avvolgi(float a) {
     while (a > kDuePi * 0.5f) a -= kDuePi;
     while (a < -kDuePi * 0.5f) a += kDuePi;
@@ -65,6 +60,8 @@ inline float avvolgi(float a) {
 const FormatoTimecode& formatoTimecode(int tipo) { return kFormati[std::clamp(tipo, 0, kTipiTimecode - 1)]; }
 
 Codice128 semeMk2(const FormatoTimecode& f) { return unisci(f.semeMk2); }
+
+uint64_t chiave(Codice128 c) { return static_cast<uint64_t>(c) ^ (static_cast<uint64_t>(c >> 64) * 0x9E3779B97F4A7C15ULL); }
 
 Codice128 codiceSuccessivo(Codice128 c, const FormatoTimecode& f) {
     const Codice128 l = parita(c & (unisci(f.preseMk2) | 1));
@@ -105,8 +102,11 @@ struct Timecode::Tabella {
     }
 };
 
+std::unique_ptr<Timecode::Tabella> Timecode::tabelle_[kTipiTimecode];
+std::atomic<const Timecode::Tabella*> Timecode::pronte_[kTipiTimecode];
+std::mutex Timecode::tabelleMutex_;
+
 Timecode::Timecode() {
-    for (auto& p : pronte_) p.store(nullptr);
     for (auto& v : scope_) v.store(0.0f);
 }
 
@@ -212,6 +212,7 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         dcS_ = s + (dcS_ - s) * kDc_;
         p -= dcP_;
         s -= dcS_;
+        float sDecoder = 0.0f;  // MK2: derivata prima del Savitzky-Golay (senza i suoi 2 campioni di ritardo)
         if (mk2) {
             // via i salti: derivata, media esponenziale e Savitzky-Golay (5 punti, ordine 2-3)
             const float sLivelli = s;  // il secondario coi salti che portano i bit
@@ -221,6 +222,7 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
             sPrima_ = s;
             std::copy(storiaP_.begin() + 1, storiaP_.end(), storiaP_.begin());
             std::copy(storiaS_.begin() + 1, storiaS_.end(), storiaS_.begin());
+            sDecoder = eS_ * scalaDerivata;
             storiaP_[4] = eP_;
             storiaS_[4] = eS_;
             auto sg = [](const std::array<float, 5>& x) {
@@ -247,10 +249,12 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // shortcut: un trascinamento lentissimo (sotto ~1/6 di velocità) che dura più di 0,25 s si perde ancora.
         const float sogliaAlta = ampRif_ * (0.03f + 0.3f * sens);
         const bool appenaMosso = silenzio_ < static_cast<int64_t>(0.25 * sr_);
-        const bool fermo = amp < (appenaMosso ? ampRif_ * (0.005f + 0.06f * sens) : sogliaAlta);
+        // MK2: la derivata cresce col quadrato della velocità; riportata a "come la velocità" per le soglie
+        const float ampV = mk2 ? std::sqrt(amp * ampRif_) : amp;
+        const bool fermo = ampV < (appenaMosso ? ampRif_ * (0.005f + 0.06f * sens) : sogliaAlta);
         if (fermo) d = 0.0f;
         // puntina alzata o disco fermo (anche per il "dopo silenzio" della modalità assoluta): soglia alta
-        if (amp < sogliaAlta) {
+        if (ampV < sogliaAlta) {
             ++silenzio_;
         } else if (silenzio_ > 0) {
             ultimoSilenzio_ = silenzio_;
@@ -309,7 +313,7 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // --- bit della posizione: un bit per ciclo, letto dal primario quando il secondario passa per lo zero
         const float soglia = ampRif_ * 0.1f;
         if (!mk2) prim_.processa(p, soglia);
-        sec_.processa(s, soglia);
+        sec_.processa(mk2 ? sDecoder : s, soglia);
         int ciclo = -1;
         bool letto = false, tuttiPersi = true;
         if (prim_.scambiato) secPicco_ = std::fabs(s);  // il primario passa per lo zero: il secondario è al massimo
@@ -332,8 +336,8 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         if (mk2 && sec_.scambiato) {
             // il secondario è a un picco (derivata che scende) o a una valle: il livello di 2 campioni fa (ritardo della
             // derivata). Un salto in su o in giù rispetto ai due livelli prima dello stesso lato cambia il bit.
-            // All'indietro Mixxx legge il salto col verso opposto; se poi il disco vero lo vuole uguale ad avanti lo
-            // dice la seconda coppia di letture (avanti le due coppie leggono uguale): vale quella che trova il codice.
+            // All'indietro non si sa se il salto vale col verso opposto (variante 0) o uguale ad avanti (variante 1,
+            // quella del modello del test): si leggono tutte e due, vale quella che trova il codice. Avanti sono uguali.
             const bool picco = !sec_.positivo;
             const float r = grezzoS_[0];
             const float soglia2 = std::sqrt(quadS_) / (avanti_ ? 1.5f : 1.75f);
@@ -374,7 +378,8 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
             if (migliore->validi > kBitValidi && tabella != nullptr) ciclo = tabella->cerca(chiave(migliore->flusso));
             letto = true;
         }
-        if (!mk2 && sec_.scambiato && prim_.positivo == !f.polaritaInvertita) {
+        // come xwax: la polarità invertita vale solo in avanti
+        if (!mk2 && sec_.scambiato && prim_.positivo == !(f.polaritaInvertita && avanti_)) {
             // Il bit è nell'ampiezza del primario (alta = 1). Due letture: com'è (xwax: confronto con la media dei
             // picchi) e rispetto al secondario appena passato, che non porta bit. Nello scratch il segnale cresce e
             // cala con la velocità e la media resta indietro: lì la seconda continua a leggere la posizione.
@@ -426,7 +431,7 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         rovescio_ = !valida_ && std::fabs(vel + 1.0f) < 0.2f ? rovescio_ + 1 : 0;
         // shortcut: per il Traktor MK2 il verso giusto del bit all'indietro non è verificato su un disco vero (vedi le
         // due letture) e lo scambio automatico è più rischioso: lì solo con Calibra.
-        if (mk2) rovescio_ = 0;
+        if (mk2 || misura_ > 0) rovescio_ = 0;  // né durante Calibra
         if (rovescio_ > static_cast<int64_t>(1.5 * sr_)) {
             scambia_ = !scambia_;
             g_ = 1.0f / g_;
