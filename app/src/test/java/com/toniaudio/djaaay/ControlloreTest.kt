@@ -763,7 +763,8 @@ class ControlloreTest {
         assertTrue(stato.deck[0].dvs)
         assertEquals(7 to 0, piattaforma.ingressoAperto)
         assertEquals(1f, ponte.deck[0 to ParDeck.DVS])
-        // il tempo lo dà il vinile (dal motore): si vede sul fader, e spegnendo il DVS il deck continua così
+        // opzione Tempo = vinile: il tempo dal motore si vede sul fader, e spegnendo il DVS il deck continua così
+        stato.dvs.tempoVinile = true
         ponte.istantanea[7] = 0.05
         ponte.istantaneaDvs[4] = 1f  // ingresso aperto
         c.aggiornaDaMotore()
