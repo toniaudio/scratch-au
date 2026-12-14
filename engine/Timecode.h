@@ -96,7 +96,7 @@ private:
         }
     };
     void azzeraStato();
-    static int gemello(int tipo);  // l'altra variante dello stesso disco (Serato A ↔ B, Traktor MK1 ↔ MK2)
+    static int gemello(int tipo);  // l'altra variante dello stesso disco (Serato A ↔ B)
 
     double sr_ = 48000.0;
     std::atomic<int> tipo_{kSerato};

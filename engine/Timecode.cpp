@@ -130,8 +130,6 @@ int Timecode::gemello(int tipo) {
     switch (tipo) {
         case kSerato: return kSeratoB;
         case kSeratoB: return kSerato;
-        case kTraktor: return kTraktorMk2;
-        case kTraktorMk2: return kTraktor;
         default: return tipo;
     }
 }

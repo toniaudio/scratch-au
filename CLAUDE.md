@@ -655,6 +655,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   mai più dopo una posizione letta (`varianteTrovata_`, finché non si sceglie l'altra famiglia); cambio con
   compare_exchange (vince la scelta dell'utente); al cambio di tipo si azzera lo stato MK2 e niente salto di fase. Limite: un disco all'indietro > 1,5 s senza posizione scambia i canali (si rimettono
   appena si suona in avanti).
+  POI (14/12, richiesta dell'utente): **Traktor = solo MK2** (tipo 3 del motore, `TIPO_MOTORE_TIMECODE` = 0 / 3;
+  MK1 tolto dal riconoscimento, resta nel motore come tipo 1); il riconoscimento automatico vale solo per Serato A ↔ B.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

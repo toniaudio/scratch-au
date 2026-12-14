@@ -1486,7 +1486,7 @@ class Controllore(
     fun dvsTipo(tipo: Int, g: Int = 0) {
         val t = tipo.coerceIn(0, TIPI_TIMECODE.size - 1)
         if (g == 1) stato.dvs.tipoB = t else stato.dvs.tipo = t
-        ponte.impostaDvs(if (g == 1) ParDvs.TIPO_B else ParDvs.TIPO, t.toFloat())
+        ponte.impostaDvs(if (g == 1) ParDvs.TIPO_B else ParDvs.TIPO, TIPO_MOTORE_TIMECODE[t].toFloat())
         salvaDvs()
     }
 
@@ -1605,9 +1605,9 @@ class Controllore(
 
     private fun applicaDvs() {
         val dvs = stato.dvs
-        ponte.impostaDvs(ParDvs.TIPO, dvs.tipo.toFloat())
+        ponte.impostaDvs(ParDvs.TIPO, TIPO_MOTORE_TIMECODE[dvs.tipo].toFloat())
         ponte.impostaDvs(ParDvs.GIRI45, if (dvs.giri45) 1f else 0f)
-        ponte.impostaDvs(ParDvs.TIPO_B, dvs.tipoB.toFloat())
+        ponte.impostaDvs(ParDvs.TIPO_B, TIPO_MOTORE_TIMECODE[dvs.tipoB].toFloat())
         ponte.impostaDvs(ParDvs.GIRI45_B, if (dvs.giri45B) 1f else 0f)
         ponte.impostaDvs(ParDvs.INIZIO, dvs.inizio.toFloat())
         ponte.impostaDvs(ParDvs.INIZIO_B, dvs.inizioB.toFloat())

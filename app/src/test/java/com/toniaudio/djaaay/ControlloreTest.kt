@@ -842,7 +842,7 @@ class ControlloreTest {
         c.dvsTipo(1)
         c.dvsAssoluta(true)
         c.dvsGuadagno(6f)
-        assertEquals(1f, ponte.dvs[ParDvs.TIPO])
+        assertEquals(3f, ponte.dvs[ParDvs.TIPO])
         assertEquals(1f, ponte.dvs[ParDvs.ASSOLUTA])
         val altroPonte = PonteFinto()
         val altro = Controllore(StatoApp(), altroPonte, piattaforma, CoroutineScope(Dispatchers.Unconfined))
@@ -1158,7 +1158,7 @@ class ControlloreTest {
         c.dvsTipo(1, 1)
         c.dvsGiri45(true, 1)
         assertEquals(0f, ponte.dvs[ParDvs.TIPO])
-        assertEquals(1f, ponte.dvs[ParDvs.TIPO_B])
+        assertEquals(3f, ponte.dvs[ParDvs.TIPO_B])  // Traktor = MK2 nel motore
         assertEquals(1f, ponte.dvs[ParDvs.GIRI45_B])
         assertEquals(0, stato.dvs.tipo)
         assertEquals(1, stato.dvs.tipoB)

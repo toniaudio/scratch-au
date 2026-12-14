@@ -2565,12 +2565,11 @@ static void testTimecode() {
                      std::fabs(o.pos.back() - 64.0) < 0.01,
                  "dvs: cavi invertiti riconosciuti da soli (velocità +1 e posizione)");
     }
-    // scelto "Serato" o "Traktor": l'altra variante dello stesso disco si riconosce da sola suonando in avanti, anche
+    // scelto "Serato": l'altra variante dello stesso disco si riconosce da sola suonando in avanti, anche
     // coi cavi invertiti (prima lo scambio, poi la variante). shortcut: un disco fatto girare all'indietro > 1,5 s senza
     // posizione scambia i canali; si rimettono da soli appena si suona in avanti.
     for (auto [disco, scelto, cavi] : {std::tuple{kSeratoB, kSerato, false}, std::tuple{kSerato, kSeratoB, false},
-                                       std::tuple{kTraktor, kTraktorMk2, false}, std::tuple{kTraktorMk2, kTraktor, false},
-                                       std::tuple{kSeratoB, kSerato, true}, std::tuple{kTraktorMk2, kTraktor, true}}) {
+                                       std::tuple{kSeratoB, kSerato, true}, std::tuple{kSerato, kSeratoB, true}}) {
         const FormatoTimecode& f = formatoTimecode(disco);
         Timecode tc;
         tc.impostaTipo(scelto);
@@ -2584,22 +2583,6 @@ static void testTimecode() {
         if (!ok) std::printf("     tipo %d, invertiti %d, posizione %.3f\n", tc.tipo(), tc.canaliInvertiti(), o.pos.back());
         tc.impostaTipo(scelto);  // riscegliere la stessa famiglia non torna indietro
         verifica(tc.tipo() == disco, "dvs: riscegliendo la famiglia resta la variante trovata");
-    }
-    {  // Traktor giusto ma bit illeggibili (sinusoidi pure a 2000 Hz): un'andata e ritorno MK2, poi resta MK1 a velocità 1
-        Timecode tc;
-        tc.impostaTipo(kTraktor);
-        tc.prepara(sr);
-        std::vector<float> l(static_cast<size_t>(8 * sr)), r(l.size());
-        for (size_t i = 0; i < l.size(); ++i) {
-            const double a = 2.0 * M_PI * 2000.0 * static_cast<double>(i) / sr;
-            l[i] = 0.5f * static_cast<float>(std::sin(a));
-            r[i] = 0.5f * static_cast<float>(std::cos(a));
-        }
-        auto o = leggiTc(tc, l, r);
-        const float v = mediaTra(o.vel, 5.0, 8.0, sr);
-        verifica(tc.tipo() == kTraktor && std::fabs(std::fabs(v) - 1.0f) < 0.01f,
-                 "dvs: Traktor coi bit illeggibili non salta di continuo tra MK1 e MK2");
-        if (tc.tipo() != kTraktor || std::fabs(std::fabs(v) - 1.0f) >= 0.01f) std::printf("     tipo %d vel %.3f\n", tc.tipo(), v);
     }
     {  // Traktor MK2: indietro e scratch (velocità)
         const FormatoTimecode& f = formatoTimecode(kTraktorMk2);
