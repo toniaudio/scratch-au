@@ -646,7 +646,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   del vinile scalati (`vinileApp_`), in assoluta solo la puntina appoggiata porta al punto del vinile; SYNC (tempo e
   tocco per la fase, `Deck::costante`) funziona anche col deck in DVS che gira regolare. Vinile = come prima (fader che
   mostra il tempo del vinile); passando ad App il fader dei deck in DVS torna a 0. SLIP col DVS: vinile regolare da 0,2 s
-  che cambia velocità (> 10%) = ombra; tornato come prima per 0,15 s = salto lì; regolare a un'altra velocità o fermo per
+  che cambia velocità (> 15%, letta senza media) = ombra; tornato come prima per 20 ms = rientro con incrocio a potenza costante di
+  25 ms (anche per lo SLIP col dito; prima 0,15 s + media lenta e salto di 2 ms: "troppo lento e netto", l'utente); regolare a un'altra velocità o fermo per
   1,5 s = l'ombra si chiude; puntina alzata la annulla; niente SLIP in assoluta senza protezione al tempo del vinile.
   Revisione: scarto in assoluta, click al rientro a deck non in Play, cambio d'opzione col DVS acceso, ombra eterna.
   Limiti: al tempo dell'app la deriva del giradischi (pitch non a 0%) non si vede nei BPM / SYNC; in assoluta, con il

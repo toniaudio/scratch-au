@@ -196,6 +196,7 @@ private:
     const Traccia* tracciaDvs_ = nullptr;
     double posVecchia_ = 0.0;   // durante la dissolvenza di un salto
     int sfumaRestanti_ = 0;
+    int sfumaTot_ = kSfuma;     // lunghezza della dissolvenza in corso (più lunga al rientro dello SLIP)
     BloccaDC dcL_, dcR_;
 
     // Keylock: legge il brano in anticipo del suo ritardo, così l'uscita resta allineata alla puntina

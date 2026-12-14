@@ -3163,6 +3163,19 @@ static void testDvsTempoESlip() {
                       slip ? "acceso" : "spento", d.posizioneSecondi(), atteso);
         verifica(vicino(d.posizioneSecondi(), atteso, 0.03), testo);
     }
+    // SLIP: il rientro è quasi immediato (scratch finito a 1,6 s: a 1,65 s il brano è già dove sarebbe arrivato)
+    {
+        Motore m;
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.carica(sinusoide(440.0, 60.0, sr));
+        d.dvs = true;
+        d.slip = true;
+        suona(m, 1.65, [](double t) { return t < 1.0 ? 1.0 : t < 1.3 ? -1.0 : t < 1.6 ? 2.0 : 1.0; });
+        char testo[112];
+        std::snprintf(testo, sizeof testo, "dvs, slip: 50 ms dopo lo scratch il brano è già a %.3f s (atteso ~1,65)", d.posizioneSecondi());
+        verifica(vicino(d.posizioneSecondi(), 1.65, 0.02), testo);
+    }
     // SLIP, poi il vinile resta regolare a un'altra velocità (es. 45 giri): l'ombra si chiude, niente salto
     {
         Motore m;

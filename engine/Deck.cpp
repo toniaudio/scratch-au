@@ -147,7 +147,7 @@ void Deck::salta(double nuovaPos, bool perKeylock) {
     }
     const double delta = nuovaPos - pos_;
     posVecchia_ = pos_;
-    sfumaRestanti_ = kSfuma;
+    sfumaRestanti_ = sfumaTot_ = kSfuma;
     pos_ = nuovaPos;
     // se il dito è sul disco, il suo riferimento si sposta insieme alla puntina
     toccoAncora_ += delta;
@@ -159,6 +159,7 @@ void Deck::tornaDallOmbra() {
     inOmbra_ = ombraDvs_ = false;
     const double fine = traccia_ ? static_cast<double>(traccia_->lunghezza()) : ombra_;
     salta(std::min(ombra_, fine));
+    sfumaRestanti_ = sfumaTot_ = static_cast<int>(0.025 * srUscita_);  // rientro dello SLIP: incrocio di 25 ms, non uno stacco
     scivola_ = false;
     vel_ = motore_ ? base_ * rapportoMotore() : 0.0;
 }
@@ -455,27 +456,28 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
             const double v = timecode[i];
             vel_ = finitoDvs_ ? 0.0 : v * velVinile + correzioneDvs_;
             velDvs_ = vel_ + (velDvs_ - vel_) * coeffDvs_;
-            // SLIP: il vinile che gira regolare da 0,2 s e poi cambia velocità (mano sul disco) apre l'ombra, che
-            // scorre alla velocità di prima; tornato regolare per 0,15 s si salta lì
+            // SLIP: il vinile che gira regolare da 0,2 s e poi cambia velocità di colpo (mano sul disco) apre l'ombra,
+            // che scorre alla velocità di prima; tornato alla velocità di prima per 20 ms si rientra (incrocio 25 ms)
             tcLento_ = v + (tcLento_ - v) * coeffDvs_;
             const bool regolare = tcLento_ > 0.5 && std::fabs(v - tcLento_) < 0.05 * tcLento_;
             if (inOmbra_) {
-                const bool comePrima = std::fabs(tcLento_ - rifSlip_) < 0.03 * rifSlip_ &&
-                                       std::fabs(v - rifSlip_) < 0.05 * rifSlip_;
+                // rientro appena il disco torna alla velocità di prima (20 ms, senza aspettare la media lenta)
+                const bool comePrima = std::fabs(v - rifSlip_) < 0.05 * rifSlip_;
                 regolareDvs_ = comePrima ? regolareDvs_ + 1.0 : 0.0;
                 // regolare a un'altra velocità (45 giri, pitch del giradischi) o fermo per 1,5 s: l'ombra si chiude
                 // e si resta qui (niente salto molto più tardi)
                 altroDvs_ = !comePrima && (regolare || std::fabs(tcLento_) < 0.05) ? altroDvs_ + 1.0 : 0.0;
-                if (regolareDvs_ > 0.15 * srUscita_) {
+                if (regolareDvs_ > 0.02 * srUscita_) {
                     const double v0 = vel_;  // il salto parte alla velocità del vinile (anche a deck non in Play)
                     tornaDallOmbra();
                     vel_ = v0;
+                    regolareDvs_ = soglieSlip;  // la velocità di riferimento resta: si può riprendere a scratchare subito
                 } else if (altroDvs_ > 1.5 * srUscita_) {
                     inOmbra_ = ombraDvs_ = false;
                     regolareDvs_ = 0.0;
                 }
             } else {
-                if (regolareDvs_ >= soglieSlip && std::fabs(tcLento_ - rifSlip_) > 0.1 * rifSlip_) {
+                if (regolareDvs_ >= soglieSlip && std::fabs(v - rifSlip_) > 0.15 * rifSlip_) {
                     if (slipOra && !finitoDvs_ && !senzaSlipDvs_) {
                         inOmbra_ = ombraDvs_ = true;
                         altroDvs_ = 0.0;
@@ -528,9 +530,15 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         if (sfumaRestanti_ > 0) {
             float vl, vr;
             leggiFiltrato(t, posVecchia_, passo, vl, vr);
-            const float w = static_cast<float>(sfumaRestanti_) / kSfuma;
-            sl += (vl - sl) * w;
-            sr += (vr - sr) * w;
+            const float w = static_cast<float>(sfumaRestanti_) / static_cast<float>(sfumaTot_);
+            if (sfumaTot_ > kSfuma) {  // incrocio lungo tra punti diversi del brano: a potenza costante (niente buco)
+                const float a = std::sqrt(w), b = std::sqrt(1.0f - w);
+                sl = sl * b + vl * a;
+                sr = sr * b + vr * a;
+            } else {
+                sl += (vl - sl) * w;
+                sr += (vr - sr) * w;
+            }
             posVecchia_ += vel_;
             --sfumaRestanti_;
         }
