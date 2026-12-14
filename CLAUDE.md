@@ -562,7 +562,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     dell'utente cominci a ~18 s (non verificabile senza il disco/manuale).
   - USB diretto: 6 URB per lato (prima 3: ~4 ms di margine, crack se Android ferma il thread), ritardo +~6 ms;
     diagnostica "uscita senza suono" = URB d'uscita arrivati più tardi del margine e "campioni per pacchetto"
-    mandati/nominali. L'utente sente anche una qualità peggiore in diretto: in attesa del testo di DIAGNOSTICA.
+    mandati/nominali. L'utente sentiva anche una qualità peggiore in diretto: RISOLTO con questa versione (conferma dell'utente 14/12,
+    Flow 8). Prossima prova: DJ-Tech X10 (USB 1.1, 4 in + 4 out, 16 bit, 44,1/48 kHz) in DIRETTO con mixer esterno + DVS.
 - **CUE come i CDJ** (13/12, scelte dell'utente): in play = torna al cue e si ferma; da fermo = nuovo cue lì (con Q
   sulla battuta più vicina, `CueGiu` a = 1), tenuto = ascolto, Play intanto = continua. **Auto cue**: alla prima griglia
   del brano caricato (deck mai mosso, fermo, non in DVS) cue e puntina vanno sulla prima battuta ≥ 0; il Play premuto
