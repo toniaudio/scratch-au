@@ -18,13 +18,17 @@ Guadagni guadagniCrossfader(float x, int curva, bool inverti) {
     }
 }
 
-float guadagnoEQ(float m) {
+float dbEQ(float m) {
     m = std::clamp(m, 0.0f, 1.0f);
-    if (m < 0.5f) {
-        const float v = m / 0.5f;
-        return v * v;
-    }
-    return 1.0f + (m - 0.5f) * 2.0f;
+    if (m >= 0.5f) return (m - 0.5f) * 12.0f;
+    return -26.0f * std::min(1.0f, (0.5f - m) / (0.5f - kZonaKill));
+}
+
+float killEQ(float m) {
+    m = std::clamp(m, 0.0f, 1.0f);
+    if (m >= kZonaKill) return 1.0f;
+    const float v = m / kZonaKill;
+    return v * v;
 }
 
 namespace {
@@ -42,6 +46,7 @@ void Mixer::prepara(double sampleRate) {
         for (int c = 0; c < 2; ++c) {
             s.eq[c].imposta(220.0f, 2500.0f, sr_);  // bassi a 220 Hz (scelta dell'utente; prima 250, poi 180)
             s.eq[c].azzera();
+            for (auto& b : s.classico[c]) b.azzera();
             s.filtro[c].azzera();
         }
     }
@@ -58,9 +63,17 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
 
     const float gain0 = s.gain, alti0 = s.alti, medi0 = s.medi, bassi0 = s.bassi, vol0 = s.volume;
     s.gain = avvicina(s.gain, dbLineare(-12.0f + 24.0f * std::clamp(c.gain.load(), 0.0f, 1.0f)), k);
-    s.alti = avvicina(s.alti, guadagnoEQ(c.alti.load()), k);
-    s.medi = avvicina(s.medi, guadagnoEQ(c.medi.load()), k);
-    s.bassi = avvicina(s.bassi, guadagnoEQ(c.bassi.load()), k);
+    s.alti = avvicina(s.alti, killEQ(c.alti.load()), k);
+    s.medi = avvicina(s.medi, killEQ(c.medi.load()), k);
+    s.bassi = avvicina(s.bassi, killEQ(c.bassi.load()), k);
+    // EQ classico (curve morbide da mixer DJ): guadagni lisciati come le manopole; mentre si muovono, coefficienti
+    // calcolati ogni 16 campioni e raggiunti in linea retta (a blocchi la manopola che salta faceva un click)
+    const float dbB0 = s.dbB, dbM0 = s.dbM, dbA0 = s.dbA;
+    s.dbB = avvicina(s.dbB, dbEQ(c.bassi.load()), k);
+    s.dbM = avvicina(s.dbM, dbEQ(c.medi.load()), k);
+    s.dbA = avvicina(s.dbA, dbEQ(c.alti.load()), k);
+    const bool eqFermo = dbB0 == s.dbB && dbM0 == s.dbM && dbA0 == s.dbA && s.eqImpostato;
+    s.eqImpostato = true;
     const float v = std::clamp(c.volume.load(), 0.0f, 1.0f);
     s.volume = avvicina(s.volume, v * v, k);
 
@@ -90,6 +103,15 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
     float picco = 0.0f;
     for (int i = 0; i < frame; ++i) {
         const float t = static_cast<float>(i + 1) * inv;
+        if (!eqFermo && i % 16 == 0) {
+            const int passi = std::min(16, frame - i);
+            const float te = static_cast<float>(i + passi) * inv;
+            const float db[3] = {dbB0 + (s.dbB - dbB0) * te, dbM0 + (s.dbM - dbM0) * te, dbA0 + (s.dbA - dbA0) * te};
+            s.classico[0][0].imposta(BandaEQ::MensolaBassa, 70.0f, 0.7071f, db[0], sr_, passi);
+            s.classico[0][1].imposta(BandaEQ::Campana, 1000.0f, 0.5f, db[1], sr_, passi);
+            s.classico[0][2].imposta(BandaEQ::MensolaAlta, 13000.0f, 0.7071f, db[2], sr_, passi);
+            for (int b = 0; b < 3; ++b) s.classico[1][b].copiaCoefficienti(s.classico[0][b]);
+        }
         const float g = gain0 + (s.gain - gain0) * t;
         const float ga = alti0 + (s.alti - alti0) * t;
         const float gm = medi0 + (s.medi - medi0) * t;
@@ -98,7 +120,8 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         const float mx = mix0 + (s.filtroMix - mix0) * t;
         float* canali[2] = {l, r};
         for (int ch = 0; ch < 2; ++ch) {
-            const float x = canali[ch][i] * g;
+            float x = canali[ch][i] * g;
+            for (auto& banda : s.classico[ch]) x = banda.processa(x);
             float b, m, a;
             s.eq[ch].separa(x, b, m, a);
             const float eq = b * gb + m * gm + a * ga;

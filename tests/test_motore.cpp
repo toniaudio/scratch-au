@@ -410,8 +410,34 @@ static void testMixer() {
     verifica(vicino(guadagniCrossfader(0.0f, kCurvaTaglio, true).a, 0.0, 1e-6), "inverti scambia i lati");
     const Guadagni g = guadagniCrossfader(0.5f, kCurvaMorbida, false);
     verifica(vicino(g.a * g.a + g.b * g.b, 1.0, 1e-5), "morbida: potenza costante");
-    verifica(vicino(guadagnoEQ(0.5f), 1.0, 1e-6) && guadagnoEQ(0.0f) == 0.0f && vicino(guadagnoEQ(1.0f), 2.0, 1e-6),
-             "EQ: centro neutro, tutto a sinistra kill, tutto a destra +6 dB");
+    verifica(dbEQ(0.5f) == 0.0f && killEQ(0.5f) == 1.0f && vicino(dbEQ(1.0f), 6.0, 1e-5) &&
+                 vicino(dbEQ(kZonaKill), -26.0, 1e-4) && killEQ(kZonaKill) == 1.0f && killEQ(0.0f) == 0.0f,
+             "EQ: centro neutro, +6 dB a destra, −26 dB all'inizio della zona kill, kill in fondo");
+
+    // EQ classico: a metà corsa le curve sono morbide (BASSI −13 dB: 40 Hz scende molto, 1 kHz resta; MEDI +3 dB su 1 kHz)
+    {
+        auto livello = [](double hz, float bassi, float medi) {
+            Motore m;
+            m.prepara(48000.0);
+            m.deck[0].avvioSecondi = 0.0f;
+            m.deck[0].carica(sinusoide(hz, 10.0));
+            m.mixer.crossfader = 0.0f;
+            m.mixer.canale[0].volume = 1.0f;
+            m.mixer.master = 1.0f;
+            m.mixer.canale[0].bassi = bassi;
+            m.mixer.canale[0].medi = medi;
+            m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+            gira(m, 0.5);
+            return 20.0 * std::log10(gira(m, 0.5).picco / 0.5);
+        };
+        const float metaSinistra = 0.5f - 0.5f * (0.5f - kZonaKill);
+        const double b40 = livello(40.0, metaSinistra, 0.5f), b1k = livello(1000.0, metaSinistra, 0.5f);
+        const double m1k = livello(1000.0, 0.5f, 0.75f);
+        char testo[140];
+        std::snprintf(testo, sizeof testo, "EQ classico: BASSI −13 dB → 40 Hz %.1f dB, 1 kHz %.1f dB; MEDI +3 dB → 1 kHz %.1f dB",
+                      b40, b1k, m1k);
+        verifica(b40 < -9.0 && b40 > -14.0 && std::fabs(b1k) < 0.3 && std::fabs(m1k - 3.0) < 0.3, testo);
+    }
 
     // EQ: kill dei bassi su 50 Hz, kill degli alti su 6 kHz; neutro lascia passare
     struct Caso {
@@ -453,6 +479,29 @@ static void testMixer() {
         char testo[80];
         std::snprintf(testo, sizeof testo, "EQ bassi in kill: %.0f Hz resta (%.3f)", hz, p);
         verifica(p > 0.5 * 0.85, testo);
+    }
+
+    // EQ: BASSI che salta da −26 dB al centro (doppio tocco) con un basso a 50 Hz: niente click ai bordi dei blocchi
+    {
+        Mixer mx;
+        mx.prepara(48000.0);
+        mx.crossfader = 0.0f;
+        mx.canale[0].volume = 1.0f;
+        mx.canale[0].bassi = kZonaKill;
+        const int n = 256, blocchi = 200;
+        std::vector<float> l(n), r(n), z(n, 0.0f), z2(n, 0.0f), out(2 * n), uscita;
+        for (int k = 0; k < blocchi; ++k) {
+            if (k == 100) mx.canale[0].bassi = 0.5f;
+            for (int i = 0; i < n; ++i) l[i] = r[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 50.0 * (k * n + i) / 48000.0));
+            mx.render(l.data(), r.data(), z.data(), z2.data(), out.data(), n);
+            for (int i = 0; i < n; ++i) uscita.push_back(out[2 * i]);
+        }
+        float salto = 0.0f;  // derivata seconda (scalini): coefficienti a blocchi 0,065, ogni 8 campioni 0,003, a rampa 0,0001
+        for (size_t i = 100 * n; i + 2 < uscita.size(); ++i)
+            salto = std::max(salto, std::fabs(uscita[i + 2] - 2.0f * uscita[i + 1] + uscita[i]));
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "EQ: manopola che salta senza click (scalino %.4f)", salto);
+        verifica(salto < 0.001f, testo);
     }
 
     // EQ al centro: volume invariato anche sulle frequenze di confine tra le bande

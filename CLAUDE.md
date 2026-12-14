@@ -599,6 +599,12 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Filtro con risonanza** (13/12, scelta dell'utente: bozzo solo sopra i bassi; prima +6 dB, "troppo aggressivo" → +2 dB
   fisso): Q 1,13 con il taglio sopra 400 Hz, Butterworth sotto 200 Hz (kick sempre entro ~3 ms), raccordo in mezzo.
 - **EQ: taglio bassi/medi a 220 Hz** (13/12, l'utente: "toglie troppo anche sui medi"; prima 250, poi 180), sempre LR4 24 dB/ottava (12 dB scartato: kill meno netto e medi più toccati). Medi/alti a 2,5 kHz. L'analisi (waveform) resta a 250 Hz.
+- **EQ "classico + kill in fondo"** (14/12, l'utente: "più musicale"; scelta tra classico / classico+kill / isolatore
+  con manopola dolce / isolatore morbido): `BandaEQ` (Filtri.h, SVF di Simper) = BASSI mensola 70 Hz, MEDI campana 1 kHz
+  (Q 0,5), ALTI mensola 13 kHz; manopola: centro 0 dB, destra +6 dB, sinistra fino a −26 dB (`dbEQ`, lineare in dB) e
+  nell'ultimo 6% della corsa (`kZonaKill`) la banda dell'isolatore (220 Hz / 2,5 kHz) sfuma fino al silenzio (`killEQ`).
+  Coefficienti ogni 16 campioni raggiunti in linea retta mentre le manopole si muovono (la revisione ha trovato click a
+  ogni bordo di blocco; test "manopola che salta senza click"). Costo con FTZ: < 1% di un core.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

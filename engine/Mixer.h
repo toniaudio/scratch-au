@@ -28,8 +28,11 @@ struct Guadagni {
 // Guadagni dei due canali per una posizione del crossfader (0 = tutto A, 1 = tutto B).
 Guadagni guadagniCrossfader(float x, int curva, bool inverti);
 
-// Manopola EQ (0…1, centro 0,5 = neutro) → guadagno lineare: 0 = kill, 1 = +6 dB.
-float guadagnoEQ(float manopola);
+// Manopola EQ (0…1, centro 0,5 = neutro): EQ classico −26…+6 dB (dbEQ) e, nell'ultimo tratto a sinistra, la banda
+// che sfuma fino al silenzio (killEQ: 1 = intera, 0 = kill).
+constexpr float kZonaKill = 0.06f;
+float dbEQ(float manopola);
+float killEQ(float manopola);
 
 struct Canale {
     std::atomic<float> gain{0.5f};     // 0…1 → −12…+12 dB
@@ -85,7 +88,10 @@ public:
 
 private:
     struct Stato {
-        Isolatore3 eq[2];
+        Isolatore3 eq[2];         // solo per il kill in fondo alla corsa
+        BandaEQ classico[2][3];   // bassi (mensola 70 Hz), medi (campana 1 kHz), alti (mensola 13 kHz)
+        float dbB = 0.0f, dbM = 0.0f, dbA = 0.0f;
+        bool eqImpostato = false;
         FiltroSVF filtro[2];
         float gain = 1.0f, alti = 1.0f, medi = 1.0f, bassi = 1.0f, volume = 0.64f, xf = 1.0f;
         float filtroMix = 0.0f;  // 0 = filtro escluso, 1 = attivo
