@@ -644,6 +644,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   Serato debole (picchi ~−31 dBFS). Sotto ~0,1× (movimenti lentissimi) i bit non si leggono (né con soglie locali): la
   posizione torna appena il disco riprende velocità. Nel Serato vero anche il secondario porta il bit (la lettura
   "primario / secondario" non serve lì, innocua). Strumenti: scratchpad `strumenti/tcwav` e `strumenti/bit`.
+- **Timecode: solo Serato e Traktor, variante da sola** (14/12, richiesta dell'utente; MixVibes tolto dalle opzioni, resta
+  nel motore come tipo 2 per non cambiare gli indici): Opzioni › DVS › Timecode = **Serato · Traktor** (indice = tipo del
+  motore 0 / 1; i salvataggi vecchi: 1 e 3 → Traktor, gli altri → Serato, `famigliaTimecode`). `impostaTipo` costruisce
+  anche la tabella del gemello (`Timecode::gemello`: Serato A ↔ B, MK1 ↔ MK2). In `processa`: disco regolare (0,5…2×) per
+  1,5 s senza posizione → all'indietro (non MK2) scambia i canali come prima, altrimenti passa al gemello (`tipo_`, dal
+  blocco dopo). Riscegliendo la stessa famiglia resta la variante trovata. Sulle registrazioni dell'utente: Serato → lato
+  B a 3,8 s, Traktor → MK2 a 2,4 s. Limite: un disco all'indietro > 1,5 s senza posizione scambia i canali (si rimettono
+  appena si suona in avanti).
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

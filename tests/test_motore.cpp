@@ -2523,7 +2523,7 @@ static void testTimecode() {
         std::sort(chiavi.begin(), chiavi.end());
         verifica(std::adjacent_find(chiavi.begin(), chiavi.end()) == chiavi.end(), "timecode Traktor MK2: codici tutti diversi");
     }
-    for (int t = 0; t < 3; ++t) {
+    for (int t : {0, 1, 2, 4}) {
         const FormatoTimecode& f = formatoTimecode(t);
         std::vector<uint32_t> codici;
         codici.reserve(static_cast<size_t>(f.lunghezza));
@@ -2564,6 +2564,26 @@ static void testTimecode() {
         verifica(std::fabs(mediaTra(o.vel, 3.0, 4.0, sr) - 1.0f) < 0.01f && tc.canaliInvertiti() &&
                      std::fabs(o.pos.back() - 64.0) < 0.01,
                  "dvs: cavi invertiti riconosciuti da soli (velocità +1 e posizione)");
+    }
+    // scelto "Serato" o "Traktor": l'altra variante dello stesso disco si riconosce da sola suonando in avanti, anche
+    // coi cavi invertiti (prima lo scambio, poi la variante). shortcut: un disco fatto girare all'indietro > 1,5 s senza
+    // posizione scambia i canali; si rimettono da soli appena si suona in avanti.
+    for (auto [disco, scelto, cavi] : {std::tuple{kSeratoB, kSerato, false}, std::tuple{kSerato, kSeratoB, false},
+                                       std::tuple{kTraktor, kTraktorMk2, false}, std::tuple{kTraktorMk2, kTraktor, false},
+                                       std::tuple{kSeratoB, kSerato, true}, std::tuple{kTraktorMk2, kTraktor, true}}) {
+        const FormatoTimecode& f = formatoTimecode(disco);
+        Timecode tc;
+        tc.impostaTipo(scelto);
+        tc.prepara(sr);
+        std::vector<float> l, r;
+        timecodeSintetico(f, sr, 6.0, 60.0 * f.risoluzione, [](double) { return 1.0; }, l, r);
+        auto o = cavi ? leggiTc(tc, r, l) : leggiTc(tc, l, r);
+        const double vel = 1.0;
+        const bool ok = tc.tipo() == disco && tc.canaliInvertiti() == cavi && std::fabs(o.pos.back() - (60.0 + 6.0 * vel)) < 0.01;
+        verifica(ok, (std::string("dvs: ") + f.nome + (cavi ? " coi cavi invertiti" : "") + " riconosciuto da solo").c_str());
+        if (!ok) std::printf("     tipo %d, invertiti %d, posizione %.3f\n", tc.tipo(), tc.canaliInvertiti(), o.pos.back());
+        tc.impostaTipo(scelto);  // riscegliere la stessa famiglia non torna indietro
+        verifica(tc.tipo() == disco, "dvs: riscegliendo la famiglia resta la variante trovata");
     }
     {  // Traktor MK2: indietro e scratch (velocità)
         const FormatoTimecode& f = formatoTimecode(kTraktorMk2);

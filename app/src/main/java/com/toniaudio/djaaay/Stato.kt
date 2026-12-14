@@ -341,7 +341,11 @@ fun coppieDi(canali: Int) = if (canali <= 0) 4 else maxOf(1, canali / 2)
 /** "1-2", "3-4", … per la coppia di canali `i`. */
 fun testoCoppia(i: Int) = "${2 * i + 1}-${2 * i + 2}"
 
-val TIPI_TIMECODE = listOf("Serato A", "Trak. MK1", "MixVibes", "Trak. MK2", "Serato B")  // Serato A/B = i due lati del disco
+// Indice = tipo del motore (0 Serato lato A, 1 Traktor MK1): lato B e MK2 il motore li riconosce da solo.
+val TIPI_TIMECODE = listOf("Serato", "Traktor")
+
+/** Tipo salvato prima (motore: 0 Serato A, 1 MK1, 2 MixVibes, 3 MK2, 4 Serato B) → Serato o Traktor. */
+fun famigliaTimecode(salvato: Int): Int = if (salvato == 1 || salvato == 3) 1 else 0
 
 class StatoDvs {
     var schede by mutableStateOf<List<SchedaAudio>>(emptyList())

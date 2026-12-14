@@ -75,6 +75,7 @@ public:
     float livello() const { return livello_.load(std::memory_order_relaxed); }           // picco d'ingresso
     bool calibrato() const { return calibratoLetto_.load(std::memory_order_relaxed); }
     bool canaliInvertiti() const { return invertiLetto_.load(std::memory_order_relaxed); }
+    int tipo() const { return tipo_.load(std::memory_order_relaxed); }  // la variante in uso (anche quella trovata da sola)
     static constexpr int kPuntiScope = 256;
     // Ultimi punti (primario, secondario) normalizzati −1…1, per lo scope circolare.
     void copiaScope(float* xy) const;
@@ -95,6 +96,7 @@ private:
         }
     };
     void azzeraStato();
+    static int gemello(int tipo);  // l'altra variante dello stesso disco (Serato A ↔ B, Traktor MK1 ↔ MK2)
 
     double sr_ = 48000.0;
     std::atomic<int> tipo_{kSerato};
@@ -145,7 +147,7 @@ private:
         int validi = 0;
     };
     FlussoMk2 flussi_[4];  // picco, valle; le stesse col bit all'indietro come avanti
-    int64_t rovescio_ = 0;  // campioni letti a −1 regolare senza posizione: canali scambiati
+    int64_t rovescio_ = 0;  // campioni di disco regolare senza posizione: canali scambiati o altra variante
     int64_t senzaBit_ = 0;
     int64_t silenzio_ = 0;      // campioni consecutivi a disco fermo (o puntina alzata)
     int64_t ultimoSilenzio_ = 0;

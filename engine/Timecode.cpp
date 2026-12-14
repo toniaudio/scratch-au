@@ -126,14 +126,28 @@ void Timecode::prepara(double sampleRate) {
     azzeraStato();
 }
 
+int Timecode::gemello(int tipo) {
+    switch (tipo) {
+        case kSerato: return kSeratoB;
+        case kSeratoB: return kSerato;
+        case kTraktor: return kTraktorMk2;
+        case kTraktorMk2: return kTraktor;
+        default: return tipo;
+    }
+}
+
 void Timecode::impostaTipo(int tipo) {
     tipo = std::clamp(tipo, 0, kTipiTimecode - 1);
     std::lock_guard<std::mutex> lock(tabelleMutex_);
-    if (!tabelle_[tipo]) {
-        tabelle_[tipo] = std::make_unique<Tabella>(kFormati[tipo]);
-        pronte_[tipo].store(tabelle_[tipo].get(), std::memory_order_release);
+    for (int t : {tipo, gemello(tipo)}) {  // anche l'altra variante: il riconoscimento automatico ci passa da solo
+        if (!tabelle_[t]) {
+            tabelle_[t] = std::make_unique<Tabella>(kFormati[t]);
+            pronte_[t].store(tabelle_[t].get(), std::memory_order_release);
+        }
     }
-    tipo_.store(tipo);
+    // stessa famiglia (es. il riconoscimento è già passato al lato B): si resta sulla variante trovata
+    const int ora = tipo_.load();
+    if (ora != tipo && ora != gemello(tipo)) tipo_.store(tipo);
 }
 
 void Timecode::azzeraStato() {
@@ -428,17 +442,23 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // tra un bit e l'altro la posizione avanza con la velocità; senza bit per un secondo non è più sicura
         if (valida_) posizione_ += vel / sr_;
         if (senzaBit_ > static_cast<int64_t>(sr_)) valida_ = false;
-        // Disco che gira regolare a −1 per 1,5 s senza mai leggere la posizione: è in avanti coi canali scambiati
-        // (cavi sinistro/destro invertiti); all'indietro vero la posizione si leggerebbe. Si scambiano da soli.
-        rovescio_ = !valida_ && std::fabs(vel + 1.0f) < 0.2f ? rovescio_ + 1 : 0;
-        // shortcut: per il Traktor MK2 il verso giusto del bit all'indietro non è verificato su un disco vero (vedi le
-        // due letture) e lo scambio automatico è più rischioso: lì solo con Calibra.
-        if (mk2 || misura_ > 0) rovescio_ = 0;  // né durante Calibra
+        // Disco che gira regolare (0,5…2×, avanti o indietro) per 1,5 s senza mai leggere la posizione: col disco
+        // giusto la posizione si leggerebbe. All'indietro (non MK2) = cavi sinistro/destro invertiti: si scambiano;
+        // altrimenti è l'altra variante dello stesso disco (Serato lato A ↔ B, Traktor MK1 ↔ MK2): si passa a quella.
+        // Insieme convergono: es. MK2 coi cavi invertiti → MK1 → scambio → MK2.
+        rovescio_ = !valida_ && std::fabs(vel) > 0.5f && std::fabs(vel) < 2.0f ? rovescio_ + 1 : 0;
+        if (misura_ > 0) rovescio_ = 0;  // né durante Calibra
         if (rovescio_ > static_cast<int64_t>(1.5 * sr_)) {
-            scambia_ = !scambia_;
-            g_ = 1.0f / g_;
             rovescio_ = 0;
-            invertiLetto_.store(scambia_);
+            if (vel < 0.0f && !mk2) {
+                scambia_ = !scambia_;
+                g_ = 1.0f / g_;
+                invertiLetto_.store(scambia_);
+            } else if (gemello(t) != t) {
+                tipo_.store(gemello(t));  // vale dal prossimo blocco (la tabella c'è già: impostaTipo le fa tutte e due)
+                for (Lettore& x : lettori_) x.validi = 0;
+                for (FlussoMk2& x : flussi_) x.validi = 0;
+            }
         }
 
         // --- scope (un punto ogni 5 campioni: con 4 i punti cadevano sempre negli stessi 12 punti del ciclo Serato

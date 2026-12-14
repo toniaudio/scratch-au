@@ -1644,13 +1644,13 @@ class Controllore(
             d.coppia = v[0].toInt().coerceIn(0, 1)
         }
         d.guadagnoDb = v[1]
-        d.tipo = v[2].toInt().coerceIn(0, TIPI_TIMECODE.size - 1)
+        d.tipo = famigliaTimecode(v[2].toInt())
         d.giri45 = v[3] > 0.5f
         d.assoluta = v[4] > 0.5f
         d.sensibilita = v[5]
         d.protezione = v[6] > 0.5f
         // salvataggi di prima: il giradischi 2 come l'1
-        d.tipoB = v.getOrNull(8)?.toInt()?.coerceIn(0, TIPI_TIMECODE.size - 1) ?: d.tipo
+        d.tipoB = v.getOrNull(8)?.toInt()?.let(::famigliaTimecode) ?: d.tipo
         d.giri45B = v.getOrNull(9)?.let { it > 0.5f } ?: d.giri45
         d.inizio = v.getOrNull(10)?.toDouble() ?: 0.0
         d.inizioB = v.getOrNull(11)?.toDouble() ?: 0.0
