@@ -103,13 +103,17 @@ class MidiUsb(
         }
     }
 
+    // In un thread a parte: la chiusura passa dal servizio MIDI di Android e può restare appesa (es. il MIDI della
+    // Flow 8 mentre il collegamento DIRETTO ha la scheda): sul thread dell'interfaccia era un blocco di 20 s.
     private fun chiudi(a: Aperto) {
-        try {
-            a.ingresso?.close()
-            a.porta?.close()
-            a.dispositivo?.close()
-        } catch (_: Exception) {
-        }
+        Thread {
+            try {
+                a.ingresso?.close()
+                a.porta?.close()
+                a.dispositivo?.close()
+            } catch (_: Exception) {
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     /** Nome leggibile, senza i caratteri che servono a salvare le assegnazioni (@ = ; , a capo). */

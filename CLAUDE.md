@@ -606,6 +606,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   scratch serve il segnale vero: Opzioni › DVS › **Registra segnale 10 s** (`ParDvs.REGISTRA`,
   `Motore::registraTimecode`: il REC riceve l'ingresso grezzo del giradischi mostrato invece del master, WAV 16 bit in
   Musica/DVS, si ferma da solo). In attesa dei file Serato e MK2 dell'utente.
+- **Blocco alla chiusura** (14/12, registro dell'utente: "app bloccata", 20 s in `MainActivity.onDestroy` →
+  `MidiInputPort.close`, Flow 8 in DIRETTO): le porte MIDI si chiudono in un thread a parte (`MidiUsb.chiudi`).
 - **Passa-alto con volume compensato** (14/12, richiesta dell'utente, "si svuota troppo"; proposti +4 dB, scelti +2):
   sul lato HP il segnale filtrato sale da 0 dB (taglio a 150 Hz) a +2 dB (1 kHz e oltre), curva a S sulla frequenza in
   scala logaritmica, lisciato come le manopole (`Stato::compenso`). LP invariato. Se ancora vuoto: +3 dB (un numero).
