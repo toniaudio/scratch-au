@@ -75,18 +75,28 @@ class MidiUsb(
                 return@openDevice
             }
             a.dispositivo = aperto
-            // la "porta di uscita" del controller è quella da cui arrivano i suoi messaggi
-            val p = aperto.openOutputPort(0)
-            a.porta = p
-            if (device.inputPortCount > 0) a.ingresso = aperto.openInputPort(0)
-            val lettore = LettoreMidi(nome)
-            p?.connect(object : MidiReceiver() {
-                override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
-                    // thread del MIDI: si legge qui e si passa all'interfaccia
-                    lettore.leggi(msg, offset, count) { m -> principale.post { messaggio(m) } }
+            // le porte si aprono in un thread a parte: passano dal servizio MIDI di Android, che può restare appeso
+            // (es. la Flow 8 mentre il collegamento DIRETTO ha la scheda): sul thread dell'interfaccia era un blocco
+            Thread {
+                val p = try { aperto.openOutputPort(0) } catch (_: Exception) { null }  // da qui arrivano i messaggi
+                val i = try { if (device.inputPortCount > 0) aperto.openInputPort(0) else null } catch (_: Exception) { null }
+                principale.post {
+                    if (aperti[device.id] !== a) {  // tolto nel frattempo: si chiude quello che si è aperto
+                        chiudi(Aperto(nome).also { it.porta = p; it.ingresso = i })
+                        return@post
+                    }
+                    a.porta = p
+                    a.ingresso = i
+                    val lettore = LettoreMidi(nome)
+                    p?.connect(object : MidiReceiver() {
+                        override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+                            // thread del MIDI: si legge qui e si passa all'interfaccia
+                            lettore.leggi(msg, offset, count) { m -> principale.post { messaggio(m) } }
+                        }
+                    })
+                    avvisa()
                 }
-            })
-            avvisa()
+            }.apply { isDaemon = true }.start()
         }, principale)
     }
 
