@@ -10,12 +10,22 @@ namespace {
 constexpr float kDuePi = 6.28318530717959f;
 constexpr int kBitValidi = 24;  // bit consecutivi giusti prima di fidarsi della posizione (come xwax)
 
-// Parametri dei formati (da xwax): Serato CV02 lato A, Traktor Scratch lato A, MixVibes V2
-const FormatoTimecode kFormati[3] = {
-    {"Serato CV02", 1000, 20, 0x59017, 0x361e4, 712000, false, false, false},
-    {"Traktor", 2000, 23, 0x134503, 0x041040, 1500000, true, true, true},
-    {"MixVibes", 1300, 20, 0x22c90, 0x00008, 950000, false, false, true},
+// Parametri dei formati (da xwax): Serato CV02 lato A, Traktor Scratch lato A, MixVibes V2, Traktor MK2 lato A.
+// Canale primario come xwax: il destro, il sinistro solo per il Traktor MK1 (SWITCH_PRIMARY).
+const FormatoTimecode kFormati[kTipiTimecode] = {
+    {"Serato CV02", 1000, 20, 0x59017, 0x361e4, 712000, true, false, false, {}, {}},
+    {"Traktor", 2000, 23, 0x134503, 0x041040, 1500000, false, true, true, {}, {}},
+    {"MixVibes", 1300, 20, 0x22c90, 0x00008, 950000, true, false, true, {}, {}},
+    {"Traktor MK2", 2500, 110, 0, 0, 1845000, true, false, false,
+     {0xc6007c63eULL, 0x3fc00c60f8c1f00ULL}, {0x400000000040ULL, 0x0000010800000001ULL}},
 };
+
+inline Codice128 unisci(const uint64_t v[2]) { return (static_cast<Codice128>(v[0]) << 64) | v[1]; }
+
+inline uint32_t parita(Codice128 x) {
+    return static_cast<uint32_t>(__builtin_popcountll(static_cast<uint64_t>(x)) +
+                                 __builtin_popcountll(static_cast<uint64_t>(x >> 64))) & 1u;
+}
 
 inline uint32_t parita(uint32_t x) {
     x ^= x >> 16;
@@ -33,6 +43,17 @@ inline uint32_t codicePrecedente(uint32_t c, const FormatoTimecode& f) {
     return ((c << 1) & maschera) | l;
 }
 
+inline Codice128 codicePrecedente(Codice128 c, const FormatoTimecode& f) {
+    const Codice128 maschera = (static_cast<Codice128>(1) << f.bit) - 1;
+    const Codice128 l = parita(c & ((unisci(f.preseMk2) >> 1) | (static_cast<Codice128>(1) << (f.bit - 1))));
+    return ((c << 1) & maschera) | l;
+}
+
+// chiave della tabella: il codice (fino a 32 bit) o un riassunto a 64 bit di quello da 110 (tutti diversi, test)
+inline uint64_t chiave(Codice128 c) {
+    return static_cast<uint64_t>(c) ^ (static_cast<uint64_t>(c >> 64) * 0x9E3779B97F4A7C15ULL);
+}
+
 inline float avvolgi(float a) {
     while (a > kDuePi * 0.5f) a -= kDuePi;
     while (a < -kDuePi * 0.5f) a += kDuePi;
@@ -41,7 +62,14 @@ inline float avvolgi(float a) {
 
 }  // namespace
 
-const FormatoTimecode& formatoTimecode(int tipo) { return kFormati[std::clamp(tipo, 0, 2)]; }
+const FormatoTimecode& formatoTimecode(int tipo) { return kFormati[std::clamp(tipo, 0, kTipiTimecode - 1)]; }
+
+Codice128 semeMk2(const FormatoTimecode& f) { return unisci(f.semeMk2); }
+
+Codice128 codiceSuccessivo(Codice128 c, const FormatoTimecode& f) {
+    const Codice128 l = parita(c & (unisci(f.preseMk2) | 1));
+    return (c >> 1) | (l << (f.bit - 1));
+}
 
 uint32_t codiceSuccessivo(uint32_t c, const FormatoTimecode& f) {
     const uint32_t l = parita(c & (f.prese | 1u));
@@ -50,21 +78,30 @@ uint32_t codiceSuccessivo(uint32_t c, const FormatoTimecode& f) {
 
 // Tabella codice → numero di ciclo, ordinata per codice (ricerca binaria, nessuna allocazione nel thread audio)
 struct Timecode::Tabella {
-    std::vector<uint64_t> voci;  // (codice << 32) | ciclo
+    std::vector<uint64_t> chiavi;  // ordinate
+    std::vector<uint32_t> cicli;   // ciclo di ogni chiave
     explicit Tabella(const FormatoTimecode& f) {
+        std::vector<std::pair<uint64_t, uint32_t>> voci;
         voci.reserve(static_cast<size_t>(f.lunghezza));
-        uint32_t c = f.seme;
-        for (int i = 0; i < f.lunghezza; ++i) {
-            voci.push_back((static_cast<uint64_t>(c) << 32) | static_cast<uint32_t>(i));
-            c = codiceSuccessivo(c, f);
+        if (f.bit > 32) {
+            Codice128 c = semeMk2(f);
+            for (int i = 0; i < f.lunghezza; ++i, c = codiceSuccessivo(c, f)) voci.emplace_back(chiave(c), i);
+        } else {
+            uint32_t c = f.seme;
+            for (int i = 0; i < f.lunghezza; ++i, c = codiceSuccessivo(c, f)) voci.emplace_back(c, i);
         }
         std::sort(voci.begin(), voci.end());
+        chiavi.reserve(voci.size());
+        cicli.reserve(voci.size());
+        for (const auto& v : voci) {
+            chiavi.push_back(v.first);
+            cicli.push_back(v.second);
+        }
     }
-    int cerca(uint32_t codice) const {
-        const uint64_t chiave = static_cast<uint64_t>(codice) << 32;
-        auto it = std::lower_bound(voci.begin(), voci.end(), chiave);
-        if (it == voci.end() || (*it >> 32) != codice) return -1;
-        return static_cast<int>(*it & 0xFFFFFFFFu);
+    int cerca(uint64_t k) const {
+        auto it = std::lower_bound(chiavi.begin(), chiavi.end(), k);
+        if (it == chiavi.end() || *it != k) return -1;
+        return static_cast<int>(cicli[static_cast<size_t>(it - chiavi.begin())]);
     }
 };
 
@@ -81,12 +118,14 @@ void Timecode::prepara(double sampleRate) {
     kDc_ = std::exp(-kDuePi * 5.0f / sr);
     kOmega_ = 1.0f - std::exp(-1.0f / (0.0015f * sr));
     kAmp_ = 1.0f - std::exp(-1.0f / (0.03f * sr));
+    kE_ = 1.0f - std::exp(-1.0f / (sr * 0.05f / 2500.0f));  // come Mixxx: 1/20 del ciclo della portante MK2
+    kQuad_ = 1.0f - std::exp(-1.0f / (0.02f * sr));
     impostaTipo(tipo_.load());
     azzeraStato();
 }
 
 void Timecode::impostaTipo(int tipo) {
-    tipo = std::clamp(tipo, 0, 2);
+    tipo = std::clamp(tipo, 0, kTipiTimecode - 1);
     std::lock_guard<std::mutex> lock(tabelleMutex_);
     if (!tabelle_[tipo]) {
         tabelle_[tipo] = std::make_unique<Tabella>(kFormati[tipo]);
@@ -107,6 +146,12 @@ void Timecode::azzeraStato() {
     prim_ = sec_ = Incrocio{};
     for (Lettore& x : lettori_) x = Lettore{};
     secPicco_ = 0.0f;
+    pPrima_ = sPrima_ = eP_ = eS_ = quadS_ = 0.0f;
+    storiaP_.fill(0.0f);
+    storiaS_.fill(0.0f);
+    grezzoS_.fill(0.0f);
+    for (FlussoMk2& x : flussi_) x = FlussoMk2{};
+    rovescio_ = 0;
     valida_ = false;
     posizione_ = 0.0;
     senzaBit_ = 0;
@@ -145,7 +190,11 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
     const auto radPerVelocita = static_cast<float>(kDuePi * f.risoluzione * giri / sr_);  // radianti per campione a velocità 1
     const float sens = std::clamp(sensibilita.load(std::memory_order_relaxed), 0.0f, 1.0f);
     const bool primarioDestro = f.primarioDestro != scambia_;
-    const uint32_t maschera = (1u << f.bit) - 1u;
+    const bool mk2 = f.bit > 32;
+    const uint32_t maschera = mk2 ? 0u : (1u << f.bit) - 1u;
+    const Codice128 maschera128 = (static_cast<Codice128>(1) << std::min(f.bit, 127)) - 1;
+    // MK2: la derivata ha ampiezza ∝ frequenza; riportata a quella del segnale a velocità 1
+    const auto scalaDerivata = static_cast<float>(sr_ / (kDuePi * f.risoluzione * giri));
     const float kRifSu = 1.0f - std::exp(-1.0f / (0.05f * static_cast<float>(sr_)));
     const float kRifGiu = 1.0f - std::exp(-1.0f / (3.0f * static_cast<float>(sr_)));
     const float kQualita = 1.0f - std::exp(-1.0f / (0.2f * static_cast<float>(sr_)));
@@ -163,6 +212,25 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         dcS_ = s + (dcS_ - s) * kDc_;
         p -= dcP_;
         s -= dcS_;
+        if (mk2) {
+            // via i salti: derivata, media esponenziale e Savitzky-Golay (5 punti, ordine 2-3)
+            const float sLivelli = s;  // il secondario coi salti che portano i bit
+            eP_ += kE_ * ((p - pPrima_) - eP_);
+            eS_ += kE_ * ((s - sPrima_) - eS_);
+            pPrima_ = p;
+            sPrima_ = s;
+            std::copy(storiaP_.begin() + 1, storiaP_.end(), storiaP_.begin());
+            std::copy(storiaS_.begin() + 1, storiaS_.end(), storiaS_.begin());
+            storiaP_[4] = eP_;
+            storiaS_[4] = eS_;
+            auto sg = [](const std::array<float, 5>& x) {
+                return (-3.0f * (x[0] + x[4]) + 12.0f * (x[1] + x[3]) + 17.0f * x[2]) / 35.0f;
+            };
+            p = sg(storiaP_) * scalaDerivata;
+            s = sg(storiaS_) * scalaDerivata;
+            grezzoS_ = {grezzoS_[1], grezzoS_[2], sLivelli};
+            quadS_ += kQuad_ * (sLivelli * sLivelli - quadS_);
+        }
         const float sGrezzo = s;
         s = (s / g_ - p * sinE_) / cosE_;  // calibrazione: canali di pari ampiezza e a 90°
 
@@ -192,8 +260,8 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // velocità ferma: nello scratch il ritardo della media si sentirebbe, lì si usa il minimo
         const double v2 = std::fabs(static_cast<double>(omega2_));
         const bool stabile = std::fabs(static_cast<double>(omega1_ - omega2_)) < 0.02 * v2;
-        const double ciclo = stabile ? kDuePi / std::max(0.05 * static_cast<double>(radPerVelocita), v2) : 0.0;
-        const int finestra = static_cast<int>(std::clamp(std::lround(ciclo), 16L, static_cast<long>(kMedia - 1)));
+        const double cicloCamp = stabile ? kDuePi / std::max(0.05 * static_cast<double>(radPerVelocita), v2) : 0.0;
+        const int finestra = static_cast<int>(std::clamp(std::lround(cicloCamp), 16L, static_cast<long>(kMedia - 1)));
         const double prima = somme_[static_cast<size_t>(contati_ & (kMedia - 1))];
         ++contati_;
         somme_[static_cast<size_t>(contati_ & (kMedia - 1))] = prima + d;
@@ -240,10 +308,19 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
 
         // --- bit della posizione: un bit per ciclo, letto dal primario quando il secondario passa per lo zero
         const float soglia = ampRif_ * 0.1f;
-        prim_.processa(p, soglia);
+        if (!mk2) prim_.processa(p, soglia);
         sec_.processa(s, soglia);
+        int ciclo = -1;
+        bool letto = false, tuttiPersi = true;
         if (prim_.scambiato) secPicco_ = std::fabs(s);  // il primario passa per lo zero: il secondario è al massimo
-        if (prim_.scambiato || sec_.scambiato) {
+        if (mk2) {
+            // verso dalla velocità (gli incroci dei canali grezzi sono disturbati dai salti)
+            const bool avanti = vel > 0.0f ? true : vel < 0.0f ? false : avanti_;
+            if (avanti != avanti_) {
+                avanti_ = avanti;
+                for (FlussoMk2& x : flussi_) x.validi = 0;
+            }
+        } else if (prim_.scambiato || sec_.scambiato) {
             bool avanti = prim_.scambiato ? (prim_.positivo != sec_.positivo) : (prim_.positivo == sec_.positivo);
             if (f.faseInvertita) avanti = !avanti;
             if (avanti != avanti_) {
@@ -252,14 +329,57 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
             }
         }
         ++senzaBit_;
-        if (sec_.scambiato && prim_.positivo == !f.polaritaInvertita) {
+        if (mk2 && sec_.scambiato) {
+            // il secondario è a un picco (derivata che scende) o a una valle: il livello di 2 campioni fa (ritardo della
+            // derivata). Un salto in su o in giù rispetto ai due livelli prima dello stesso lato cambia il bit.
+            // All'indietro Mixxx legge il salto col verso opposto; se poi il disco vero lo vuole uguale ad avanti lo
+            // dice la seconda coppia di letture (avanti le due coppie leggono uguale): vale quella che trova il codice.
+            const bool picco = !sec_.positivo;
+            const float r = grezzoS_[0];
+            const float soglia2 = std::sqrt(quadS_) / (avanti_ ? 1.5f : 1.75f);
+            for (int variante = 0; variante < 2; ++variante) {
+                FlussoMk2& x = flussi_[(picco ? 0 : 1) + 2 * variante];
+                const bool uno = variante == 0 ? picco == avanti_ : picco;
+                if (!x.appena) {
+                    if (x.bit != uno && r - x.r1 > soglia2 && r - x.r2 > soglia2) {
+                        x.bit = uno;
+                        x.appena = true;
+                    } else if (x.bit == uno && r - x.r1 < -soglia2 && r - x.r2 < -soglia2) {
+                        x.bit = !uno;
+                        x.appena = true;
+                    }
+                } else {
+                    x.appena = false;
+                }
+                x.r2 = x.r1;
+                x.r1 = r;
+                const Codice128 b = x.bit ? 1 : 0;
+                if (avanti_) {
+                    x.codice = codiceSuccessivo(x.codice, f);
+                    x.flusso = (x.flusso >> 1) | (b << (f.bit - 1));
+                } else {
+                    x.codice = codicePrecedente(x.codice, f);
+                    x.flusso = ((x.flusso << 1) & maschera128) | b;
+                }
+                if (x.codice == x.flusso) {
+                    ++x.validi;
+                } else {
+                    x.codice = x.flusso;
+                    x.validi = 0;
+                }
+            }
+            const FlussoMk2* migliore = &flussi_[0];
+            for (const FlussoMk2& x : flussi_) if (x.validi > migliore->validi) migliore = &x;
+            tuttiPersi = migliore->validi == 0;
+            if (migliore->validi > kBitValidi && tabella != nullptr) ciclo = tabella->cerca(chiave(migliore->flusso));
+            letto = true;
+        }
+        if (!mk2 && sec_.scambiato && prim_.positivo == !f.polaritaInvertita) {
             // Il bit è nell'ampiezza del primario (alta = 1). Due letture: com'è (xwax: confronto con la media dei
             // picchi) e rispetto al secondario appena passato, che non porta bit. Nello scratch il segnale cresce e
             // cala con la velocità e la media resta indietro: lì la seconda continua a leggere la posizione.
             const float m = std::fabs(p);
             const float valori[2] = {m, secPicco_ > 1e-6f ? m / secPicco_ : 0.0f};
-            int ciclo = -1;
-            bool tuttiPersi = true;
             for (int j = 0; j < 2; ++j) {
                 Lettore& x = lettori_[j];
                 const uint32_t bit = valori[j] > x.livello ? 1u : 0u;
@@ -280,6 +400,9 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
                 if (x.validi > 0) tuttiPersi = false;
                 if (ciclo < 0 && x.validi > kBitValidi && tabella != nullptr) ciclo = tabella->cerca(x.flusso);
             }
+            letto = true;
+        }
+        if (letto) {
             senzaBit_ = 0;
             if (ciclo >= 0) {
                 if (!valida_) {
@@ -298,6 +421,18 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // tra un bit e l'altro la posizione avanza con la velocità; senza bit per un secondo non è più sicura
         if (valida_) posizione_ += vel / sr_;
         if (senzaBit_ > static_cast<int64_t>(sr_)) valida_ = false;
+        // Disco che gira regolare a −1 per 1,5 s senza mai leggere la posizione: è in avanti coi canali scambiati
+        // (cavi sinistro/destro invertiti); all'indietro vero la posizione si leggerebbe. Si scambiano da soli.
+        rovescio_ = !valida_ && std::fabs(vel + 1.0f) < 0.2f ? rovescio_ + 1 : 0;
+        // shortcut: per il Traktor MK2 il verso giusto del bit all'indietro non è verificato su un disco vero (vedi le
+        // due letture) e lo scambio automatico è più rischioso: lì solo con Calibra.
+        if (mk2) rovescio_ = 0;
+        if (rovescio_ > static_cast<int64_t>(1.5 * sr_)) {
+            scambia_ = !scambia_;
+            g_ = 1.0f / g_;
+            rovescio_ = 0;
+            invertiLetto_.store(scambia_);
+        }
 
         // --- scope (un punto ogni 4 campioni)
         if (++scopeConta_ >= 4) {

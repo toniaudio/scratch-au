@@ -616,10 +616,10 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
             }
             // con il giradischi 2 ognuno ha il suo disco (es. Serato sull'1, Traktor sul 2)
             val due = dvs.coppiaB >= 0
-            RigaScelta(if (due) "Timecode · giradischi 1" else "Tipo di timecode", TIPI_TIMECODE, dvs.tipo, larghezzaVoce = 88.dp) { c.dvsTipo(it) }
+            RigaScelta(if (due) "Timecode · giradischi 1" else "Tipo di timecode", TIPI_TIMECODE, dvs.tipo, larghezzaVoce = 76.dp) { c.dvsTipo(it) }
             RigaScelta(if (due) "Giri · giradischi 1" else "Giri", listOf("33⅓", "45"), if (dvs.giri45) 1 else 0) { c.dvsGiri45(it == 1) }
             if (due) {
-                RigaScelta("Timecode · giradischi 2", TIPI_TIMECODE, dvs.tipoB, larghezzaVoce = 88.dp) { c.dvsTipo(it, 1) }
+                RigaScelta("Timecode · giradischi 2", TIPI_TIMECODE, dvs.tipoB, larghezzaVoce = 76.dp) { c.dvsTipo(it, 1) }
                 RigaScelta("Giri · giradischi 2", listOf("33⅓", "45"), if (dvs.giri45B) 1 else 0) { c.dvsGiri45(it == 1, 1) }
             }
             Titolo("COME SEGUE IL VINILE")

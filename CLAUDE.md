@@ -607,6 +607,15 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (curva a S) fino al silenzio (`killEQ`).
   Coefficienti ogni 16 campioni raggiunti in linea retta mentre le manopole si muovono (la revisione ha trovato click a
   ogni bordo di blocco; test "manopola che salta senza click"). Costo con FTZ: < 1% di un core.
+- **Traktor MK2 e canali del timecode** (14/12, l'utente: "Traktor MK2 va malissimo, Serato (CV02.5) meglio ma non benissimo"):
+  il "Traktor" dell'app era il MK1 (2 kHz); l'MK2 è un altro formato (2500 Hz, codice da 110 bit, bit nei salti di
+  livello del secondario). Aggiunto `kTraktorMk2` (parametri e lettura dalla versione di xwax di Mixxx, GPL; scelta
+  "Traktor MK2" nelle opzioni, "Traktor" → "Traktor MK1"): velocità dalla derivata dei canali, bit dai salti tra picchi
+  (e tra valli) del secondario, tabella a 64 bit (~22 MB, si costruisce solo se scelto). All'indietro si prova sia il
+  bit invertito (Mixxx) sia no. Provato SOLO con un segnale sintetico (modello nostro): da provare col disco vero.
+  Trovato anche: canale primario invertito rispetto a xwax per Serato/MixVibes/Traktor MK1 (senza Calibra la velocità
+  si leggeva al contrario e la posizione mai). Ora come xwax, e in più i cavi invertiti si riconoscono da soli
+  (−1 regolare per 1,5 s senza posizione → canali scambiati; non per l'MK2).
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

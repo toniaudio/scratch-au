@@ -2415,10 +2415,17 @@ static void timecodeSintetico(const FormatoTimecode& f, double sr, double second
     const int primo = std::max(0, static_cast<int>(inizio) - 30 * f.risoluzione - 64);
     const int ultimo = static_cast<int>(inizio) + 30 * f.risoluzione + 64;
     std::vector<uint8_t> bit(static_cast<size_t>(ultimo + 1));
+    const bool mk2 = f.bit > 32;
     uint32_t c = f.seme;
+    Codice128 c2 = semeMk2(f);
     for (int k = 1; k <= ultimo; ++k) {
-        c = codiceSuccessivo(c, f);
-        bit[static_cast<size_t>(k)] = static_cast<uint8_t>((c >> (f.bit - 1)) & 1u);
+        if (mk2) {
+            c2 = codiceSuccessivo(c2, f);
+            bit[static_cast<size_t>(k)] = static_cast<uint8_t>((c2 >> (f.bit - 1)) & 1);
+        } else {
+            c = codiceSuccessivo(c, f);
+            bit[static_cast<size_t>(k)] = static_cast<uint8_t>((c >> (f.bit - 1)) & 1u);
+        }
     }
     double fase = inizio;  // in cicli
     for (size_t i = 0; i < n; ++i) {
@@ -2430,8 +2437,15 @@ static void timecodeSintetico(const FormatoTimecode& f, double sr, double second
         // la puntina vera dà un segnale che cresce con la velocità del disco
         const float amp = comeLaPuntina ? ampiezza * static_cast<float>(std::min(2.0, std::fabs(vel(t)))) : ampiezza;
         const float a = amp * (uno ? 1.0f : 0.75f);
-        const float p = a * static_cast<float>(std::cos(2.0 * M_PI * fase));
+        float p = a * static_cast<float>(std::cos(2.0 * M_PI * fase));
         float s = amp * squilibrio * static_cast<float>(std::sin(2.0 * M_PI * fase));
+        if (mk2) {
+            // MK2 (modello per il test): il livello del secondario cambia col bit del ciclo, dove passa per lo zero
+            const long k2 = static_cast<long>(std::floor(fase));
+            const bool uno2 = k2 >= primo && k2 <= ultimo && bit[static_cast<size_t>(k2)];
+            p = amp * static_cast<float>(std::cos(2.0 * M_PI * fase));
+            s *= uno2 ? 1.0f : 0.3f;
+        }
         if (f.faseInvertita) s = -s;  // stesso verso fisico, angolo che gira al contrario
         (f.primarioDestro ? r : l)[i] = p;
         (f.primarioDestro ? l : r)[i] = s;
@@ -2471,6 +2485,16 @@ static float scartoMassimo(const std::vector<float>& v, double da, double a, dou
 static void testTimecode() {
     const double sr = 48000.0;
     // i parametri dei formati danno codici tutti diversi lungo il disco (altrimenti la posizione sarebbe ambigua)
+    {  // Traktor MK2: anche i riassunti a 64 bit dei codici da 110 sono tutti diversi
+        const FormatoTimecode& f = formatoTimecode(kTraktorMk2);
+        std::vector<uint64_t> chiavi;
+        chiavi.reserve(static_cast<size_t>(f.lunghezza));
+        Codice128 c = semeMk2(f);
+        for (int i = 0; i < f.lunghezza; ++i, c = codiceSuccessivo(c, f))
+            chiavi.push_back(static_cast<uint64_t>(c) ^ (static_cast<uint64_t>(c >> 64) * 0x9E3779B97F4A7C15ULL));
+        std::sort(chiavi.begin(), chiavi.end());
+        verifica(std::adjacent_find(chiavi.begin(), chiavi.end()) == chiavi.end(), "timecode Traktor MK2: codici tutti diversi");
+    }
     for (int t = 0; t < 3; ++t) {
         const FormatoTimecode& f = formatoTimecode(t);
         std::vector<uint32_t> codici;
@@ -2485,7 +2509,7 @@ static void testTimecode() {
         verifica(unici, (std::string("timecode ") + f.nome + ": codici tutti diversi lungo il disco").c_str());
     }
 
-    for (int t = 0; t < 3; ++t) {
+    for (int t = 0; t < kTipiTimecode; ++t) {
         const FormatoTimecode& f = formatoTimecode(t);
         const std::string nome = f.nome;
         Timecode tc;
@@ -2502,6 +2526,31 @@ static void testTimecode() {
         if (std::fabs(fine - 62.0) >= 0.01) std::printf("     posizione letta %.4f\n", fine);
     }
 
+    {  // cavi sinistro/destro invertiti: dopo ~1,5 s di lettura a −1 senza posizione i canali si scambiano da soli
+        const FormatoTimecode& f = formatoTimecode(kSerato);
+        Timecode tc;
+        tc.prepara(sr);
+        std::vector<float> l, r;
+        timecodeSintetico(f, sr, 4.0, 60000.0, [](double) { return 1.0; }, l, r);
+        auto o = leggiTc(tc, r, l);  // canali scambiati
+        verifica(std::fabs(mediaTra(o.vel, 3.0, 4.0, sr) - 1.0f) < 0.01f && tc.canaliInvertiti() &&
+                     std::fabs(o.pos.back() - 64.0) < 0.01,
+                 "dvs: cavi invertiti riconosciuti da soli (velocità +1 e posizione)");
+    }
+    {  // Traktor MK2: indietro e scratch (velocità)
+        const FormatoTimecode& f = formatoTimecode(kTraktorMk2);
+        Timecode tc;
+        tc.impostaTipo(kTraktorMk2);
+        tc.prepara(sr);
+        std::vector<float> l, r;
+        timecodeSintetico(f, sr, 1.0, 250000.0, [](double) { return -1.0; }, l, r);
+        auto o = leggiTc(tc, l, r);
+        verifica(std::fabs(mediaTra(o.vel, 0.5, 1.0, sr) + 1.0f) < 0.01f && std::fabs(o.pos.back() - 99.0) < 0.06,
+                 "Traktor MK2: all'indietro velocità = −1 e posizione che scende");
+        timecodeSintetico(f, sr, 1.0, 250000.0, [](double) { return 0.5; }, l, r);
+        o = leggiTc(tc, l, r);
+        verifica(std::fabs(mediaTra(o.vel, 0.5, 1.0, sr) - 0.5f) < 0.01f, "Traktor MK2: metà velocità = 0,5");
+    }
     {  // punto 0: il disco comincia al secondo 20 → letto 20 s prima
         Timecode tc;
         tc.prepara(sr);

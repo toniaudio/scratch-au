@@ -1,9 +1,12 @@
-// DVS: legge il segnale di un vinile timecode (Serato CV02, Traktor, MixVibes) che arriva dalla scheda audio.
+// DVS: legge il segnale di un vinile timecode (Serato CV02, Traktor MK1 e MK2, MixVibes) che arriva dalla scheda audio.
 //
 // Il segnale sono due sinusoidi in quadratura (un canale "primario" e uno "secondario"): dall'angolo tra i due
 // si ricava a ogni campione quanto e in che verso gira il disco (velocità); l'ampiezza del primario, letta una
 // volta per ciclo, porta un bit di una sequenza pseudo-casuale (LFSR) da cui si ricava la posizione sul disco.
-// I parametri dei formati vengono da xwax (Mark Hills, GPL), il programma DVS libero di riferimento.
+// I parametri dei formati vengono da xwax (Mark Hills, GPL), il programma DVS libero di riferimento; quelli del
+// Traktor MK2 e il modo di leggerlo dalla versione di xwax dentro Mixxx (GPL).
+// Traktor MK2: portante a 2500 Hz con dei salti di livello che portano i bit (codice da 110 bit). La velocità si
+// legge dalla derivata dei canali (i salti spariscono), il bit dai salti tra un picco del secondario e il precedente.
 #pragma once
 
 #include <array>
@@ -15,7 +18,9 @@
 
 namespace djaaay {
 
-enum TipoTimecode : int { kSerato = 0, kTraktor = 1, kMixVibes = 2 };
+enum TipoTimecode : int { kSerato = 0, kTraktor = 1, kMixVibes = 2, kTraktorMk2 = 3 };
+constexpr int kTipiTimecode = 4;
+using Codice128 = unsigned __int128;
 
 struct FormatoTimecode {
     const char* nome;
@@ -26,11 +31,14 @@ struct FormatoTimecode {
     bool primarioDestro;      // il canale primario è il destro
     bool polaritaInvertita;   // il bit si legge col primario negativo
     bool faseInvertita;       // il verso "avanti" è l'opposto
+    uint64_t semeMk2[2], preseMk2[2];  // solo Traktor MK2 (bit > 32): parte alta e bassa
 };
 const FormatoTimecode& formatoTimecode(int tipo);
 
 // Il bit successivo di un codice (avanti nel disco).
 uint32_t codiceSuccessivo(uint32_t codice, const FormatoTimecode& f);
+Codice128 codiceSuccessivo(Codice128 codice, const FormatoTimecode& f);
+Codice128 semeMk2(const FormatoTimecode& f);
 
 class Timecode {
 public:
@@ -89,8 +97,8 @@ private:
 
     double sr_ = 48000.0;
     std::atomic<int> tipo_{kSerato};
-    std::unique_ptr<Tabella> tabelle_[3];
-    std::atomic<const Tabella*> pronte_[3];
+    std::unique_ptr<Tabella> tabelle_[kTipiTimecode];
+    std::atomic<const Tabella*> pronte_[kTipiTimecode];
     std::mutex tabelleMutex_;  // impostaTipo da interfaccia e da prepara (mai dal thread audio)
 
     // filtri d'ingresso
@@ -122,6 +130,20 @@ private:
     };
     Lettore lettori_[2];
     float secPicco_ = 0.0f;
+    // Traktor MK2: derivata lisciata (media esponenziale + Savitzky-Golay a 5 punti), secondario grezzo recente,
+    // e due letture dei bit, una sui picchi e una sulle valli del secondario
+    float pPrima_ = 0.0f, sPrima_ = 0.0f, eP_ = 0.0f, eS_ = 0.0f, kE_ = 0.0f;
+    std::array<float, 5> storiaP_{}, storiaS_{};
+    std::array<float, 3> grezzoS_{};
+    float quadS_ = 0.0f, kQuad_ = 0.0f;
+    struct FlussoMk2 {
+        float r1 = 0.0f, r2 = 0.0f;
+        bool bit = false, appena = false;
+        Codice128 codice = 0, flusso = 0;
+        int validi = 0;
+    };
+    FlussoMk2 flussi_[4];  // picco, valle; le stesse col bit all'indietro come avanti
+    int64_t rovescio_ = 0;  // campioni letti a −1 regolare senza posizione: canali scambiati
     int64_t senzaBit_ = 0;
     int64_t silenzio_ = 0;      // campioni consecutivi a disco fermo (o puntina alzata)
     int64_t ultimoSilenzio_ = 0;
