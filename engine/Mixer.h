@@ -98,6 +98,7 @@ private:
         float cuffia = 0.0f;     // quanto il canale entra in cuffia (sfuma, niente click)
         bool passaAlto = false;  // tipo di filtro che sta suonando
         float fc = 20000.0f, q = 0.8f;
+        float compenso = 1.0f;   // passa-alto: volume in più per le basse che mancano (fino a +2 dB)
     };
     void canaleRender(int n, float* l, float* r, int frame);
 

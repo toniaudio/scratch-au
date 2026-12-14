@@ -95,6 +95,11 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         obiettivoMix = quanto > 0.0f ? 1.0f : 0.0f;
     }
     const bool passaAlto = s.passaAlto;
+    // Passa-alto: il suono si svuota, si compensa con un volume che sale morbido (curva a S sulla frequenza in
+    // scala logaritmica) da 0 dB a 150 Hz a +2 dB a 1 kHz (scelta dell'utente), lisciato come le manopole
+    const float tc = std::clamp(std::log(s.fc / 150.0f) / std::log(1000.0f / 150.0f), 0.0f, 1.0f);
+    const float compenso0 = s.compenso;
+    s.compenso = avvicina(s.compenso, passaAlto ? dbLineare(2.0f * tc * tc * (3.0f - 2.0f * tc)) : 1.0f, k);
     for (auto& fl : s.filtro) fl.imposta(s.fc, s.q, sr_);
     const float mix0 = s.filtroMix;
     s.filtroMix = avvicina(s.filtroMix, obiettivoMix, obiettivoMix == 0.0f && quanto > 0.0f ? kVeloce : k);
@@ -118,6 +123,7 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         const float gb = bassi0 + (s.bassi - bassi0) * t;
         const float gv = vol0 + (s.volume - vol0) * t;
         const float mx = mix0 + (s.filtroMix - mix0) * t;
+        const float gc = compenso0 + (s.compenso - compenso0) * t;
         float* canali[2] = {l, r};
         for (int ch = 0; ch < 2; ++ch) {
             float x = canali[ch][i] * g;
@@ -127,7 +133,7 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
             const float eq = b * gb + m * gm + a * ga;
             float lp, hp;
             s.filtro[ch].processa(eq, lp, hp);
-            const float filtrato = passaAlto ? hp : lp;
+            const float filtrato = passaAlto ? hp * gc : lp;
             const float pre = eq + (filtrato - eq) * mx;
             if (i < kMaxCuffie) (ch == 0 ? preL_[n] : preR_[n])[i] = pre;  // prima del fader: per le cuffie
             const float y = pre * gv;

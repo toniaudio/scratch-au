@@ -599,6 +599,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **CUE sulla waveform** (13/12): riga bianca leggera con triangolino bianco in basso nel punto del CUE.
 - **Filtro con risonanza** (13/12, scelta dell'utente: bozzo solo sopra i bassi; prima +6 dB, "troppo aggressivo" → +2 dB
   fisso): Q 1,13 con il taglio sopra 400 Hz, Butterworth sotto 200 Hz (kick sempre entro ~3 ms), raccordo in mezzo.
+- **Passa-alto con volume compensato** (14/12, richiesta dell'utente, "si svuota troppo"; proposti +4 dB, scelti +2):
+  sul lato HP il segnale filtrato sale da 0 dB (taglio a 150 Hz) a +2 dB (1 kHz e oltre), curva a S sulla frequenza in
+  scala logaritmica, lisciato come le manopole (`Stato::compenso`). LP invariato. Se ancora vuoto: +3 dB (un numero).
 - **EQ: taglio bassi/medi a 220 Hz** (13/12, l'utente: "toglie troppo anche sui medi"; prima 250, poi 180), sempre LR4 24 dB/ottava (12 dB scartato: kill meno netto e medi più toccati). Medi/alti a 2,5 kHz. L'analisi (waveform) resta a 250 Hz.
 - **EQ "classico + kill in fondo"** (14/12, l'utente: "più musicale"; scelta tra classico / classico+kill / isolatore
   con manopola dolce / isolatore morbido): `BandaEQ` (Filtri.h, SVF di Simper) = BASSI mensola 70 Hz, MEDI campana 1 kHz

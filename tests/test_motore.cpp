@@ -573,6 +573,34 @@ static void testMixer() {
         }
     }
 
+    // Passa-alto: volume compensato, 0 dB sotto 150 Hz, +2 dB da 1 kHz (sinusoide a 7,1 kHz, lontana dal taglio)
+    {
+        auto picco = [](float filtro) {
+            Mixer mx;
+            mx.prepara(48000.0);
+            mx.crossfader = 0.0f;
+            mx.canale[0].volume = 1.0f;
+            mx.canale[0].filtro = filtro;
+            const int n = 240;
+            std::vector<float> l(n), r(n), z(n, 0.0f), z2(n, 0.0f), out(2 * n);
+            float p = 0.0f;
+            for (int k = 0; k < 400; ++k) {
+                for (int i = 0; i < n; ++i) l[i] = r[i] = 0.1f * static_cast<float>(std::sin(2.0 * M_PI * 7100.0 * (k * n + i) / 48000.0));
+                mx.render(l.data(), r.data(), z.data(), z2.data(), out.data(), n);
+                if (k > 300) for (int i = 0; i < n; ++i) p = std::max(p, std::fabs(out[2 * i]));
+            }
+            return p;
+        };
+        // manopola per il taglio fc: 20·400^q = fc
+        auto manopola = [](double fc) { return static_cast<float>(0.02 + 0.98 * std::log(fc / 20.0) / std::log(400.0)); };
+        const double zero = picco(0.0f);
+        const double a100 = 20.0 * std::log10(picco(manopola(100.0)) / zero);
+        const double a1k = 20.0 * std::log10(picco(manopola(1000.0)) / zero);
+        const double a3k = 20.0 * std::log10(picco(manopola(1500.0)) / zero);  // 7,1 kHz ancora un po' sul bozzo della risonanza
+        char testo[120];
+        std::snprintf(testo, sizeof testo, "filtro HP: compenso 100 Hz %+.2f, 1 kHz %+.2f, 1,5 kHz %+.2f dB (0 / +2 / +2)", a100, a1k, a3k);
+        verifica(std::fabs(a100) < 0.15 && std::fabs(a1k - 2.0) < 0.3 && std::fabs(a3k - 2.0) < 0.5, testo);
+    }
     // Risonanza sul taglio: LP a 2 kHz, una sinusoide a 2 kHz esce ~+1 dB (= Q; il bozzo è +2 dB poco sotto)
     {
         auto picco = [](float filtro) {
