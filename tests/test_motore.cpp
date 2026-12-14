@@ -2692,6 +2692,36 @@ static void testTimecode() {
         o = leggiTc(tc, l, r);
         verifica(!tc.calibrato() && mediaTra(o.vel, 0.3, 1.0, sr) < 0.0f, "dvs: azzera toglie la calibrazione");
     }
+    {  // DVS, brano finito col vinile che gira: fermo alla fine; puntina alzata e rimessa giù → riparte dal CUE
+        Motore m;
+        m.prepara(sr);
+        m.deck[0].carica(sinusoide(440.0, 3.0, 44100.0));
+        m.deck[0].dvs = true;
+        std::vector<float> l, r, inter, out(512);
+        auto spingi = [&](double secondi, double inizio, double v) {
+            timecodeSintetico(serato, sr, secondi, inizio, [v](double) { return v; }, l, r);
+            if (v == 0.0) std::fill(l.begin(), l.end(), 0.0f), std::fill(r.begin(), r.end(), 0.0f);
+            for (size_t i = 0; i < l.size(); i += 256) {
+                const int k = static_cast<int>(std::min<size_t>(256, l.size() - i));
+                inter.resize(static_cast<size_t>(k) * 2);
+                for (int j = 0; j < k; ++j) {
+                    inter[static_cast<size_t>(2 * j)] = l[i + j];
+                    inter[static_cast<size_t>(2 * j + 1)] = r[i + j];
+                }
+                m.ingresso[0].scrivi(inter.data(), k, 2, 0);
+                m.render(out.data(), k);
+            }
+        };
+        spingi(4.0, 30000.0, 1.0);
+        const double fine = m.deck[0].posizioneSecondi();
+        spingi(0.5, 34000.0, -1.0);  // anche tornando indietro col vinile resta lì
+        verifica(vicino(fine, 3.0, 0.01) && vicino(m.deck[0].posizioneSecondi(), 3.0, 0.01),
+                 "dvs: brano finito, il deck resta fermo alla fine col vinile che gira");
+        spingi(0.5, 0.0, 0.0);       // puntina alzata
+        spingi(1.0, 50000.0, 1.0);   // rimessa giù altrove
+        verifica(vicino(m.deck[0].posizioneSecondi(), 1.0, 0.1),
+                 "dvs: puntina rimessa giù dopo la fine, si riparte dal punto di inizio");
+    }
     {  // deck che segue il vinile: velocità relativa, poi posizione assoluta alla "puntina appoggiata"
         Motore m;
         m.prepara(sr);

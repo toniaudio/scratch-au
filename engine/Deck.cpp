@@ -139,6 +139,7 @@ bool Deck::loopToccaAnticipo() const {
 }
 
 void Deck::salta(double nuovaPos, bool perKeylock) {
+    if (perKeylock) finitoDvs_ = false;  // hot cue, CUE, caricamento…: si riparte da lì
     if (nuovaPos == pos_) return;
     if (perKeylock) {
         attesaKey_ = keylock_.riscaldamento();
@@ -344,7 +345,7 @@ void Deck::render(float* l, float* r, int frame, const float* velocitaTimecode) 
     for (int fatti = 0; fatti < frame; fatti += kMaxBlocco)
         renderBlocco(l + fatti, r + fatti, std::min(kMaxBlocco, frame - fatti), tc ? tc + fatti : nullptr);
     correzioneDvs_ = 0.0;  // vale solo per il blocco dopo la lettura della posizione
-    if (!tc) agganciatoDvs_ = false;
+    if (!tc) agganciatoDvs_ = finitoDvs_ = false;
 }
 
 void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool dopoSilenzio, bool protezione) {
@@ -358,6 +359,11 @@ void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool do
     const bool nuovo = !agganciatoDvs_ || tracciaDvs_ != traccia_;
     // puntina appoggiata (o DVS appena acceso, brano appena caricato): si va dove dice il vinile; con la protezione i
     // salti della puntina mentre suona si ignorano
+    // brano finito: la puntina alzata e rimessa giù lo fa ripartire (in relativa dal punto di inizio, il CUE)
+    if (finitoDvs_ && riacquisito && dopoSilenzio) {
+        if (!assoluta) salta(std::min(cue_, static_cast<double>(traccia_->lunghezza())));
+        finitoDvs_ = false;
+    }
     if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && diff > 0.25 * sr))) {
         if (diff > 0.02 * sr && (pos_ < static_cast<double>(traccia_->lunghezza()) || vinile < pos_)) salta(vinile);
         scartoDvs_ = 0.0;
@@ -428,7 +434,8 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         const double velMotore = motore_ ? velNormale : 0.0;
         if (timecode) {
             // DVS: il disco va come il vinile (il pitch del deck non conta: lo dà il giradischi)
-            vel_ = static_cast<double>(timecode[i]) * base_ + correzioneDvs_;
+            // a brano finito il deck resta fermo alla fine anche se il vinile gira
+            vel_ = finitoDvs_ ? 0.0 : static_cast<double>(timecode[i]) * base_ + correzioneDvs_;
             velDvs_ = vel_ + (velDvs_ - vel_) * coeffDvs_;
         } else if (tocco_) {
             campioniDaUltimoTocco_ += 1.0;
@@ -528,6 +535,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         }
         if (pos_ >= fine) {
             pos_ = fine;
+            if (timecode && vel_ > 0.0 && !tocco_) finitoDvs_ = true;
             if (!tocco_ && !timecode) {
                 // brano finito suonando: torna al punto di inizio (il CUE, di solito la prima battuta) e resta fermo lì
                 const bool suonava = motore_ || vel_ > 0.0;
