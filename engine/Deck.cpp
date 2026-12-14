@@ -107,7 +107,7 @@ double Deck::durataBattutaQui() const { return griglia_->durataA(pos_ / traccia_
 double Deck::durataMediaQui() const { return griglia_->durataMediaA(pos_ / traccia_->sampleRate); }
 
 double Deck::rapportoBase() const {
-    if (rapportoDvs_ > 0.0) return rapportoDvs_;
+    if (rapportoDvs_ > 0.0 && tempoVinile.load(std::memory_order_relaxed)) return rapportoDvs_;
     return rapportoBase_ > 0.0 ? rapportoBase_ : 1.0 + static_cast<double>(pitch.load(std::memory_order_relaxed));
 }
 
@@ -156,7 +156,7 @@ void Deck::salta(double nuovaPos, bool perKeylock) {
 }
 
 void Deck::tornaDallOmbra() {
-    inOmbra_ = false;
+    inOmbra_ = ombraDvs_ = false;
     const double fine = traccia_ ? static_cast<double>(traccia_->lunghezza()) : ombra_;
     salta(std::min(ombra_, fine));
     scivola_ = false;
@@ -242,6 +242,7 @@ void Deck::applica(const ComandoDeck& c) {
             if (slip.load(std::memory_order_relaxed) && !dvs.load(std::memory_order_relaxed) && !inOmbra_ && motore_ &&
                 !anteprimaCue_) {
                 inOmbra_ = true;
+                ombraDvs_ = false;
                 ombra_ = pos_;
             }
             tocco_ = true;
@@ -354,9 +355,17 @@ void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool do
         return;
     }
     const double sr = traccia_->sampleRate;
-    const double vinile = secondi * sr;
-    const double diff = std::fabs(vinile - pos_);
+    const bool app = !tempoVinile.load(std::memory_order_relaxed);
+    const double vinileVero = secondi * sr;
+    const double diff = std::fabs(vinileVero - pos_);
     const bool nuovo = !agganciatoDvs_ || tracciaDvs_ != traccia_;
+    // tempo dell'app: il deck segue gli spostamenti del vinile moltiplicati per il tempo del deck (pitch o SYNC)
+    vinileApp_ = nuovo ? vinileVero : vinileApp_ + (vinileVero - vinilePrima_) * (app ? rapportoMotore() : 1.0);
+    vinilePrima_ = vinileVero;
+    const double vinile = app ? vinileApp_ : vinileVero;
+    if (riacquisito && dopoSilenzio && ombraDvs_) inOmbra_ = ombraDvs_ = false;  // puntina alzata: niente SLIP
+    // assoluta senza protezione col tempo del vinile: il brano va sempre dove dice il vinile, lo SLIP non ha senso
+    senzaSlipDvs_ = assoluta && !protezione && !app;
     // puntina appoggiata (o DVS appena acceso, brano appena caricato): si va dove dice il vinile; con la protezione i
     // salti della puntina mentre suona si ignorano
     // brano finito: la puntina alzata e rimessa giù lo fa ripartire (in relativa dal punto di inizio, il CUE)
@@ -364,9 +373,10 @@ void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool do
         if (!assoluta) salta(std::min(cue_, static_cast<double>(traccia_->lunghezza())));
         finitoDvs_ = false;
     }
-    if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && diff > 0.25 * sr))) {
-        if (diff > 0.02 * sr && (pos_ < static_cast<double>(traccia_->lunghezza()) || vinile < pos_)) salta(vinile);
-        scartoDvs_ = 0.0;
+    // (al tempo dell'app il deck si stacca piano dal vinile: in assoluta conta solo dove si appoggia la puntina)
+    if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && !app && diff > 0.25 * sr))) {
+        if (diff > 0.02 * sr && (pos_ < static_cast<double>(traccia_->lunghezza()) || vinileVero < pos_)) salta(vinileVero);
+        scartoDvs_ = vinileVero - vinile;  // si segue il vinile vero (anche se il salto non c'è stato)
     } else if (nuovo || (riacquisito && dopoSilenzio) || loop_ || salti_ != saltiDvs_ ||
                std::fabs(vinile + scartoDvs_ - pos_) > 0.25 * sr) {
         scartoDvs_ = pos_ - vinile;  // hot cue, loop, salto della puntina: si continua a seguire da qui
@@ -415,7 +425,14 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
     const double passoFrenata = frenata > 0.0 ? base_ / (frenata * srUscita_) : 1e9;
     const double soglia = 0.03 * base_;  // sotto questa velocità il suono sfuma (disco quasi fermo)
 
-    if (inOmbra_ && (!slip.load(std::memory_order_relaxed) || timecode)) inOmbra_ = false;  // SLIP spento: si resta qui
+    const bool slipOra = slip.load(std::memory_order_relaxed);
+    if (inOmbra_ && (!slipOra || (ombraDvs_ != (timecode != nullptr)))) inOmbra_ = ombraDvs_ = false;  // SLIP spento: si resta qui
+    // DVS: al tempo dell'app il vinile a 0% vale la velocità del deck (pitch / SYNC)
+    const bool tempoVinileOra = tempoVinile.load(std::memory_order_relaxed);
+    if (tempoVinileOra != tempoVinilePrima_) agganciatoDvs_ = false;  // opzione cambiata: si riaggancia da capo
+    tempoVinilePrima_ = tempoVinileOra;
+    const double velVinile = base_ * (tempoVinileOra ? 1.0 : rapportoMotore());
+    const double soglieSlip = 0.2 * srUscita_;
 
     const bool vuoleKey = keylock.load(std::memory_order_relaxed);
     if (vuoleKey != keylockAcceso_) {
@@ -435,8 +452,44 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         if (timecode) {
             // DVS: il disco va come il vinile (il pitch del deck non conta: lo dà il giradischi)
             // a brano finito il deck resta fermo alla fine anche se il vinile gira
-            vel_ = finitoDvs_ ? 0.0 : static_cast<double>(timecode[i]) * base_ + correzioneDvs_;
+            const double v = timecode[i];
+            vel_ = finitoDvs_ ? 0.0 : v * velVinile + correzioneDvs_;
             velDvs_ = vel_ + (velDvs_ - vel_) * coeffDvs_;
+            // SLIP: il vinile che gira regolare da 0,2 s e poi cambia velocità (mano sul disco) apre l'ombra, che
+            // scorre alla velocità di prima; tornato regolare per 0,15 s si salta lì
+            tcLento_ = v + (tcLento_ - v) * coeffDvs_;
+            const bool regolare = tcLento_ > 0.5 && std::fabs(v - tcLento_) < 0.05 * tcLento_;
+            if (inOmbra_) {
+                const bool comePrima = std::fabs(tcLento_ - rifSlip_) < 0.03 * rifSlip_ &&
+                                       std::fabs(v - rifSlip_) < 0.05 * rifSlip_;
+                regolareDvs_ = comePrima ? regolareDvs_ + 1.0 : 0.0;
+                // regolare a un'altra velocità (45 giri, pitch del giradischi) o fermo per 1,5 s: l'ombra si chiude
+                // e si resta qui (niente salto molto più tardi)
+                altroDvs_ = !comePrima && (regolare || std::fabs(tcLento_) < 0.05) ? altroDvs_ + 1.0 : 0.0;
+                if (regolareDvs_ > 0.15 * srUscita_) {
+                    const double v0 = vel_;  // il salto parte alla velocità del vinile (anche a deck non in Play)
+                    tornaDallOmbra();
+                    vel_ = v0;
+                } else if (altroDvs_ > 1.5 * srUscita_) {
+                    inOmbra_ = ombraDvs_ = false;
+                    regolareDvs_ = 0.0;
+                }
+            } else {
+                if (regolareDvs_ >= soglieSlip && std::fabs(tcLento_ - rifSlip_) > 0.1 * rifSlip_) {
+                    if (slipOra && !finitoDvs_ && !senzaSlipDvs_) {
+                        inOmbra_ = ombraDvs_ = true;
+                        altroDvs_ = 0.0;
+                        ombra_ = pos_;
+                    }
+                    regolareDvs_ = 0.0;
+                } else if (regolare) {
+                    regolareDvs_ += 1.0;
+                    if (regolareDvs_ < soglieSlip) rifSlip_ = tcLento_;
+                    else rifSlip_ += (tcLento_ - rifSlip_) * (1.0 - coeffDvs_) * 0.1;  // il giradischi può cambiare pitch
+                } else if (regolareDvs_ < soglieSlip) {
+                    regolareDvs_ = 0.0;
+                }
+            }
         } else if (tocco_) {
             campioniDaUltimoTocco_ += 1.0;
             if (toccoVelBersaglio_ != 0.0) {
@@ -521,7 +574,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         const double prima = pos_;
         const double primaOmbra = ombra_;
         pos_ += vel_;
-        if (inOmbra_) ombra_ += velMotore;
+        if (inOmbra_) ombra_ += timecode ? rifSlip_ * velVinile : velMotore;
         if (rientroLoop_) rientro_ += tocco_ || scivola_ ? velMotore : vel_;  // anche avvio e frenata, come il brano
         if (loop_) {
             const double lunghezza = loopFine_ - loopInizio_;
@@ -588,6 +641,9 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         r[i] = dcR_.processa(r[i]);
     }
     keylockInUso_.store(keylockAcceso_ && pesoKey_ > 0.5f, std::memory_order_relaxed);
+    dvsCostante_ = timecode && !tempoVinile.load(std::memory_order_relaxed) && !inOmbra_ && !finitoDvs_ &&
+                   regolareDvs_ >= soglieSlip;
+    if (!timecode) regolareDvs_ = 0.0;
     // DVS: il tempo del vinile (lisciato ~0,5 s, tenuto durante scratch e soste) per SYNC, BPM e tempo degli FX
     if (!timecode) {
         rapportoDvs_ = 0.0;

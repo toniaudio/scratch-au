@@ -68,8 +68,10 @@ public:
     std::atomic<bool> dvs{false};            // segue il vinile timecode (velocità da render, posizione da dvsPosizione)
     std::atomic<bool> sincro{false};         // SYNC: tempo e battute seguono l'altro deck (lo fa il Motore)
     // SLIP: lo scratch non sposta il brano, che intanto scorre "sotto" (anche dentro il loop acceso); lasciato il
-    // disco si riparte da dove sarebbe arrivato (solo in play, senza DVS). Il loop si spegne come sempre.
+    // disco si riparte da dove sarebbe arrivato (col dito solo in play; col DVS quando il vinile torna regolare).
     std::atomic<bool> slip{false};
+    // DVS: false = il tempo lo dà l'app (pitch del deck / SYNC, il vinile a 0% vale "1×"), true = lo dà il vinile
+    std::atomic<bool> tempoVinile{false};
 
     // Letture per l'interfaccia (aggiornate a ogni blocco)
     double posizioneSecondi() const { return posizione_.load(std::memory_order_relaxed); }
@@ -91,8 +93,12 @@ public:
     double rapportoMotore() const;             // secondi di brano al secondo, a motore (1 + pitch, o del SYNC)
     bool aMotore() const { return motore_ && !tocco_ && !scivola_ && !dvs.load(std::memory_order_relaxed); }
     bool suona() const { return motore_; }
+    // suona a tempo costante: a motore, o col DVS a tempo dell'app e il vinile che gira regolare
+    bool costante() const { return aMotore() || dvsCostante_; }
     // a velocità piena (finito l'avvio "da giradischi"): solo allora si allinea la fase
-    bool aRegime() const { return aMotore() && std::fabs(vel_ - base_ * rapportoMotore()) < 0.002 * base_; }
+    bool aRegime() const {
+        return dvsCostante_ || (aMotore() && std::fabs(vel_ - base_ * rapportoMotore()) < 0.002 * base_);
+    }
     bool loopCorto() const;                    // loop acceso più corto di una battuta (la fase salta a ogni giro)
     // velocità imposta dal SYNC (0 = vale il pitch del fader) e quella "di base" (fader, chi è a sua volta guida);
     // con la fase a richiesta sono uguali
@@ -176,6 +182,16 @@ private:
     double scartoDvs_ = 0.0;      // posizione del deck − posizione del vinile (frame del brano)
     bool agganciatoDvs_ = false;
     double erroreDvs_ = 0.0;      // scarto dal vinile lisciato (frame del brano)
+    double vinilePrima_ = 0.0;    // tempo dell'app: ultima posizione letta dal vinile e quella "scalata" al tempo del deck
+    double vinileApp_ = 0.0;
+    // SLIP col DVS: velocità del vinile lisciata, quella di quando girava regolare, da quanto gira regolare
+    double tcLento_ = 0.0, rifSlip_ = 0.0;
+    double regolareDvs_ = 0.0;
+    bool ombraDvs_ = false;       // l'ombra l'ha aperta lo scratch sul vinile
+    bool dvsCostante_ = false;
+    bool senzaSlipDvs_ = false;   // assoluta senza protezione al tempo del vinile
+    double altroDvs_ = 0.0;       // ombra aperta: da quanto il vinile gira regolare a un'altra velocità (o è fermo)
+    bool tempoVinilePrima_ = false;
     uint32_t saltiDvs_ = 0;
     const Traccia* tracciaDvs_ = nullptr;
     double posVecchia_ = 0.0;   // durante la dissolvenza di un salto

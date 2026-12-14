@@ -950,6 +950,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDvs(JNIEnv*, jobj
         case 11: m.timecode[1].inizio.store(std::clamp(static_cast<double>(v), -60.0, 1200.0)); break;
         case 6: scelto.chiediCalibra.store(true); break;
         case 12: m.registraTimecode.store(v < 0.0f ? -1 : v >= 0.5f ? 1 : 0); break;
+        case 13: for (djaaay::Deck& d : m.deck) d.tempoVinile.store(v >= 0.5f); break;
         case 7: scelto.chiediAzzera.store(true); break;
         default: break;
     }

@@ -126,8 +126,8 @@ class Controllore(
             if (d.sincro) {
                 val guida = stato.deck[1 - d.indice]
                 if (guida.bpm > 0 && d.bpm > 0) d.pitch = (guida.bpmMostrati / d.bpm - 1.0).toFloat()
-            } else if (d.dvs) {
-                // in DVS il tempo lo dà il giradischi: sul fader, nei BPM, nel SYNC di chi segue e negli FX a tempo
+            } else if (d.dvs && stato.dvs.tempoVinile) {
+                // in DVS (opzione Tempo = vinile) il tempo lo dà il giradischi: sul fader, nei BPM, nel SYNC di chi segue e negli FX a tempo
                 val vinile = tempoDelVinile(d.indice)
                 if (abs(vinile - d.pitch) > 0.001f) d.pitch = vinile
             }
@@ -1346,6 +1346,7 @@ class Controllore(
         if (deck.dvs) {
             deck.dvs = false
             ponte.impostaDeck(d, ParDeck.DVS, 0f)
+            if (!stato.dvs.tempoVinile) return
             deck.pitch = tempoDelVinile(d)
             ponte.impostaDeck(d, ParDeck.PITCH, deck.pitch)  // il deck continua al tempo che gli dava il vinile
             return
@@ -1513,6 +1514,17 @@ class Controllore(
         salvaDvs()
     }
 
+    fun dvsTempoVinile(vinile: Boolean) {
+        stato.dvs.tempoVinile = vinile
+        ponte.impostaDvs(ParDvs.TEMPO_VINILE, if (vinile) 1f else 0f)
+        // al tempo dell'app il fader riparte da 0 (prima mostrava il tempo del vinile: si moltiplicherebbero)
+        if (!vinile) for (d in stato.deck) if (d.dvs && !d.sincro) {
+            d.pitch = 0f
+            ponte.impostaDeck(d.indice, ParDeck.PITCH, 0f)
+        }
+        salvaDvs()
+    }
+
     fun dvsCalibra() {
         if (!stato.dvs.aperto) return mostra("DVS: prima attiva l'ingresso della scheda")
         ponte.impostaDvs(ParDvs.CALIBRA, giradischiMostrato().toFloat())
@@ -1602,6 +1614,7 @@ class Controllore(
         ponte.impostaDvs(ParDvs.ASSOLUTA, if (dvs.assoluta) 1f else 0f)
         ponte.impostaDvs(ParDvs.SENSIBILITA, dvs.sensibilita)
         ponte.impostaDvs(ParDvs.PROTEZIONE, if (dvs.protezione) 1f else 0f)
+        ponte.impostaDvs(ParDvs.TEMPO_VINILE, if (dvs.tempoVinile) 1f else 0f)
         ponte.impostaDvs(ParDvs.GUADAGNO, dvs.guadagnoDb)
     }
 
@@ -1611,7 +1624,7 @@ class Controllore(
             "dvs",
             listOf(d.coppia.toFloat(), d.guadagnoDb, d.tipo.toFloat(), if (d.giri45) 1f else 0f, if (d.assoluta) 1f else 0f,
                 d.sensibilita, if (d.protezione) 1f else 0f, d.coppiaB.toFloat(), d.tipoB.toFloat(), if (d.giri45B) 1f else 0f,
-                d.inizio.toFloat(), d.inizioB.toFloat()).joinToString(","),
+                d.inizio.toFloat(), d.inizioB.toFloat(), if (d.tempoVinile) 1f else 0f).joinToString(","),
         )
         d.scheda?.let { piattaforma.salvaPreferenza("dvsScheda", it.nome) }
     }
@@ -1641,6 +1654,7 @@ class Controllore(
         d.giri45B = v.getOrNull(9)?.let { it > 0.5f } ?: d.giri45
         d.inizio = v.getOrNull(10)?.toDouble() ?: 0.0
         d.inizioB = v.getOrNull(11)?.toDouble() ?: 0.0
+        d.tempoVinile = (v.getOrNull(12) ?: 0f) > 0.5f
     }
 
     // ------------------------------------------------------------------ pre-ascolto

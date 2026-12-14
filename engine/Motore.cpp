@@ -144,7 +144,7 @@ void Motore::sincronizza(int n) {
         }
         const double base = std::clamp(guida.rapportoBase() * rapporto, 0.25, 4.0);
         if (segue.chiedeAllineamento()) {
-            const bool possibile = guida.suona() && guida.aMotore() && segue.suona() && segue.aMotore() &&
+            const bool possibile = guida.costante() && segue.costante() &&
                                    !guida.loopCorto() && !segue.loopCorto();
             if (possibile && segue.aRegime() && guida.aRegime()) {
                 double scarto = guida.battutaQui() - segue.battutaQui();
@@ -152,7 +152,7 @@ void Motore::sincronizza(int n) {
                 const double battuteAlSecondo = guida.rapportoBase() / guida.durataMediaQui();
                 if (std::fabs(scarto) / battuteAlSecondo > 0.002) segue.spostaDiBattute(scarto);
                 segue.allineato();
-            } else if (!possibile && segue.suona() && mixer.inOnda(d)) {
+            } else if (!possibile && (segue.suona() || segue.costante()) && mixer.inOnda(d)) {
                 // chi si sente non deve saltare più tardi (guida ferma, col dito, in DVS, loop corto): si annulla;
                 // durante l'avvio dopo Play invece si aspetta
                 segue.allineato();

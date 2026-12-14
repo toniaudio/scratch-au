@@ -640,6 +640,17 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);
   la ricerca dentro la chiavetta guarda anche le sottocartelle. Da provare sul telefono (Android 10+, chiavetta FAT32/exFAT).
+- **DVS: tempo dell'app e SLIP** (14/12, richiesta dell'utente: "col DVS lo slip deve restare, il tempo lo dà l'app;
+  il vinile solo se lo scelgo"): Opzioni › DVS › **Tempo App / Vinile** (`Deck::tempoVinile`, ParDvs 13, v[12]; di base
+  App). App: velocità = vinile × tempo del deck (pitch o SYNC; giradischi a 0% = 1×), posizione seguita sugli spostamenti
+  del vinile scalati (`vinileApp_`), in assoluta solo la puntina appoggiata porta al punto del vinile; SYNC (tempo e
+  tocco per la fase, `Deck::costante`) funziona anche col deck in DVS che gira regolare. Vinile = come prima (fader che
+  mostra il tempo del vinile); passando ad App il fader dei deck in DVS torna a 0. SLIP col DVS: vinile regolare da 0,2 s
+  che cambia velocità (> 10%) = ombra; tornato come prima per 0,15 s = salto lì; regolare a un'altra velocità o fermo per
+  1,5 s = l'ombra si chiude; puntina alzata la annulla; niente SLIP in assoluta senza protezione al tempo del vinile.
+  Revisione: scarto in assoluta, click al rientro a deck non in Play, cambio d'opzione col DVS acceso, ombra eterna.
+  Limiti: al tempo dell'app la deriva del giradischi (pitch non a 0%) non si vede nei BPM / SYNC; in assoluta, con il
+  pitch ≠ 0, il punto del brano si stacca da quello stampato sul vinile.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

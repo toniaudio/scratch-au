@@ -2930,13 +2930,14 @@ static void testTimecode() {
     }
 }
 
-// DVS: il tempo del deck (per SYNC, BPM, FX) è quello del vinile, e resta durante una sosta
+// DVS con Tempo = vinile: il tempo del deck (per SYNC, BPM, FX) è quello del vinile, e resta durante una sosta
 static void testTempoDelVinile() {
     Deck d;
     d.prepara(48000.0);
     d.carica(sinusoide(440.0, 30.0, 48000.0));
     d.pitch = -0.02f;
     d.dvs = true;
+    d.tempoVinile = true;  // opzione Tempo = vinile (di base lo dà l'app)
     std::vector<float> l(256), r(256), tc(256, 1.06f);
     for (int i = 0; i < 400; ++i) d.render(l.data(), r.data(), 256, tc.data());
     verifica(vicino(d.rapportoBase(), 1.06, 1e-3), "dvs: il tempo del deck è quello del vinile (+6%)");
@@ -3107,6 +3108,92 @@ static void testSlipEKeylockDvs() {
         char testo[96];
         std::snprintf(testo, sizeof testo, "dvs a +8%% %s keylock: %.0f Hz (atteso %s)", key ? "con" : "senza", f, key ? "1000" : "1080");
         verifica(key ? vicino(f, 1000.0, 12.0) && d.keylockInUso() : vicino(f, 1080.0, 12.0), testo);
+    }
+}
+
+// DVS: il tempo lo dà l'app (pitch del deck) o il vinile (opzione); SLIP anche con lo scratch sul vinile
+static void testDvsTempoESlip() {
+    const double sr = 48000.0;
+    const FormatoTimecode& serato = formatoTimecode(0);
+    auto suona = [&](Motore& m, double secondi, double (*vel)(double), double inizio = 30000.0) {
+        std::vector<float> l, r, inter, out;
+        timecodeSintetico(serato, sr, secondi, inizio, vel, l, r);
+        for (size_t i = 0; i < l.size(); i += 256) {
+            const int k = static_cast<int>(std::min<size_t>(256, l.size() - i));
+            inter.resize(static_cast<size_t>(k) * 2);
+            for (int j = 0; j < k; ++j) {
+                inter[static_cast<size_t>(2 * j)] = l[i + static_cast<size_t>(j)];
+                inter[static_cast<size_t>(2 * j + 1)] = r[i + static_cast<size_t>(j)];
+            }
+            m.ingresso[0].scrivi(inter.data(), k, 2, 0);
+            out.resize(static_cast<size_t>(k) * 2);
+            m.render(out.data(), k);
+        }
+    };
+    // pitch del deck +6%, vinile a 0%: al tempo dell'app il brano va a 1,06, al tempo del vinile a 1,00
+    for (bool vinile : {false, true}) {
+        Motore m;
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.carica(sinusoide(440.0, 60.0, sr));
+        d.dvs = true;
+        d.tempoVinile = vinile;
+        d.pitch = 0.06f;
+        suona(m, 1.0, [](double) { return 1.0; });
+        const double da = d.posizioneSecondi();
+        suona(m, 2.0, [](double) { return 1.0; }, 31000.0);
+        const double v = (d.posizioneSecondi() - da) / 2.0;
+        char testo[112];
+        std::snprintf(testo, sizeof testo, "dvs, tempo %s, pitch +6%%: il brano va a %.3f (atteso %s), pitch effettivo %+.3f",
+                      vinile ? "del vinile" : "dell'app", v, vinile ? "1,000" : "1,060", d.pitchEffettivo());
+        verifica(vicino(v, vinile ? 1.0 : 1.06, 0.004) && vicino(d.pitchEffettivo(), vinile ? 0.0 : 0.06, 0.005), testo);
+    }
+    // scratch sul vinile (indietro 0,3 s, avanti di corsa 0,6 s): con SLIP il brano torna dove sarebbe arrivato
+    for (bool slip : {false, true}) {
+        Motore m;
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.carica(sinusoide(440.0, 60.0, sr));
+        d.dvs = true;
+        d.slip = slip;
+        suona(m, 3.0, [](double t) { return t < 1.0 ? 1.0 : t < 1.3 ? -1.0 : t < 1.6 ? 2.0 : 1.0; });
+        const double atteso = slip ? 3.0 : 2.7;
+        char testo[112];
+        std::snprintf(testo, sizeof testo, "dvs, slip %s: dopo lo scratch sul vinile il brano è a %.3f s (atteso ~%.1f)",
+                      slip ? "acceso" : "spento", d.posizioneSecondi(), atteso);
+        verifica(vicino(d.posizioneSecondi(), atteso, 0.03), testo);
+    }
+    // SLIP, poi il vinile resta regolare a un'altra velocità (es. 45 giri): l'ombra si chiude, niente salto
+    {
+        Motore m;
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.carica(sinusoide(440.0, 60.0, sr));
+        d.dvs = true;
+        d.slip = true;
+        suona(m, 4.0, [](double t) { return t < 1.0 ? 1.0 : 1.35; });
+        // 1 s a 1,0 + 3 s a 1,35 = 5,05 s (con l'ombra rimasta aperta sarebbe ~4 s al ritorno)
+        char testo[112];
+        std::snprintf(testo, sizeof testo, "dvs, slip: vinile regolare a un'altra velocità, il brano segue (%.2f s, atteso 5,05)",
+                      d.posizioneSecondi());
+        verifica(vicino(d.posizioneSecondi(), 5.05, 0.05), testo);
+    }
+    // assoluta al tempo dell'app: la puntina appoggiata porta al punto del vinile, poi si va al tempo del deck
+    {
+        Motore m;
+        m.prepara(sr);
+        m.dvsAssoluta = true;
+        Deck& d = m.deck[0];
+        d.carica(sinusoide(440.0, 60.0, sr));
+        d.dvs = true;
+        d.pitch = 0.06f;
+        suona(m, 0.2, [](double) { return 1.0; });
+        const double da = d.posizioneSecondi();
+        suona(m, 2.0, [](double) { return 1.0; }, 30200.0);
+        const double v = (d.posizioneSecondi() - da) / 2.0;
+        char testo[112];
+        std::snprintf(testo, sizeof testo, "dvs assoluta, tempo dell'app: parte a %.2f s (atteso ~30,2), poi va a %.3f (atteso 1,06)", da, v);
+        verifica(vicino(da, 30.2, 0.05) && vicino(v, 1.06, 0.005), testo);
     }
 }
 
@@ -3678,6 +3765,7 @@ int main() {
     testTimecode();
     testTempoDelVinile();
     testSlipEKeylockDvs();
+    testDvsTempoESlip();
     testPreascolto();
     testMixerEsterno();
     testFxDopoFader();

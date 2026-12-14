@@ -363,6 +363,7 @@ class StatoDvs {
     var assoluta by mutableStateOf(false)
     var sensibilita by mutableFloatStateOf(0.45f)
     var protezione by mutableStateOf(true)
+    var tempoVinile by mutableStateOf(false)  // false = il tempo lo dà l'app (pitch / SYNC), true = il vinile
     // letture dal motore
     var qualita by mutableFloatStateOf(0f)
     var velocita by mutableFloatStateOf(0f)

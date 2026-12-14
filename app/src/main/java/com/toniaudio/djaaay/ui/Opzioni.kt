@@ -628,6 +628,9 @@ private fun SchedaDvs(app: StatoApp, c: Controllore) {
             Riga("Modalità", "assoluta = posizione del vinile; relativa = solo velocità") {
                 Schede(listOf("Assoluta", "Relativa"), if (dvs.assoluta) 0 else 1, { c.dvsAssoluta(it == 0) }, Modifier.width(140.dp), 10.sp)
             }
+            Riga("Tempo", "app = pitch del deck e SYNC (giradischi a 0%); vinile = il pitch del giradischi") {
+                Schede(listOf("App", "Vinile"), if (dvs.tempoVinile) 1 else 0, { c.dvsTempoVinile(it == 1) }, Modifier.width(140.dp), 10.sp)
+            }
             RigaCursore("Sensibilità a disco fermo", "più alta = si ferma prima", dvs.sensibilita, "${(dvs.sensibilita * 100).roundToInt()}%") {
                 c.dvsSensibilita(it)
             }

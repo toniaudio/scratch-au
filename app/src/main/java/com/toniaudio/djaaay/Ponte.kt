@@ -63,6 +63,7 @@ object ParDvs {
     const val INIZIO = 10   // punto 0 (secondi del disco) del giradischi 1 e del 2
     const val INIZIO_B = 11
     const val REGISTRA = 12  // REC del segnale timecode grezzo: v = giradischi, -1 = spento
+    const val TEMPO_VINILE = 13  // 1 = il tempo lo dà il vinile, 0 = l'app (pitch del deck / SYNC)
 }
 
 /** Parametri di impostaMixer. */
