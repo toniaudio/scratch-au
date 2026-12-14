@@ -341,7 +341,7 @@ fun coppieDi(canali: Int) = if (canali <= 0) 4 else maxOf(1, canali / 2)
 /** "1-2", "3-4", … per la coppia di canali `i`. */
 fun testoCoppia(i: Int) = "${2 * i + 1}-${2 * i + 2}"
 
-val TIPI_TIMECODE = listOf("Serato CV02", "Traktor MK1", "MixVibes", "Traktor MK2")
+val TIPI_TIMECODE = listOf("Serato A", "Trak. MK1", "MixVibes", "Trak. MK2", "Serato B")  // Serato A/B = i due lati del disco
 
 class StatoDvs {
     var schede by mutableStateOf<List<SchedaAudio>>(emptyList())

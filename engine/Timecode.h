@@ -18,8 +18,8 @@
 
 namespace djaaay {
 
-enum TipoTimecode : int { kSerato = 0, kTraktor = 1, kMixVibes = 2, kTraktorMk2 = 3 };
-constexpr int kTipiTimecode = 4;
+enum TipoTimecode : int { kSerato = 0, kTraktor = 1, kMixVibes = 2, kTraktorMk2 = 3, kSeratoB = 4 };
+constexpr int kTipiTimecode = 5;
 using Codice128 = unsigned __int128;
 
 struct FormatoTimecode {

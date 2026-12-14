@@ -636,6 +636,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   Revisione: soglie "disco fermo" dell'MK2 sulla radice della derivata (cresce col quadrato della velocità: 0,2× era
   preso per fermo), incrocio letto prima del Savitzky-Golay (lettura sul picco vero), tabelle condivise dai due
   giradischi. Limite: la tabella MK2 (~160 ms, ~50 MB durante la costruzione) si fa sul thread dell'interfaccia.
+- **Registrazioni del timecode dell'utente** (14/12, scratchpad `tc/a.wav` Serato, `tc/b.wav` MK2; NON nel repo): il disco
+  Serato dell'utente è il **lato B** (xwax `serato_2b`: seme 0x8f3c6, prese 0x4f0d8, 922000 cicli) e l'app conosceva solo il
+  lato A → posizione MAI letta (anche "perde la posizione pian piano": la deriva non veniva mai corretta). Aggiunto il tipo
+  4 "Serato B" (`kSeratoB`; voci ora Serato A · Trak. MK1 · MixVibes · Trak. MK2 · Serato B). Sulla registrazione: lettura
+  dei bit 1170/1170, posizione stabile (errore 0,008 ms). MK2 a velocità normale letto bene (b.wav, ~258 s). Segnale
+  Serato debole (picchi ~−31 dBFS). Sotto ~0,1× (movimenti lentissimi) i bit non si leggono (né con soglie locali): la
+  posizione torna appena il disco riprende velocità. Nel Serato vero anche il secondario porta il bit (la lettura
+  "primario / secondario" non serve lì, innocua). Strumenti: scratchpad `strumenti/tcwav` e `strumenti/bit`.
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione
   da `StorageManager`, Android 11+; altrimenti "Archivio esterno"). Scheda Cartelle: una riga per volume (anche scheda SD), dentro si naviga per cartelle (`sottocartelle`, ◂ = su di una);

@@ -18,6 +18,8 @@ const FormatoTimecode kFormati[kTipiTimecode] = {
     {"MixVibes", 1300, 20, 0x22c90, 0x00008, 950000, true, false, true, {}, {}},
     {"Traktor MK2", 2500, 110, 0, 0, 1845000, true, false, false,
      {0xc6007c63eULL, 0x3fc00c60f8c1f00ULL}, {0x400000000040ULL, 0x0000010800000001ULL}},
+    // lato B del disco Serato (stesso segnale, altro codice): verificato sulla registrazione del disco dell'utente
+    {"Serato CV02 lato B", 1000, 20, 0x8f3c6, 0x4f0d8, 922000, true, false, false, {}, {}},
 };
 
 inline Codice128 unisci(const uint64_t v[2]) { return (static_cast<Codice128>(v[0]) << 64) | v[1]; }
