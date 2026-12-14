@@ -650,7 +650,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   anche la tabella del gemello (`Timecode::gemello`: Serato A ↔ B, MK1 ↔ MK2). In `processa`: disco regolare (0,5…2×) per
   1,5 s senza posizione → all'indietro (non MK2) scambia i canali come prima, altrimenti passa al gemello (`tipo_`, dal
   blocco dopo). Riscegliendo la stessa famiglia resta la variante trovata. Sulle registrazioni dell'utente: Serato → lato
-  B a 3,8 s, Traktor → MK2 a 2,4 s. Limite: un disco all'indietro > 1,5 s senza posizione scambia i canali (si rimettono
+  B a 3,8 s, Traktor → MK2 a 2,4 s. Revisione: col disco giusto ma i bit illeggibili il Traktor saltava di continuo
+  tra 2000 e 2500 Hz (velocità ±25%) → la variante cambia al massimo 2 volte per partenza (azzerato da fermo > 0,5 s) e
+  mai più dopo una posizione letta (`varianteTrovata_`, finché non si sceglie l'altra famiglia); cambio con
+  compare_exchange (vince la scelta dell'utente); al cambio di tipo si azzera lo stato MK2 e niente salto di fase. Limite: un disco all'indietro > 1,5 s senza posizione scambia i canali (si rimettono
   appena si suona in avanti).
 - **Chiavetta USB nella libreria** (13/12, richiesta dell'utente): MediaStore legge già tutti i volumi; ora ogni brano
   ha `Brano.archivio` (VOLUME_NAME di MediaStore se non è il principale; "" = telefono) e `nomeArchivio` (descrizione

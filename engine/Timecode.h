@@ -147,6 +147,10 @@ private:
         int validi = 0;
     };
     FlussoMk2 flussi_[4];  // picco, valle; le stesse col bit all'indietro come avanti
+    int tipoPrima_ = -1;
+    bool saltaFase_ = false;
+    int cambiVariante_ = 0;                          // dall'ultima partenza del disco (fermo > 0,5 s)
+    std::atomic<bool> varianteTrovata_{false};       // una posizione letta: la variante non cambia più
     int64_t rovescio_ = 0;  // campioni di disco regolare senza posizione: canali scambiati o altra variante
     int64_t senzaBit_ = 0;
     int64_t silenzio_ = 0;      // campioni consecutivi a disco fermo (o puntina alzata)

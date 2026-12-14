@@ -147,7 +147,10 @@ void Timecode::impostaTipo(int tipo) {
     }
     // stessa famiglia (es. il riconoscimento è già passato al lato B): si resta sulla variante trovata
     const int ora = tipo_.load();
-    if (ora != tipo && ora != gemello(tipo)) tipo_.store(tipo);
+    if (ora != tipo && ora != gemello(tipo)) {
+        varianteTrovata_.store(false);
+        tipo_.store(tipo);
+    }
 }
 
 void Timecode::azzeraStato() {
@@ -198,7 +201,15 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         misura_ = static_cast<int64_t>(sr_);
         sPP_ = sSS_ = sPS_ = sVel_ = 0.0;
     }
-    const int t = tipo_.load(std::memory_order_relaxed);
+    int t = tipo_.load(std::memory_order_relaxed);
+    if (t != tipoPrima_) {  // variante o tipo cambiato: lo stato dei canali (MK2: derivate) cambia significato
+        tipoPrima_ = t;
+        pPrima_ = sPrima_ = eP_ = eS_ = quadS_ = 0.0f;
+        storiaP_.fill(0.0f);
+        storiaS_.fill(0.0f);
+        grezzoS_.fill(0.0f);
+        saltaFase_ = true;
+    }
     const FormatoTimecode& f = kFormati[t];
     const Tabella* tabella = pronte_[t].load(std::memory_order_acquire);
     const float guadagno = std::pow(10.0f, std::clamp(guadagnoDb.load(std::memory_order_relaxed), -12.0f, 24.0f) / 20.0f);
@@ -255,7 +266,8 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // --- velocità: di quanto è girato l'angolo del segnale da un campione all'altro
         const float amp = std::sqrt(p * p + s * s);
         const float fase = std::atan2(s, p);
-        float d = avvolgi(fase - fasePrima_);
+        float d = saltaFase_ ? 0.0f : avvolgi(fase - fasePrima_);  // dopo un cambio di tipo niente salto di fase
+        saltaFase_ = false;
         fasePrima_ = fase;
         // L'ampiezza segue la velocità (la puntina dà più segnale se il disco gira più in fretta): sotto la soglia
         // l'angolo è solo rumore e il disco si tiene fermo. Va bassa (≤ 6,5% del segnale normale): ogni movimento
@@ -432,6 +444,7 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
                     ultimoSilenzio_ = 0;
                 }
                 valida_ = true;
+                if (!varianteTrovata_.load(std::memory_order_relaxed)) varianteTrovata_.store(true);
                 // all'indietro il bit nuovo entra dal fondo: il codice letto finisce (bit − 1) cicli più avanti
                 posizione_ = (avanti_ ? ciclo : ciclo - (f.bit - 1)) / (f.risoluzione * giri) -
                              inizio.load(std::memory_order_relaxed);
@@ -445,7 +458,10 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // Disco che gira regolare (0,5…2×, avanti o indietro) per 1,5 s senza mai leggere la posizione: col disco
         // giusto la posizione si leggerebbe. All'indietro (non MK2) = cavi sinistro/destro invertiti: si scambiano;
         // altrimenti è l'altra variante dello stesso disco (Serato lato A ↔ B, Traktor MK1 ↔ MK2): si passa a quella.
-        // Insieme convergono: es. MK2 coi cavi invertiti → MK1 → scambio → MK2.
+        // Insieme convergono: es. MK2 coi cavi invertiti → MK1 → scambio → MK2. La variante cambia al massimo due volte
+        // per partenza (andata e ritorno: col disco giusto ma i bit illeggibili il Traktor non salta di continuo tra
+        // 2000 e 2500 Hz) e mai più dopo una posizione letta (fino alla scelta di un'altra famiglia).
+        if (silenzio_ > static_cast<int64_t>(0.5 * sr_)) cambiVariante_ = 0;  // disco fermo o puntina alzata
         rovescio_ = !valida_ && std::fabs(vel) > 0.5f && std::fabs(vel) < 2.0f ? rovescio_ + 1 : 0;
         if (misura_ > 0) rovescio_ = 0;  // né durante Calibra
         if (rovescio_ > static_cast<int64_t>(1.5 * sr_)) {
@@ -454,10 +470,15 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
                 scambia_ = !scambia_;
                 g_ = 1.0f / g_;
                 invertiLetto_.store(scambia_);
-            } else if (gemello(t) != t) {
-                tipo_.store(gemello(t));  // vale dal prossimo blocco (la tabella c'è già: impostaTipo le fa tutte e due)
-                for (Lettore& x : lettori_) x.validi = 0;
-                for (FlussoMk2& x : flussi_) x.validi = 0;
+            } else if (gemello(t) != t && cambiVariante_ < 2 && !varianteTrovata_.load(std::memory_order_relaxed)) {
+                // vale dal prossimo blocco (la tabella c'è già: impostaTipo le fa tutte e due); se intanto l'utente
+                // ha scelto un altro tipo vince la sua scelta
+                int atteso = t;
+                if (tipo_.compare_exchange_strong(atteso, gemello(t))) {
+                    ++cambiVariante_;
+                    for (Lettore& x : lettori_) x.validi = 0;
+                    for (FlussoMk2& x : flussi_) x.validi = 0;
+                }
             }
         }
 
