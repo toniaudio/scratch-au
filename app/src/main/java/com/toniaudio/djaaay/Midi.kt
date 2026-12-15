@@ -57,7 +57,7 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     FX_TAPE_1("Tape · knob 1 (quantità: livello + feedback + filtro)", false, true),
     FX_TAPE_2("Tape · knob 2 (tempo 10…1000 ms)", false, true),
     FX_REVERB_1("Reverb · knob 1 (dry/wet)", false, true),
-    FX_REVERB_2("Reverb · knob 2 (stanza e coda)", false, true),
+    FX_REVERB_2("Reverb · knob 2 (da stanza ad arioso)", false, true),
     FX_ROLL_1("Dub Roll · knob 1 (dry/wet)", false, true),
     FX_ROLL_2("Dub Roll · knob 2 (tono ±12 st, centro = normale)", false, true),
     FX_DRY_WET("FX scelto · knob 1", true, true),
@@ -361,7 +361,7 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.FX_TAPE_1 -> "Manopola: quantità del Tape (livello, ripetizioni e filtro insieme)."
     AzioneMidi.FX_TAPE_2 -> "Manopola: tempo del Tape da 10 a 1000 ms (girandola mentre suona fa il glissato)."
     AzioneMidi.FX_REVERB_1 -> "Manopola: dry/wet del Reverb."
-    AzioneMidi.FX_REVERB_2 -> "Manopola: grandezza della stanza e lunghezza della coda del Reverb."
+    AzioneMidi.FX_REVERB_2 -> "Manopola: Reverb da stanza piccola e corta (sinistra) ad arioso, solo alti e più lungo (destra)."
     AzioneMidi.FX_ROLL_1 -> "Manopola: dry/wet del Dub Roll."
     AzioneMidi.FX_ROLL_2 -> "Manopola: tono del Dub Roll, ±12 semitoni (al centro normale)."
     AzioneMidi.FX_DRY_WET -> "Manopola: knob 1 dell'effetto scelto (comando di prima, vale ancora)."

@@ -2283,7 +2283,7 @@ static void testEffetti() {
         }
         verifica(energia[0] < energia[1] && energia[1] < energia[2], "reverb: coda corta (stanza piccola) < media < lunga (stanza grande)");
     }
-    {  // REVERB stile RMX-1000: la coda non ha bassi (100 Hz almeno 30 dB sotto i 2 kHz), così non impasta il mix
+    {  // REVERB: la coda non ha bassi (100 Hz almeno 30 dB sotto i 2 kHz), così non impasta il mix
         auto coda = [&](double hz) {
             Effetto e;
             e.prepara(sr);
@@ -2293,7 +2293,8 @@ static void testEffetti() {
             for (size_t i = 0; i < static_cast<size_t>(sr); ++i) l[i] = r[i] = 0.3f * static_cast<float>(std::sin(2.0 * M_PI * hz * i / sr));
             for (size_t i = 0; i < l.size(); i += 256) e.render(l.data() + i, r.data() + i, static_cast<int>(std::min<size_t>(256, l.size() - i)));
             double s = 0.0;
-            for (size_t i = static_cast<size_t>(0.3 * sr); i < l.size(); ++i) s += l[i] * l[i] + r[i] * r[i];
+            // solo dopo la nota: col riverbero tutto bagnato resta un filo di traccia (0,2)
+            for (size_t i = static_cast<size_t>(1.05 * sr); i < l.size(); ++i) s += l[i] * l[i] + r[i] * r[i];
             return 10.0 * std::log10(s + 1e-20);
         };
         const double bassi = coda(100.0), medi = coda(2000.0);

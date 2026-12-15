@@ -157,7 +157,8 @@ private:
     FiltroSVF dubLp_[2], dubHp_[2];
     double faseWow_ = 0.0;
     // REVERB
-    Ritardo preRev_;
+    Ritardo preRev_, erRev_;               // pre-ritardo e prime riflessioni
+    float yRev_ = -1.0f;                     // knob 2 lisciato (stanza piccola → arioso)
     Diffusore diffusori_[4];
     Diffusore anelloAp1_[2], anelloAp2_[2];  // [0] = metà sinistra, [1] = destra
     Ritardo anelloD1_[2], anelloD2_[2];
