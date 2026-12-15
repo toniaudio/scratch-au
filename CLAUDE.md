@@ -59,11 +59,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   sposta di un passo è pieno; ~1 ms anti-click), lettere A/B ai lati, sotto SOLO il simbolo della curva (taglio ⊓, lineare ×, morbida) in grigio,
   stile scritte EQ; tocco = cambia curva. Inverti (hamster) nelle Opzioni / MIDI.
 - **FX**: un pannello solo (dal 15/12): ogni effetto ha i tasti A e B (anche insieme) e un solo paio di knob per i due canali: **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
-  solo **trackpad** (niente manopole né ON): dito giù = suona, su = svanisce con la coda; secondo dito = HOLD.
+  trackpad che regola soltanto i 2 knob; si accende coi tasti A e B (tocco = acceso/spento con la coda, tenuto = finché premuto).
   X = knob 1, Y = knob 2 (vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori (nessuna barra: la coda del reverb segue la stanza).
   **Effetti indipendenti** (richiesta 28/10): ognuno ha acceso e HOLD suoi, possono suonare insieme. **4 trackpad per
   deck** sempre presenti (telefono: in fila; tablet: 2×2), un dito per effetto; sopra ognuno il nome (pieno = suona,
-  punto verde = HOLD, tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
+  tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
   Niente FX nei deck (29/10: pad del deck solo HOT CUE · LOOP). Valori comandabili da MIDI. Keylock è separato (tasto KEY).
 - **Libreria unica** (13/12, prima una per deck): i pulsanti libreria della barra (A a sinistra, B a destra) aprono
   la STESSA finestra, sotto le waveform, che copre deck e mixer (tablet e telefono, ogni vista). Ricerca, tab Tutti /

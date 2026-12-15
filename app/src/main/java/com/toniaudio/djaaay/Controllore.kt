@@ -607,11 +607,13 @@ class Controllore(
 
     /** Gli echi vanno a tempo: durata di un battito come si sente (BPM del brano e pitch). */
     private fun aggiornaBattitoFx() {
-        for (d in stato.deck) {
+        for (unita in stato.deck) {
+            // One Deck: gli FX sul campionatore (canale B) vanno a tempo col deck A
+            val d = if (stato.opzioni.unDeck) stato.deck[0] else unita
             val secondi = d.battitoSecondi / (1.0 + d.pitch)
-            if (abs(secondi - battitoInviato[d.indice]) > 1e-5) {
-                battitoInviato[d.indice] = secondi
-                ponte.impostaFx(d.indice, ParFx.BATTITO, 0, secondi.toFloat())
+            if (abs(secondi - battitoInviato[unita.indice]) > 1e-5) {
+                battitoInviato[unita.indice] = secondi
+                ponte.impostaFx(unita.indice, ParFx.BATTITO, 0, secondi.toFloat())
             }
         }
     }

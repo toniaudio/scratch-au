@@ -350,7 +350,7 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.LOOP_DOPPIO -> "Tasto: raddoppia la lunghezza del loop."
     AzioneMidi.LOOP_MANOPOLA -> "Lunghezza del loop (1/32…32). Encoder: ogni scatto dimezza o raddoppia; manopola: dove la metti."
     AzioneMidi.FX_ON -> "Tasto dell'effetto scelto: tocco = acceso/spento, tenuto = suona finché lo tieni."
-    AzioneMidi.FX_HOLD -> "Tasto: l'effetto resta acceso anche quando lasci il tasto o il trackpad."
+    AzioneMidi.FX_HOLD -> "Tasto: l'effetto resta acceso anche quando lasci il suo tasto A/B o il tasto MIDI."
     AzioneMidi.FX_SCELTA -> "Sceglie l'effetto. Tasto: il successivo; encoder: uno a scatto; manopola: dove la metti."
     AzioneMidi.FX_ECHO -> "Tasto del Beat Echo su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
     AzioneMidi.FX_DUB -> "Tasto del Tape su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
