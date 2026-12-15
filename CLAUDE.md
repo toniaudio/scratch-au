@@ -699,6 +699,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     `anteprimaDa_` (−1 CUE) e `ritorno_`; stato[39/40] = `inAnteprima`. Schermo: pressione = ascolto, tocco = salto
     (`hotCueTocco`, solo se non era un ascolto), tenuto a lungo = cancella solo se non suona (`hotCueTieni`). In DVS niente
     ascolto (salto). Luce del Play (schermo e LED, `lucePlay`): lampeggia mentre si ascolta tenendo il tasto, fissa in play.
+    Revisione: tasto MIDI senza rilascio = salto; tasto che sparisce mentre è premuto = rilascio (`Tasto`, anche CUE); DVS
+    acceso durante l'ascolto = niente salto al rilascio. Limiti: a deck fermo sullo schermo l'hot cue non si cancella
+    (tenerlo = ascolto: si cancella in play o con SHIFT); due tasti tenuti insieme: il primo lasciato ferma.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

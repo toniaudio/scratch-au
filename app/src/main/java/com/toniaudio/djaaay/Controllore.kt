@@ -1060,7 +1060,12 @@ class Controllore(
             }
             AzioneMidi.LIB_SCORRI -> passi().let { if (it != 0) libreriaSposta(if (it > 0) 1 else -1) }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
-            in AZIONI_HOT_CUE -> AZIONI_HOT_CUE.indexOf(a.azione).let { if (pressione) hotCueGiu(d, it) else if (!premuto && eraPremuto) hotCueSu(d, it) }
+            in AZIONI_HOT_CUE -> AZIONI_HOT_CUE.indexOf(a.azione).let {
+                if (pressione && !a.sorgente.nota && prima == valore) {
+                    hotCueSu(d, it)  // tasto che non manda il rilascio: niente ascolto tenuto, ogni pressione salta
+                    hotCue(d, it)
+                } else if (pressione) hotCueGiu(d, it) else if (!premuto && eraPremuto) hotCueSu(d, it)
+            }
             // come sullo schermo: tocco = acceso / riallinea, tenuto 0,4 s = spento
             AzioneMidi.SYNC -> if (pressione && !a.sorgente.nota && prima == valore) {
                 sync(d)  // tasto che non manda il rilascio: niente "tenuto", ogni pressione è un tocco
@@ -2047,9 +2052,9 @@ class Controllore(
 /** Fase del lampeggio (250 ms), la stessa per schermo e LED. */
 fun lampoCue(): Boolean = System.nanoTime() / 250_000_000L % 2 == 0L
 
-/** Luce del CUE come sui CDJ: fissa da fermo sul cue, lampeggia (`lampo`) da fermo altrove, spenta in play. */
 /** Luce del Play: fissa in play, lampeggia mentre suona solo finché si tiene CUE / un hot cue (Play lo fa restare). */
 fun lucePlay(deck: StatoDeck, lampo: Boolean): Boolean = deck.inPlay && (!deck.anteprima || lampo)
 
+/** Luce del CUE come sui CDJ: fissa da fermo sul cue, lampeggia (`lampo`) da fermo altrove, spenta in play. */
 fun luceCue(deck: StatoDeck, lampo: Boolean): Boolean =
     deck.brano != null && !deck.inPlay && !deck.dvs && (abs(deck.posizione - deck.cue) < 0.02 || lampo)

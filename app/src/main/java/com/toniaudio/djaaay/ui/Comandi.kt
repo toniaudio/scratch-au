@@ -414,8 +414,8 @@ fun Tasto(
                 detectTapGestures(
                     onPress = {
                         premi?.invoke()
-                        tryAwaitRelease()
-                        rilascia?.invoke()
+                        // anche se il tasto sparisce mentre è premuto (cambio di scheda): un CUE tenuto non resta a suonare
+                        try { tryAwaitRelease() } finally { rilascia?.invoke() }
                     },
                     onTap = { tocco?.invoke() },
                     onLongPress = if (conTieni) ({ _: Offset -> tieni?.invoke(); Unit }) else null,

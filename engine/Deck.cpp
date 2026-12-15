@@ -225,6 +225,7 @@ void Deck::applica(const ComandoDeck& c) {
             // lasciato il tasto che tiene l'ascolto (CUE = −1, o l'hot cue `b`): si torna al punto e ci si ferma
             if (anteprimaCue_ && anteprimaDa_ == (c.tipo == ComandoDeck::CueSu ? -1 : static_cast<int>(c.b))) {
                 anteprimaCue_ = false;
+                if (dvs.load(std::memory_order_relaxed)) break;  // DVS acceso intanto: comanda il vinile, niente salto
                 motore_ = false;
                 vel_ = 0.0;
                 salta(ritorno_);
@@ -417,6 +418,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         std::fill(l, l + frame, 0.0f);
         std::fill(r, r + frame, 0.0f);
         velocitaLetta_.store(0.0f, std::memory_order_relaxed);
+        anteprimaLetta_.store(false, std::memory_order_relaxed);
         return;
     }
 
