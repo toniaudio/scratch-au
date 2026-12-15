@@ -3671,28 +3671,6 @@ static void testFxDopoFader() {
     if (senza >= 1e-3f || eco <= 0.02f || xf <= 0.02f) std::printf("     senza %.4f eco %.4f xf %.4f\n", senza, eco, xf);
 }
 
-static void testFxMaster() {
-    // unità master (effetto[2]): prende A e B dopo i fader; abbassandoli la coda dell'eco continua
-    const double sr = 48000.0;
-    auto prova = [&](bool acceso, int deck) {
-        Motore m;
-        m.prepara(sr);
-        m.deck[deck].carica(sinusoide(440.0, 5.0, sr, 0.5f));
-        m.deck[deck].invia(cmd(ComandoDeck::Play, 1.0));
-        m.mixer.crossfader = 0.5f;
-        m.effetto[2].secondiBattito = 0.25f;
-        m.effetto[2].scelta[kEcho] = 4;
-        m.effetto[2].acceso[kEcho] = acceso;
-        gira(m, 1.0);
-        m.mixer.canale[deck].volume = 0.0f;
-        gira(m, 0.1);
-        return gira(m, 0.2).picco;
-    };
-    const float senza = prova(false, 0), a = prova(true, 0), b = prova(true, 1);
-    verifica(senza < 1e-3f && a > 0.02f && b > 0.02f, "fx master: eco su A e su B, la coda continua col fader giù");
-    if (senza >= 1e-3f || a <= 0.02f || b <= 0.02f) std::printf("     senza %.4f A %.4f B %.4f\n", senza, a, b);
-}
-
 // A TEMPO: il pad parte sulla prossima battuta del deck che suona, alla sua velocità
 static void testCampionatoreATempo() {
     const double sr = 48000.0;
@@ -3892,7 +3870,6 @@ int main() {
     testPreascolto();
     testMixerEsterno();
     testFxDopoFader();
-    testFxMaster();
     testCampionatore();
     testCampionatoreEdit();
     testCampionatoreATempo();

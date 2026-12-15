@@ -58,7 +58,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Crossfader corto** (curva taglio = netta: canale muto solo col crossfader in fondo dall'altra parte, appena si
   sposta di un passo è pieno; ~1 ms anti-click), lettere A/B ai lati, sotto SOLO il simbolo della curva (taglio ⊓, lineare ×, morbida) in grigio,
   stile scritte EQ; tocco = cambia curva. Inverti (hamster) nelle Opzioni / MIDI.
-- **FX**: una sola unità (dal 15/12; prima una per deck), ogni effetto va dove lo si accende (A · MASTER · B): **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
+- **FX**: un pannello solo (dal 15/12): ogni effetto ha i tasti A e B (anche insieme) e un solo paio di knob per i due canali: **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
   solo **trackpad** (niente manopole né ON): dito giù = suona, su = svanisce con la coda; secondo dito = HOLD.
   X = knob 1, Y = knob 2 (vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori (nessuna barra: la coda del reverb segue la stanza).
   **Effetti indipendenti** (richiesta 28/10): ognuno ha acceso e HOLD suoi, possono suonare insieme. **4 trackpad per
@@ -685,15 +685,12 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   - SLIP: linea verde sulla waveform dove sarebbe il brano (`Deck::ombraSecondi`, stato[37/38]; nel loop gira nel loop).
   - REVERB "come RMX-1000" (non impasta): coda senza bassi (due passa-alto a 650 Hz), più brillante (DAMP a metà = 8 kHz),
     si abbassa sui colpi della traccia (fino a −6 dB rispetto alla media di 1 s).
-  - **FX = una sola unità** (scelta dell'utente: "va dove l'ho acceso"): `StatoApp.fx` (gli `StatoDeck.fx` sono lo stesso
-    oggetto), `StatoFx.dove` per effetto (0 A, 1 B, 2 master). Tasti MIDI del deck d → sul deck d; pannello FX → la
-    destinazione scelta in alto (**A · MASTER · B**, di base MASTER). Acceso altrove = si sposta (la coda di prima
-    svanisce). Motore `effetto[3]`: [2] = master su A+B dopo i fader (col mixer interno; con l'esterno il master = A e B).
-    Regolazioni uguali nelle 3 unità. Tempo del master = deck che suona col fader più alto. LED MIDI solo se suona su quel deck.
-    Revisione: interruttori mandati sempre a tutte e 3 le unità (e di nuovo quando il mixer interno/esterno cambia, anche
-    da solo), rilascio/HOLD di un deck non toccano l'effetto spostato altrove, trackpad sul MASTER non assegnabili col LEARN
-    (niente MIDI per il master), sfumata del campionatore che sulla fine di EDIT si chiude in 8 ms. Ducking senza test;
-    tempo del master ignora il crossfader.
+  - **FX: tasti A e B, knob unici** (15/12, scelte dell'utente dopo una prima versione "una sola unità con MASTER", tolta):
+    ogni effetto ha i tasti **A** e **B** sotto il suo trackpad (indipendenti: anche su tutti e due; tocco = acceso/spento,
+    tenuto = finché premuto, `fxTasto`; MIDI: i tasti FX per deck come prima) e UN solo paio di knob per A e B: il
+    trackpad regola soltanto (non accende più, niente HOLD col secondo dito), `fxKnob`/`fxTipo` scrivono nello StatoFx di
+    tutti e due i deck e nelle due unità del motore (`fxTutti`). MIDI FX_ECHO_1…FX_ROLL_2 = comandi COMUNI (perDeck
+    false: quelli salvati col deck B diventano del deck A). Niente MASTER (motore `effetto[2]`, tolto).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

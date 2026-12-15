@@ -23,7 +23,7 @@ public:
 
     Deck deck[2];
     Campionatore campionatore;  // One Deck: sul canale B; altrimenti al master (o, mixer esterno, sul canale che si sente)
-    Effetto effetto[3];  // FX: 0 deck A, 1 deck B, 2 master (A+B dopo i fader; col mixer esterno non suona)
+    Effetto effetto[2];  // FX di ogni deck, prima del mixer
     Mixer mixer;
     Registratore registratore;  // REC: riceve l'uscita del master
     // ≥ 0: il REC riceve invece il segnale timecode grezzo di quel giradischi (per studiare un disco vero)

@@ -301,82 +301,58 @@ class ControlloreTest {
     @Test
     fun effettiIndipendentiCheSuonanoInsieme() {
         val fx = stato.deck[0].fx
-        // ECHO bloccato con il secondo dito
-        c.fxTipo(0, 0)
-        c.fxTrackpadGiu(0, 0, 0.5f, 0.5f)
-        c.fxTrackpadTieni(0, 0)
-        c.fxTrackpadSu(0, 0)
-        // si passa al ROLL: l'echo resta acceso e bloccato
-        c.fxTipo(0, 3)
-        assertTrue(fx.accesi[0])
-        assertTrue(fx.tenuti[0])
-        c.fxTrackpadGiu(0, 3, 0.8f, 0.9f)
+        var ora = 0L
+        c.orologio = { ora }
+        // tocco breve sul tasto A dell'ECHO: resta acceso (HOLD); il ROLL tenuto suona insieme finché è premuto
+        c.fxTasto(0, 0, true)
+        c.fxTasto(0, 0, false)
+        assertTrue(fx.accesi[0] && fx.tenuti[0])
+        c.fxTasto(0, 3, true)
         assertTrue(fx.accesi[3])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 0)])
         assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 3)])
-        assertEquals(0.9f, fx.knob2[3])  // il dito comanda solo il dub roll (X = dry/wet, Y = tono)
-        assertEquals(0.8f, fx.dryWet[3], 1e-6f)
-        assertEquals(0.9f, fx.param1[3], 1e-6f)
-        assertEquals(0.5f, fx.knob2[0])
-        c.fxTrackpadSu(0, 3)
+        ora += 600_000_000L
+        c.fxTasto(0, 3, false)
         assertEquals(false, fx.accesi[3])
         assertTrue(fx.accesi[0])
-        // due dita su due trackpad (roll e reverb) insieme: ognuno si spegne quando si alza il suo dito
-        c.fxTrackpadGiu(0, 3, 0.5f, 0.5f)
-        c.fxTrackpadGiu(0, 2, 0.5f, 0.5f)
-        assertTrue(fx.accesi[2] && fx.accesi[3])
-        assertEquals(2, fx.tipo)  // la riga in basso segue l'ultimo toccato
-        c.fxTrackpadSu(0, 3)
-        assertEquals(false, fx.accesi[3])
-        assertTrue(fx.accesi[2])
-        c.fxTrackpadSu(0, 2)
-        assertEquals(false, fx.accesi[2])
-        assertTrue(fx.accesi[0])
-        // un tocco sull'echo lo sblocca e lasciando svanisce
-        c.fxTipo(0, 0)
-        c.fxTrackpadGiu(0, 0, 0.5f, 0.5f)
-        c.fxTrackpadSu(0, 0)
+        // un altro tocco sull'ECHO lo spegne (svanisce con la coda)
+        c.fxTasto(0, 0, true)
+        c.fxTasto(0, 0, false)
         assertEquals(false, fx.accesi[0])
         assertEquals(0f, ponte.fx[Triple(0, ParFx.ACCESO, 0)])
     }
 
     @Test
-    fun fxUnaSolaUnitaVaDoveLoSiAccende() {
-        val fx = stato.fx
-        assertTrue(stato.deck[1].fx === fx)
-        // dal pannello verso il master: unità 2 del motore; le regolazioni vanno a tutte e tre
-        c.fxTrackpadGiu(2, 0, 0.3f, 0.5f)
-        assertEquals(1f, ponte.fx[Triple(2, ParFx.ACCESO, 0)])
-        assertEquals(0f, ponte.fx[Triple(0, ParFx.ACCESO, 0)])
-        for (u in 0..2) assertEquals(0.3f, ponte.fx[Triple(u, ParFx.DRY_WET, 0)])
-        c.fxTrackpadTieni(2, 0)
-        c.fxTrackpadSu(2, 0)
-        assertTrue(fx.accesi[0])
-        // il tasto MIDI del deck B lo sposta su B (il master si spegne con la coda), il tocco dopo lo spegne
-        c.fxTasto(1, 0, true)
-        c.fxTasto(1, 0, false)
-        assertEquals(1, fx.dove[0])
-        assertEquals(0f, ponte.fx[Triple(2, ParFx.ACCESO, 0)])
-        assertEquals(1f, ponte.fx[Triple(1, ParFx.ACCESO, 0)])
-        c.fxTasto(1, 0, true)
-        c.fxTasto(1, 0, false)
-        assertEquals(false, fx.accesi[0])
-        assertEquals(0f, ponte.fx[Triple(1, ParFx.ACCESO, 0)])
-        // tasto del deck A tenuto, intanto il trackpad lo sposta sul master: lasciando il tasto non si spegne
-        var ora = 0L
-        c.orologio = { ora }
-        c.fxTasto(0, 0, true)
-        ora += 1_000_000_000L
-        c.fxTrackpadGiu(2, 0, 0.5f, 0.5f)
-        c.fxTasto(0, 0, false)
-        assertTrue(fx.accesi[0])
-        assertEquals(2, fx.dove[0])
-        // HOLD del deck B non tocca l'effetto che suona sul master
-        c.fxHoldMidi(1)
-        assertEquals(false, fx.tenuti[0])
-        c.fxTrackpadSu(2, 0)
-        assertEquals(false, fx.accesi[0])
-        assertEquals(0f, ponte.fx[Triple(2, ParFx.ACCESO, 0)])
+    fun fxSuAeBInsiemeConGliStessiKnob() {
+        // il REVERB acceso su A e su B: due interruttori indipendenti
+        c.fxTasto(0, 2, true); c.fxTasto(0, 2, false)
+        c.fxTasto(1, 2, true); c.fxTasto(1, 2, false)
+        assertTrue(stato.deck[0].fx.accesi[2] && stato.deck[1].fx.accesi[2])
+        assertEquals(1f, ponte.fx[Triple(0, ParFx.ACCESO, 2)])
+        assertEquals(1f, ponte.fx[Triple(1, ParFx.ACCESO, 2)])
+        // il trackpad regola soltanto: i knob valgono per A e B, l'accensione non cambia
+        c.fxTrackpadGiu(2, 0.3f, 0.8f)
+        c.fxTrackpadSu(2)
+        for (d in 0..1) {
+            assertEquals(0.3f, stato.deck[d].fx.knob1[2])
+            assertEquals(0.8f, stato.deck[d].fx.param1[2], 1e-6f)
+            assertEquals(0.3f, ponte.fx[Triple(d, ParFx.DRY_WET, 2)])
+            assertTrue(stato.deck[d].fx.accesi[2])
+        }
+        // spento su B, resta su A
+        c.fxTasto(1, 2, true); c.fxTasto(1, 2, false)
+        assertEquals(false, stato.deck[1].fx.accesi[2])
+        assertTrue(stato.deck[0].fx.accesi[2])
+        // un trackpad toccato da spento non accende niente
+        c.fxTrackpadGiu(1, 0.5f, 0.5f)
+        c.fxTrackpadSu(1)
+        assertTrue(stato.deck.none { it.fx.accesi[1] })
+        // knob dal MIDI: comando comune (salvato col deck 0), vale per tutti e due
+        assertEquals(false, AzioneMidi.FX_ECHO_1.perDeck)
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(false, 0, 50), AzioneMidi.FX_ECHO_1, 0)
+        cc(0, 50, 127)
+        assertEquals(1f, stato.deck[0].fx.dryWet[0])
+        assertEquals(1f, stato.deck[1].fx.dryWet[0])
     }
 
     @Test
@@ -421,8 +397,8 @@ class ControlloreTest {
         assertEquals(false, fx.acceso)
         // tasto tenuto e intanto un tocco sul trackpad dello stesso effetto: resta acceso finché il tasto è giù
         nota(40, 127)
-        c.fxTrackpadGiu(0, 3, 0.5f, 0.5f)
-        c.fxTrackpadSu(0, 3)
+        c.fxTrackpadGiu(3, 0.5f, 0.5f)
+        c.fxTrackpadSu(3)
         assertTrue(fx.acceso)
         ora += 600_000_000L
         nota(40, 0)
@@ -891,36 +867,22 @@ class ControlloreTest {
     }
 
     @Test
-    fun trackpadFxToccoHoldERitocco() {
-        c.fxTipo(0, 1)  // TAPE: X = quantità, Y = tempo
-        c.fxTrackpadGiu(0, 1, 0.3f, 0.8f)
-        assertTrue(stato.deck[0].fx.acceso)
+    fun trackpadFxRegolaSoltanto() {
+        c.fxTrackpadGiu(1, 0.3f, 0.8f)  // TAPE: X = quantità, Y = tempo
+        assertEquals(false, stato.deck[0].fx.accesi[1])
+        assertEquals(1, stato.deck[0].fx.tipo)  // la riga in basso mostra il tape
         assertEquals(0.3f, stato.deck[0].fx.param2[1])
         assertEquals(0.8f, stato.deck[0].fx.param1[1])
-        c.fxTrackpadSposta(0, 1, 0.6f, 0.2f)
+        c.fxTrackpadSposta(1, 0.6f, 0.2f)
         assertEquals(0.2f, ponte.fx[Triple(0, ParFx.PARAM1, 1)])
-        c.fxTrackpadSu(0, 1)  // dito alzato: si spegne (il motore lascia la coda)
-        assertEquals(false, stato.deck[0].fx.acceso)
-        // hold: secondo dito, poi si alzano tutte e due
-        c.fxTrackpadGiu(0, 1, 0.5f, 0.5f)
-        c.fxTrackpadTieni(0, 1)
-        c.fxTrackpadSu(0, 1)
-        assertTrue(stato.deck[0].fx.acceso)
-        assertTrue(stato.deck[0].fx.hold)
-        // ritocco: al rilascio svanisce
-        c.fxTrackpadGiu(0, 1, 0.5f, 0.5f)
-        assertEquals(false, stato.deck[0].fx.hold)
-        assertTrue(stato.deck[0].fx.acceso)
-        c.fxTrackpadSu(0, 1)
-        assertEquals(false, stato.deck[0].fx.acceso)
+        assertEquals(0.2f, ponte.fx[Triple(1, ParFx.PARAM1, 1)])
+        c.fxTrackpadSu(1)
+        assertEquals(false, stato.deck[0].fx.toccati[1])
         // DUB ROLL: X = dry/wet, Y = tono
-        c.fxTipo(0, 3)
-        c.fxTrackpadGiu(0, 3, 0.6f, 0.375f)
-        assertEquals(0.6f, stato.deck[0].fx.dryWet[3])
-        assertEquals(0.375f, stato.deck[0].fx.param1[3])
-        assertTrue(stato.deck[0].fx.acceso)
-        c.fxTrackpadSu(0, 3)
-        assertEquals(false, stato.deck[0].fx.acceso)
+        c.fxTrackpadGiu(3, 0.6f, 0.375f)
+        assertEquals(0.6f, stato.deck[1].fx.dryWet[3])
+        assertEquals(0.375f, stato.deck[1].fx.param1[3])
+        c.fxTrackpadSu(3)
     }
 
     @Test

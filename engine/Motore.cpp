@@ -202,14 +202,6 @@ void Motore::render(float* uscita, int frame, int canali) {
             mixer.canali(aL_, aR_, bL_, bR_, n);
             effetto[0].render(aL_, aR_, n, false, true);
             effetto[1].render(bL_, bR_, n, false, true);
-            // unità master: tutto il mix (ROLL compreso) dopo i fader; il campionatore fuori dal B resta pulito
-            for (int i = 0; i < n; ++i) {
-                aL_[i] += bL_[i];
-                aR_[i] += bR_[i];
-            }
-            std::fill(bL_, bL_ + n, 0.0f);
-            std::fill(bR_, bR_ + n, 0.0f);
-            effetto[2].render(aL_, aR_, n, true, true);
         }
         if (esterno) {
             // mixer esterno: deck A sulle uscite 1-2, deck B sulle 3-4 (il mix lo fa il mixer vero, niente REC)

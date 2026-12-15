@@ -82,8 +82,8 @@ class SchermateTest {
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tablet() = foto("0-tablet") { s, c ->
         s.mixer.tab = 1
-        c.fxTipo(0, 1)
-        c.fxTrackpadGiu(0, 1, 0.5f, 0.6f)  // DUB DELAY sul deck A, dito appoggiato
+        c.fxTrackpadGiu(1, 0.5f, 0.6f)  // TAPE: dito appoggiato
+        c.fxTasto(0, 1, true)            // acceso sul deck A
     }
 
     @Test fun libreria() = foto("2-libreria") { s, _ -> s.libreriaAperta = true }
@@ -99,23 +99,19 @@ class SchermateTest {
 
     @Test fun fx() = foto("6-fx") { s, c ->
         s.vista = 3
-        c.fxTipo(0, 1)  // DUB DELAY scelto sul deck A, spento
-        // deck B: REVERB bloccato (HOLD), poi ROLL col tono in su bloccato anche lui: suonano insieme
-        c.fxTipo(1, 2)
-        c.fxTrackpadGiu(1, 2, 0.4f, 0.6f)
-        c.fxTrackpadTieni(1, 2)
-        c.fxTrackpadSu(1, 2)
-        c.fxTipo(1, 3)
-        c.fxTrackpadGiu(1, 3, 0.7f, 0.8f)
-        c.fxTrackpadTieni(1, 3)
-        c.fxTrackpadSu(1, 3)
+        // REVERB su A e su B, ROLL col tono in su solo su B: suonano insieme
+        c.fxTrackpadGiu(2, 0.4f, 0.6f); c.fxTrackpadSu(2)
+        c.fxTrackpadGiu(3, 0.7f, 0.8f); c.fxTrackpadSu(3)
+        c.fxTasto(0, 2, true); c.fxTasto(0, 2, false)
+        c.fxTasto(1, 2, true); c.fxTasto(1, 2, false)
+        c.fxTasto(1, 3, true); c.fxTasto(1, 3, false)
     }
 
     @Test fun fxTrackpad() = foto("6b-fx-trackpad") { s, c ->
         s.vista = 3
-        c.fxTrackpadGiu(0, 0, 0.45f, 0.6f)  // deck A: due dita su ECHO e ROLL insieme
-        c.fxTrackpadGiu(0, 3, 0.8f, 0.3f)
-        c.fxTipo(1, 2)
+        c.fxTrackpadGiu(0, 0.45f, 0.6f)  // due dita su ECHO e ROLL insieme (regolano soltanto)
+        c.fxTrackpadGiu(3, 0.8f, 0.3f)
+        c.fxTasto(0, 0, true)
     }
 
     @Test fun midiLearn() = foto("8-midi-learn") { s, c ->

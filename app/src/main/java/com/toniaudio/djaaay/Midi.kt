@@ -52,14 +52,14 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     FX_DUB("Tape (tocco = acceso/spento, tenuto = finché premuto)", true, false),
     FX_REVERB("Reverb (tocco = acceso/spento, tenuto = finché premuto)", true, false),
     FX_ROLL("Dub Roll (tocco = acceso/spento, tenuto = finché premuto)", true, false),
-    FX_ECHO_1("Beat Echo · knob 1 (dry/wet)", true, true),
-    FX_ECHO_2("Beat Echo · knob 2 (tempo 1/8…1/1)", true, true),
-    FX_TAPE_1("Tape · knob 1 (quantità: livello + feedback + filtro)", true, true),
-    FX_TAPE_2("Tape · knob 2 (tempo 10…1000 ms)", true, true),
-    FX_REVERB_1("Reverb · knob 1 (dry/wet)", true, true),
-    FX_REVERB_2("Reverb · knob 2 (stanza e coda)", true, true),
-    FX_ROLL_1("Dub Roll · knob 1 (dry/wet)", true, true),
-    FX_ROLL_2("Dub Roll · knob 2 (tono ±12 st, centro = normale)", true, true),
+    FX_ECHO_1("Beat Echo · knob 1 (dry/wet)", false, true),
+    FX_ECHO_2("Beat Echo · knob 2 (tempo 1/8…1/1)", false, true),
+    FX_TAPE_1("Tape · knob 1 (quantità: livello + feedback + filtro)", false, true),
+    FX_TAPE_2("Tape · knob 2 (tempo 10…1000 ms)", false, true),
+    FX_REVERB_1("Reverb · knob 1 (dry/wet)", false, true),
+    FX_REVERB_2("Reverb · knob 2 (stanza e coda)", false, true),
+    FX_ROLL_1("Dub Roll · knob 1 (dry/wet)", false, true),
+    FX_ROLL_2("Dub Roll · knob 2 (tono ±12 st, centro = normale)", false, true),
     FX_DRY_WET("FX scelto · knob 1", true, true),
     FX_PARAM1("FX scelto · knob 2", true, true),
     FX_PARAM2("FX scelto · damp (reverb) / al contrario (roll)", true, true),
@@ -226,7 +226,7 @@ val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
             AzioneMidi.FX_HOLD,
             AzioneMidi.VOLUME, AzioneMidi.GAIN, AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI,
             AzioneMidi.FILTRO, AzioneMidi.CUFFIA, AzioneMidi.LIB_CARICA,
-        )) add(a to d)
+        )) if (a.perDeck || d == 0) add(a to (if (a.perDeck) d else 0))  // i knob FX sono comuni: una volta sola
     }
     for (a in listOf(
         AzioneMidi.CROSSFADER, AzioneMidi.CURVA, AzioneMidi.MASTER, AzioneMidi.MIX_CUFFIE, AzioneMidi.VOLUME_CUFFIE,
@@ -352,10 +352,10 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.FX_ON -> "Tasto dell'effetto scelto: tocco = acceso/spento, tenuto = suona finché lo tieni."
     AzioneMidi.FX_HOLD -> "Tasto: l'effetto resta acceso anche quando lasci il tasto o il trackpad."
     AzioneMidi.FX_SCELTA -> "Sceglie l'effetto. Tasto: il successivo; encoder: uno a scatto; manopola: dove la metti."
-    AzioneMidi.FX_ECHO -> "Tasto del Beat Echo: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
-    AzioneMidi.FX_DUB -> "Tasto del Tape: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
-    AzioneMidi.FX_REVERB -> "Tasto del Reverb: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
-    AzioneMidi.FX_ROLL -> "Tasto del Dub Roll: tocco = acceso/spento, tenuto = ripete finché lo tieni."
+    AzioneMidi.FX_ECHO -> "Tasto del Beat Echo su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
+    AzioneMidi.FX_DUB -> "Tasto del Tape su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
+    AzioneMidi.FX_REVERB -> "Tasto del Reverb su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
+    AzioneMidi.FX_ROLL -> "Tasto del Dub Roll su questo deck: tocco = acceso/spento, tenuto = ripete finché lo tieni."
     AzioneMidi.FX_ECHO_1 -> "Manopola: dry/wet del Beat Echo (quanto si sente l'eco)."
     AzioneMidi.FX_ECHO_2 -> "Manopola: tempo del Beat Echo, a scatti da 1/8 a 1/1 di battito."
     AzioneMidi.FX_TAPE_1 -> "Manopola: quantità del Tape (livello, ripetizioni e filtro insieme)."

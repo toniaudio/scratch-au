@@ -113,17 +113,14 @@ class StatoFx {
     val param2 = mutableStateListOf(0f, 0.5f, 0.5f, 0f)  // TAPE: feedback (= quantità) · REVERB: damp · ROLL: al contrario
     val scelta = mutableStateListOf(2, 0, 0, 4)  // ECHO tempo · – · – · DUB ROLL lunghezza (fissa 1/2)
     val toccati = mutableStateListOf(false, false, false, false)  // un dito sul trackpad dell'effetto
-    val spegniAlRilascio = BooleanArray(4)  // acceso da questa pressione: lasciando si spegne
     var tipoMidi = 0                        // effetto acceso dal tasto MIDI "FX"
-    val dove = mutableStateListOf(2, 2, 2, 2)  // dove suona ogni effetto: 0 deck A, 1 deck B, 2 master
-    var destinazione by mutableIntStateOf(2)   // dove mandano i trackpad del pannello (A · MASTER · B)
 
     /** L'effetto scelto suona / è bloccato. */
     val acceso: Boolean get() = accesi[tipo]
     val hold: Boolean get() = tenuti[tipo]
 }
 
-class StatoDeck(val indice: Int, val fx: StatoFx) {  // fx: l'unica unità effetti (la stessa per i due deck)
+class StatoDeck(val indice: Int) {
     val lettera: String get() = if (indice == 0) "A" else "B"
 
     // brano
@@ -157,6 +154,7 @@ class StatoDeck(val indice: Int, val fx: StatoFx) {  // fx: l'unica unità effet
     var loopBattuta by mutableDoubleStateOf(0.0)  // battuta (della griglia) dove parte il loop
     var loopIndice by mutableIntStateOf(7)  // 4 battute
     var tabPad by mutableIntStateOf(0)  // 0 hot cue, 1 loop, 2 griglia
+    val fx = StatoFx()  // accensione per deck; i knob sono uguali sui due deck (Controllore.fxKnob li copia)
     var dvs by mutableStateOf(false)  // il deck segue il vinile timecode
 
     // ------------------------------------------------------------------ griglia delle battute
@@ -407,8 +405,7 @@ class StatoApp {
     val mixerEsternoAttivo get() = opzioni.mixerEsterno && cuffieAttive
     val midi = StatoMidi()
     val dvs = StatoDvs()
-    val fx = StatoFx()  // una sola unità effetti: ogni effetto va dove lo si accende (deck A, B o master)
-    val deck = listOf(StatoDeck(0, fx), StatoDeck(1, fx))
+    val deck = listOf(StatoDeck(0), StatoDeck(1))
     val mixer = StatoMixer()
     val opzioni = Opzioni()
     var opzioniAperte by mutableStateOf(false)

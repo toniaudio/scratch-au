@@ -27,7 +27,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -42,21 +41,14 @@ import com.toniaudio.djaaay.testoFx
 import com.toniaudio.djaaay.EFFETTI
 import com.toniaudio.djaaay.StatoApp
 
-/** Scheda FX del mixer: una sola unità; ogni effetto va dove lo si accende (A · MASTER · B in alto, o MIDI del deck). */
-@Composable
-fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, grande: Boolean = false) {
-    UnitaFx(app, c, modifier, grande)
-}
-
 /**
- * Unità effetti di un deck: i quattro effetti sempre presenti, ognuno col suo trackpad (si possono usare insieme,
- * un dito per effetto): dito giù = suona, su = svanisce, secondo dito sullo stesso trackpad = HOLD. Sopra ogni
- * trackpad il nome (pieno = suona, punto verde = HOLD; tocco = mostra le sue regolazioni nella riga in basso).
+ * Scheda FX del mixer: una sola unità. Ogni effetto ha il suo trackpad (X = knob 1, Y = knob 2: un solo paio di knob,
+ * uguale per A e B) e sotto i tasti A e B che lo accendono su quel canale (anche tutti e due insieme; tocco = acceso/
+ * spento, tenuto = finché premuto). Il nome sopra: pieno = suona, tocco = sue regolazioni nella riga in basso.
  */
 @Composable
-private fun UnitaFx(app: StatoApp, c: Controllore, modifier: Modifier, grande: Boolean) {
-    val fx = app.fx
-    val d = fx.destinazione
+fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, grande: Boolean = false) {
+    val fx = app.deck[0].fx  // i knob sono uguali sui due deck
     val t = fx.tipo
     val descr = EFFETTI[t]
     val forma = RoundedCornerShape(if (grande) 14.dp else 9.dp)
@@ -70,18 +62,6 @@ private fun UnitaFx(app: StatoApp, c: Controllore, modifier: Modifier, grande: B
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (grande) 5.dp else 3.dp),
     ) {
-        // dove mandano i trackpad: deck A, master (A + B dopo i fader), deck B
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spazio), verticalAlignment = Alignment.CenterVertically) {
-            Etichetta("FX", Colori.Testo, if (grande) 12.sp else 8.5.sp)
-            for (k in listOf(0, 2, 1)) {
-                val nome = when (k) { 0 -> "A"; 1 -> if (app.opzioni.unDeck) "CAMP." else "B"; else -> "MASTER" }
-                Tasto(Modifier.weight(if (k == 2) 2f else 1f).height(alto), acceso = d == k, onTocco = { fx.destinazione = k }) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Etichetta(nome, if (d == k) Colori.Sfondo else Colori.Spento, if (grande) 11.sp else 7.sp)
-                    }
-                }
-            }
-        }
         // telefono: 4 in fila; tablet (colonna stretta): 2 × 2
         val righe = if (grande) listOf(listOf(0, 1, 2, 3)) else listOf(listOf(0, 1), listOf(2, 3))
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spazio)) {
@@ -89,11 +69,24 @@ private fun UnitaFx(app: StatoApp, c: Controllore, modifier: Modifier, grande: B
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spazio)) {
                     for (i in riga) {
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(spazio)) {
-                            NomeFx(fx, i, i == t, alto, grande, app.opzioni.unDeck) { c.fxTipo(d, i) }
-                            // LEARN: i tasti MIDI degli effetti sono per deck; sul MASTER il trackpad non si assegna
-                            if (d < 2) Assegnabile(app, c, AZIONI_PAD_FX[i], d, Modifier.weight(1f).fillMaxWidth()) {
-                                TrackpadFx(app, d, i, c, Modifier.fillMaxSize(), grande)
-                            } else TrackpadFx(app, d, i, c, Modifier.weight(1f).fillMaxWidth(), grande)
+                            NomeFx(app.deck.any { it.fx.accesi[i] }, i, i == t, alto, grande) { c.fxTipo(0, i) }
+                            TrackpadFx(app, i, c, Modifier.weight(1f).fillMaxWidth(), grande)
+                            Row(Modifier.fillMaxWidth().height(alto), horizontalArrangement = Arrangement.spacedBy(spazio)) {
+                                for (d in 0..1) {
+                                    val acceso = app.deck[d].fx.accesi[i]
+                                    Assegnabile(app, c, AZIONI_PAD_FX[i], d, Modifier.weight(1f).fillMaxHeight()) {
+                                        Tasto(
+                                            Modifier.fillMaxSize(), acceso = acceso,
+                                            onPremi = { c.fxTasto(d, i, true) }, onRilascia = { c.fxTasto(d, i, false) },
+                                        ) {
+                                            Etichetta(
+                                                if (d == 0) "A" else if (app.opzioni.unDeck) "C" else "B",
+                                                if (acceso) Colori.Sfondo else Colori.Spento, if (grande) 11.sp else 7.sp,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -106,8 +99,8 @@ private fun UnitaFx(app: StatoApp, c: Controllore, modifier: Modifier, grande: B
             Colori.Spento, if (grande) 10.sp else 6.5.sp,
         )
         if (descr.voci.isNotEmpty()) {
-            Assegnabile(app, c, AzioneMidi.FX_TEMPO, d.coerceAtMost(1), Modifier.fillMaxWidth()) {
-                BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(d, it) }
+            Assegnabile(app, c, AzioneMidi.FX_TEMPO, 0, Modifier.fillMaxWidth()) {
+                BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(0, it) }
             }
         }
     }
@@ -166,39 +159,28 @@ private fun BarraVoci(voci: List<String>, scelta: Int, grande: Boolean, onScegli
     }
 }
 
-/** Nome dell'effetto sopra il suo trackpad: pieno = suona, bordato = le sue regolazioni sono nella riga, punto verde = HOLD. */
+/** Nome dell'effetto sopra il suo trackpad: pieno = suona, bordato = le sue regolazioni sono nella riga, tocco = sue regolazioni nella riga in basso. */
 @Composable
-private fun NomeFx(fx: com.toniaudio.djaaay.StatoFx, i: Int, scelto: Boolean, alto: androidx.compose.ui.unit.Dp, grande: Boolean, unDeck: Boolean, onTocco: () -> Unit) {
-    val suona = fx.accesi[i]
+private fun NomeFx(suona: Boolean, i: Int, scelto: Boolean, alto: androidx.compose.ui.unit.Dp, grande: Boolean, onTocco: () -> Unit) {
     Tasto(
         Modifier.fillMaxWidth().height(alto),
         acceso = suona,
         bordo = if (scelto && !suona) Colori.Neutro else null,
         onTocco = onTocco,
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Etichetta(
-                (if (grande) EFFETTI[i].nome else EFFETTI[i].corto) +
-                    if (!suona || fx.dove[i] == 2) "" else if (fx.dove[i] == 0) " · A" else if (unDeck) " · C" else " · B",
-                if (suona) Colori.Sfondo else if (scelto) Colori.Testo else Colori.Spento,
-                if (grande) 11.sp else 7.sp,
-            )
-            if (fx.tenuti[i]) {
-                Canvas(Modifier.align(Alignment.CenterEnd).padding(end = if (grande) 6.dp else 3.dp).size(if (grande) 7.dp else 4.dp)) {
-                    drawCircle(Colori.Verde)
-                }
-            }
-        }
+        Etichetta(
+            if (grande) EFFETTI[i].nome else EFFETTI[i].corto,
+            if (suona) Colori.Sfondo else if (scelto) Colori.Testo else Colori.Spento,
+            if (grande) 11.sp else 7.sp,
+        )
     }
 }
 
-/**
- * Trackpad dell'effetto (senza scritte): X = knob 1, Y = knob 2. Un dito appoggiato suona l'effetto finché resta
- * giù (staccandolo svanisce con la sua coda); un secondo dito lo blocca (HOLD); il tocco dopo lo fa svanire.
- */
+/** Trackpad dell'effetto (senza scritte): regola soltanto i suoi 2 knob, X = knob 1, Y = knob 2. */
 @Composable
-private fun TrackpadFx(app: StatoApp, d: Int, t: Int, c: Controllore, modifier: Modifier, grande: Boolean) {
-    val fx = app.fx
+private fun TrackpadFx(app: StatoApp, t: Int, c: Controllore, modifier: Modifier, grande: Boolean) {
+    val fx = app.deck[0].fx
+    val suona = app.deck.any { it.fx.accesi[t] }
     val x = fx.knob1[t]
     val y = fx.knob2[t]
     val ctrl by rememberUpdatedState(c)
@@ -208,26 +190,21 @@ private fun TrackpadFx(app: StatoApp, d: Int, t: Int, c: Controllore, modifier: 
             .clip(forma)
             .background(Color(0xFF0E1118))
             .border(1.dp, if (fx.toccati[t]) Colori.Neutro else Colori.Linea, forma)
-            .pointerInput(d, t) {
+            .pointerInput(t) {
                 awaitEachGesture {
                     val primo = awaitFirstDown(requireUnconsumed = false)
                     fun ax(o: Offset) = (o.x / size.width).coerceIn(0f, 1f)
                     fun ay(o: Offset) = (1f - o.y / size.height).coerceIn(0f, 1f)
-                    ctrl.fxTrackpadGiu(d, t, ax(primo.position), ay(primo.position))
+                    ctrl.fxTrackpadGiu(t, ax(primo.position), ay(primo.position))
                     primo.consume()
                     var dito = primo.id
                     try {
                         while (true) {
                             val e = awaitPointerEvent()
-                            // un dito in più = HOLD
-                            for (ch in e.changes) if (ch.id != dito && ch.changedToDown()) {
-                                ctrl.fxTrackpadTieni(d, t)
-                                ch.consume()
-                            }
                             val p = e.changes.firstOrNull { it.id == dito }
                             if (p != null && p.pressed) {
                                 if (p.positionChanged()) {
-                                    ctrl.fxTrackpadSposta(d, t, ax(p.position), ay(p.position))
+                                    ctrl.fxTrackpadSposta(t, ax(p.position), ay(p.position))
                                     p.consume()
                                 }
                             } else {
@@ -236,7 +213,7 @@ private fun TrackpadFx(app: StatoApp, d: Int, t: Int, c: Controllore, modifier: 
                             }
                         }
                     } finally {
-                        ctrl.fxTrackpadSu(d, t)  // anche se il gesto viene interrotto
+                        ctrl.fxTrackpadSu(t)  // anche se il gesto viene interrotto
                     }
                 }
             },
@@ -247,19 +224,12 @@ private fun TrackpadFx(app: StatoApp, d: Int, t: Int, c: Controllore, modifier: 
             for (k in 1..3) drawLine(griglia, Offset(0f, size.height * k / 4), Offset(size.width, size.height * k / 4), 1f)
             val px = x * size.width
             val py = (1f - y) * size.height
-            val colore = if (fx.accesi[t]) Colori.Testo else Colori.Scuro
+            val colore = if (suona) Colori.Testo else Colori.Scuro
             drawLine(colore.copy(alpha = 0.35f), Offset(px, 0f), Offset(px, size.height), 1.dp.toPx())
             drawLine(colore.copy(alpha = 0.35f), Offset(0f, py), Offset(size.width, py), 1.dp.toPx())
             if (fx.toccati[t]) drawCircle(Colori.Neutro.copy(alpha = 0.18f), (if (grande) 30.dp else 18.dp).toPx(), Offset(px, py))
             drawCircle(colore, (if (grande) 9.dp else 5.dp).toPx(), Offset(px, py))
             drawCircle(colore, (if (grande) 15.dp else 9.dp).toPx(), Offset(px, py), style = Stroke(1.5.dp.toPx()))
-        }
-        if (fx.tenuti[t]) {
-            Text(
-                "HOLD", color = Colori.Sfondo, fontSize = if (grande) 10.sp else 7.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).background(Colori.Verde, RoundedCornerShape(5.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
         }
     }
 }
