@@ -69,7 +69,7 @@ void Deck::prepara(double sampleRateUscita) {
     ritardoTocco_ = 0.006 * srUscita_;
     keylock_.prepara(srUscita_);
     ritardoKey_ = keylock_.ritardo();
-    for (auto* v : {&kInL_, &kInR_, &kOutL_, &kOutR_, &kPeso_}) v->assign(kMaxBlocco, 0.0f);
+    for (auto* v : {&kInL_, &kInR_, &kOutL_, &kOutR_, &kPeso_, &inv_}) v->assign(kMaxBlocco, 0.0f);
     coeffPesoKey_ = static_cast<float>(std::exp(-1.0 / (0.01 * srUscita_)));
     coeffDvs_ = std::exp(-1.0 / (0.05 * srUscita_));
     keylockAcceso_ = false;
@@ -155,6 +155,23 @@ void Deck::salta(double nuovaPos, bool perKeylock) {
     toccoUltimo_ += delta;
 }
 
+void Deck::fermaSfumando(double dove) {
+    fermaDove_ = dove;
+    fermaRestanti_ = std::max(1, static_cast<int>(0.008 * srUscita_));  // 8 ms
+}
+
+void Deck::completaFerma(bool zittisci) {
+    fermaRestanti_ = 0;
+    motore_ = scivola_ = false;
+    vel_ = 0.0;
+    salta(fermaDove_);
+    if (zittisci) inviluppo_ = 0.0f;  // ripartendo risale in 1 ms
+}
+
+bool Deck::muto() const {
+    return std::fabs(vel_) < 0.03 * base_ && !tocco_ && !scivola_ && !dvs.load(std::memory_order_relaxed);
+}
+
 void Deck::tornaDallOmbra() {
     inOmbra_ = ombraDvs_ = false;
     const double fine = traccia_ ? static_cast<double>(traccia_->lunghezza()) : ombra_;
@@ -165,6 +182,11 @@ void Deck::tornaDallOmbra() {
 }
 
 void Deck::applica(const ComandoDeck& c) {
+    // un comando durante la sfumata: prima ci si ferma davvero; Play subito dopo = si riparte dal punto con la
+    // dissolvenza del salto (senza azzerare il volume); tasti lasciati, griglia, cue, SYNC: la sfumata continua
+    if (fermaRestanti_ > 0 && c.tipo != ComandoDeck::CueSu && c.tipo != ComandoDeck::HotCueSu &&
+        c.tipo != ComandoDeck::Griglia && c.tipo != ComandoDeck::Allinea && c.tipo != ComandoDeck::ImpostaCue)
+        completaFerma(c.tipo != ComandoDeck::Play && c.tipo != ComandoDeck::PlayPausa);
     const double sr = traccia_ ? traccia_->sampleRate : srUscita_;
     switch (c.tipo) {
         case ComandoDeck::Carica:
@@ -203,10 +225,7 @@ void Deck::applica(const ComandoDeck& c) {
             cueToccato_ = true;
             if (motore_ && !anteprimaCue_) {
                 // in play: torna al cue e si ferma
-                salta(cue_);
-                motore_ = false;
-                vel_ = 0.0;
-                scivola_ = false;
+                fermaSfumando(cue_);
             } else if (!motore_) {
                 // da fermo: qui c'è il nuovo cue (con QUANTIZE sulla battuta più vicina); tenendo premuto si ascolta
                 if (c.a > 0.5 && griglia_ != nullptr && traccia_ != nullptr)
@@ -215,6 +234,7 @@ void Deck::applica(const ComandoDeck& c) {
                 cue_ = ritorno_ = pos_;
                 anteprimaCue_ = true;
                 anteprimaDa_ = -1;
+                if (muto()) inviluppo_ = 0.0f;  // parte dal silenzio: sale in 1 ms
                 motore_ = true;
                 scivola_ = false;
                 vel_ = base_ * rapportoMotore();
@@ -226,9 +246,7 @@ void Deck::applica(const ComandoDeck& c) {
             if (anteprimaCue_ && anteprimaDa_ == (c.tipo == ComandoDeck::CueSu ? -1 : static_cast<int>(c.b))) {
                 anteprimaCue_ = false;
                 if (dvs.load(std::memory_order_relaxed)) break;  // DVS acceso intanto: comanda il vinile, niente salto
-                motore_ = false;
-                vel_ = 0.0;
-                salta(ritorno_);
+                fermaSfumando(ritorno_);
             }
             break;
         case ComandoDeck::HotCueGiu:
@@ -237,6 +255,7 @@ void Deck::applica(const ComandoDeck& c) {
             if (!motore_ || anteprimaCue_) {
                 // da fermo (o mentre si tiene un altro cue): suona finché è tenuto; Play intanto = continua
                 ritorno_ = pos_;
+                if (!motore_ && muto()) inviluppo_ = 0.0f;  // parte dal silenzio: sale in 1 ms
                 anteprimaCue_ = true;
                 anteprimaDa_ = static_cast<int>(c.b);
                 motore_ = true;
@@ -568,6 +587,12 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         }
         l[i] = sl;
         r[i] = sr;
+        if (fermaRestanti_ > 0) {
+            inviluppo_ = std::min(inviluppo_, static_cast<float>(fermaRestanti_) / (0.008f * static_cast<float>(srUscita_)));
+        } else if (inviluppo_ < 1.0f && (motore_ || tocco_ || scivola_ || timecode)) {
+            inviluppo_ = std::min(1.0f, inviluppo_ + 1.0f / (0.001f * static_cast<float>(srUscita_)));
+        }
+        inv_[i] = inviluppo_;
 
         if (keylockAcceso_) {
             // dove sarà la puntina tra "ritardo" campioni (anche facendo il giro del loop); col DVS dalla velocità
@@ -622,12 +647,14 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
                 vel_ = 0.0;
                 if (suonava) {
                     inOmbra_ = rientroLoop_ = false;
+                    fermaRestanti_ = 0;
                     salta(0.0);
                 }
             }
         } else if (pos_ < -60.0 * t.sampleRate) {
             pos_ = -60.0 * t.sampleRate;
         }
+        if (fermaRestanti_ > 0 && --fermaRestanti_ == 0) completaFerma();
     }
 
     if (keylockAcceso_) {
@@ -663,8 +690,8 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         pesoKey_ = 0.0f;
     }
     for (int i = 0; i < frame; ++i) {
-        l[i] = dcL_.processa(l[i]);
-        r[i] = dcR_.processa(r[i]);
+        l[i] = dcL_.processa(l[i] * inv_[i]);
+        r[i] = dcR_.processa(r[i] * inv_[i]);
     }
     keylockInUso_.store(keylockAcceso_ && pesoKey_ > 0.5f, std::memory_order_relaxed);
     dvsCostante_ = timecode && !tempoVinile.load(std::memory_order_relaxed) && !inOmbra_ && !finitoDvs_ &&

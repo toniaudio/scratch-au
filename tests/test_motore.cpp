@@ -138,6 +138,55 @@ static void testDeck() {
     verifica(vicino(d.velocita(), 1.0, 0.01), "frizione bassa: alla fine torna alla velocità normale");
 }
 
+// CUE e hot cue tenuti da fermo: niente click quando partono e quando si lasciano (sfumate di 1 / 8 ms)
+static void testCueSenzaClick() {
+    Motore m;
+    m.prepara(48000.0);
+    Deck& d = m.deck[0];
+    d.avvioSecondi = 0.0f;
+    d.frenataSecondi = 0.0f;
+    d.carica(sinusoide(440.0, 30.0, 48000.0));
+    std::vector<float> l(480), r(480), tutto;
+    auto suona = [&](double secondi) {
+        for (int k = 0; k < static_cast<int>(secondi * 100); ++k) {
+            d.render(l.data(), r.data(), 480);
+            tutto.insert(tutto.end(), l.begin(), l.end());
+        }
+    };
+    suona(0.01);
+    const double picco = 5.0 + 1.0 / (4.0 * 440.0);  // la sinusoide al massimo: il caso peggiore
+    d.invia(cmd(ComandoDeck::Vai, picco));
+    suona(0.05);
+    d.invia(cmd(ComandoDeck::CueGiu));
+    suona(0.2);
+    d.invia(cmd(ComandoDeck::CueSu));
+    suona(0.1);
+    d.invia(cmd(ComandoDeck::HotCueGiu, picco + 1.0, 1.0));
+    suona(0.2);
+    d.invia(cmd(ComandoDeck::HotCueSu, 0.0, 1.0));
+    suona(0.1);
+    d.invia(cmd(ComandoDeck::Play, 1.0));
+    suona(0.2);
+    d.invia(cmd(ComandoDeck::CueGiu));  // in play: torna al cue e si ferma
+    d.invia(cmd(ComandoDeck::CueSu));
+    suona(0.1);
+    d.invia(cmd(ComandoDeck::CueGiu));  // CUE tenuto, lasciato e subito Play (durante la sfumata)
+    suona(0.2);
+    d.invia(cmd(ComandoDeck::CueSu));
+    d.render(l.data(), r.data(), 96);
+    tutto.insert(tutto.end(), l.begin(), l.begin() + 96);
+    d.invia(cmd(ComandoDeck::Play, 1.0));
+    suona(0.2);
+    d.invia(cmd(ComandoDeck::CueGiu));
+    d.invia(cmd(ComandoDeck::CueSu));
+    suona(0.1);
+    float salto = 0.0f;
+    for (size_t i = 1; i < tutto.size(); ++i) salto = std::max(salto, std::fabs(tutto[i] - tutto[i - 1]));
+    const float pendenza = 0.5f * 2.0f * static_cast<float>(M_PI) * 440.0f / 48000.0f;
+    verifica(salto < 1.3f * pendenza, "CUE / hot cue: partenza e rilascio senza click");
+    verifica(!d.inPlay() && std::fabs(d.posizioneSecondi() - picco) < 1e-3, "e alla fine si è fermi sul cue");
+}
+
 static void testCueLoop() {
     Motore m;
     m.prepara(48000.0);
@@ -3866,6 +3915,7 @@ int main() {
     testDescrittoriUsb();
     testDeck();
     testCueLoop();
+    testCueSenzaClick();
     testRevisione();
     testScratchRegolare();
     testAntiAliasing();

@@ -702,6 +702,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     Revisione: tasto MIDI senza rilascio = salto; tasto che sparisce mentre è premuto = rilascio (`Tasto`, anche CUE); DVS
     acceso durante l'ascolto = niente salto al rilascio. Limiti: a deck fermo sullo schermo l'hot cue non si cancella
     (tenerlo = ascolto: si cancella in play o con SHIFT); due tasti tenuti insieme: il primo lasciato ferma.
+- **CUE e hot cue senza click** (15/12, richiesta dell'utente): partendo dal silenzio il suono sale in 1 ms (attacco quasi
+  istantaneo, scelta dell'utente), lasciando il tasto (o CUE in play) sfuma in 8 ms prima di fermarsi e saltare
+  (`Deck::fermaSfumando`/`completaFerma`, `inviluppo_` applicato anche al keylock). Play durante la sfumata = riparte dal
+  punto con la dissolvenza del salto. Revisione: niente azzeramento se il deck suona col dito/frenata/DVS (`muto()`),
+  griglia/SYNC/cue durante la sfumata non la interrompono. Limite: per 8 ms il deck risulta ancora in play.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

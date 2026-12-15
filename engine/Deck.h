@@ -133,6 +133,10 @@ private:
     // Sposta la puntina: breve dissolvenza dalla posizione vecchia (niente click) e il dito resta "agganciato".
     // `perKeylock`: il keylock, che legge in anticipo, deve ripartire (non serve per il giro del loop, che prevede).
     void salta(double nuovaPos, bool perKeylock = true);
+    // Ferma il deck sul punto `dove` dopo una breve sfumata (niente click a lasciare CUE / hot cue)
+    void fermaSfumando(double dove);
+    void completaFerma(bool zittisci = true);
+    bool muto() const;  // fermo davvero: niente dito, niente frenata, niente DVS
     void tornaDallOmbra();  // SLIP: fine dello scratch, la puntina va dove sarebbe arrivato il brano
     // Il colpo vero (attacco) più vicino a `pos` (frame), entro ~20 ms; -1 se lì non ce n'è uno netto
     double attaccoVicino(double pos) const;
@@ -205,10 +209,14 @@ private:
     int sfumaRestanti_ = 0;
     int sfumaTot_ = kSfuma;     // lunghezza della dissolvenza in corso (più lunga al rientro dello SLIP)
     BloccaDC dcL_, dcR_;
+    // inviluppo del suono: scende a 0 prima di fermarsi su CUE / hot cue e risale ripartendo (niente click)
+    float inviluppo_ = 1.0f;
+    int fermaRestanti_ = 0;
+    double fermaDove_ = 0.0;
 
     // Keylock: legge il brano in anticipo del suo ritardo, così l'uscita resta allineata alla puntina
     Keylock keylock_;
-    std::vector<float> kInL_, kInR_, kOutL_, kOutR_, kPeso_;
+    std::vector<float> kInL_, kInR_, kOutL_, kOutR_, kPeso_, inv_;
     bool keylockAcceso_ = false;
     double ritardoKey_ = 0.0;
     int64_t caldoKey_ = 0;       // campioni dati al keylock da quando è acceso
