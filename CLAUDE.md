@@ -60,7 +60,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   stile scritte EQ; tocco = cambia curva. Inverti (hamster) nelle Opzioni / MIDI.
 - **FX**: un pannello solo (dal 15/12): ogni effetto ha i tasti A e B (anche insieme) e un solo paio di knob per i due canali: **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
   trackpad che regola soltanto i 2 knob; si accende coi tasti A e B (tocco = acceso/spento con la coda, tenuto = finché premuto).
-  X = knob 1, Y = knob 2 (REVERB: Y da stanza piccola ad arioso; vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori (nessuna barra: la coda del reverb segue la stanza).
+  X = knob 1, Y = knob 2 (REVERB: Y da stanza piccola ad ampia; vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori (nessuna barra: la coda del reverb segue la stanza).
   **Effetti indipendenti** (richiesta 28/10): ognuno ha acceso e HOLD suoi, possono suonare insieme. **4 trackpad per
   deck** sempre presenti (telefono: in fila; tablet: 2×2), un dito per effetto; sopra ognuno il nome (pieno = suona,
   tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
@@ -712,12 +712,15 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   ~3 kHz / ~180 Hz, la parte drastica in fondo; estremi LP 120 Hz (prima 60) e HP 5 kHz (prima 8); compenso anche sul LP
   (+1 dB da 3 kHz a 500 Hz, curva a S); pendenza 12 dB/ottava e risonanza (+2 dB) invariate. Numeri scelti a orecchio
   (stile Pioneer/Reloop), da ritoccare dopo la prova.
-- **REVERB "da stanza ad arioso"** (15/12, scelta dell'utente dopo 6 prove audio sul suo brano, scratchpad `demo_rev/`):
-  knob 2 (Y) sfuma da "stanza piccola" (RT60 0,5 s, pre-ritardo 3 ms, bassi tolti da 300 Hz, smorzamento 7 kHz, prime
-  riflessioni fino a 33 ms, `erRev_`) ad "arioso solo alti" (RT60 2 s, 25 ms, bassi tolti da 1,5 kHz, 14 kHz, niente
-  prime riflessioni); valori ricalcolati ogni 16 campioni dalla Y lisciata 50 ms (`yRev_`). Piastra `kGrandezza` 0,9.
-  Livello: a manopola 0,6 coda ~−10…−12 dB sotto la traccia. Tutto bagnato: resta sempre 0,2 di traccia (`kSeccoMinRev`,
-  vale se un altro effetto acceso non chiede meno). Ducking 0 da manopola 0,8 in su. DAMP (MIDI) = ±1 ottava sullo smorzamento.
+- **REVERB "stanza → ampia" a due piastre** (15/12, scelte dell'utente dopo le prove audio sul suo brano, scratchpad
+  `demo_rev/`; la prima versione "una piastra che cambia" non gli è piaciuta): due piastre di Dattorro FISSE (`Piastra`
+  in Effetti.h: la grandezza non può cambiare mentre suona senza far scivolare il tono). `stanza_`: grandezza 0,6, RT60
+  0,5 s, pre-ritardo 3 ms, bassi tolti da 300 Hz, smorzamento 7 kHz, prime riflessioni fino a 33 ms. `ampia_`: grandezza
+  1,4, RT60 2,2 s, 25 ms, bassi tolti da 1 kHz ("meno alta" del primo arioso a 1,5 kHz), 12 kHz. Knob 2 (Y, lisciato 50 ms)
+  sfuma a potenza costante l'ENTRATA dall'una all'altra: le code già partite finiscono da sole. Livello a manopola 0,6:
+  coda ~−9…−12 dB sotto la traccia. Tutto bagnato: resta sempre 0,2 di traccia (`kSeccoMinRev`, se un altro effetto
+  acceso non chiede meno). Ducking 0 da manopola 0,8. DAMP (MIDI) = ±1 ottava. Revisione: tetto che calava col RT60
+  corto tagliando la coda ampia (ora sempre il più lungo). Lasciato: svuota del reverb ~1 MB in un blocco a 96 kHz.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

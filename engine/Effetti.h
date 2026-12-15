@@ -156,19 +156,32 @@ private:
     float kNastro_ = 0.0f;
     FiltroSVF dubLp_[2], dubHp_[2];
     double faseWow_ = 0.0;
-    // REVERB
-    Ritardo preRev_, erRev_;               // pre-ritardo e prime riflessioni
-    float yRev_ = -1.0f;                     // knob 2 lisciato (stanza piccola → arioso)
-    Diffusore diffusori_[4];
-    Diffusore anelloAp1_[2], anelloAp2_[2];  // [0] = metà sinistra, [1] = destra
-    Ritardo anelloD1_[2], anelloD2_[2];
-    float anelloLp_[2] = {0.0f, 0.0f};
-    float preRitardo_ = -1.0f;               // campioni, lisciato (< 0 = da impostare)
-    float decad_ = -1.0f;                    // decadimento dell'anello, lisciato
+    // REVERB: due piastre di Dattorro fisse (15/12, scelta dell'utente): "stanza piccola" e "ampia", la Y sfuma l'entrata
+    // dall'una all'altra (le code già partite finiscono da sole; la grandezza di una piastra non può cambiare mentre
+    // suona senza far scivolare il tono)
+    struct Piastra {
+        float scala = 1.0f;          // frequenza / 29761 Hz × grandezza
+        float preRitardo = 1.0f;     // campioni
+        float decad = 0.0f, dampHz = 8000.0f, smorza = 0.0f, escursione = 0.0f, diff = 1.0f, prime = 0.0f, guadagno = 1.0f;
+        float rt60 = 1.0f;
+        Ritardo pre, riflessioni;
+        Diffusore diffusori[4];
+        Diffusore ap1[2], ap2[2];    // [0] = metà sinistra, [1] = destra
+        Ritardo d1[2], d2[2];
+        float lp[2] = {0.0f, 0.0f};
+        FiltroSVF hp1, hp2, lpEntrata;
+        // grandezza (× la piastra originale), RT60, pre-ritardo (s), entrata hp…lp (Hz), smorzamento (Hz), diffusione,
+        // modulazione (× 16 campioni), prime riflessioni, guadagno d'uscita
+        void prepara(double sr, double grandezza, float rt60s, float preS, float hpHz, float lpHz, float damp, float diffusione,
+                     float modulazione, float primeRiflessioni, float uscita);
+        void impostaDamp(float scalaDamp, double sr);  // DAMP (MIDI): × 2^±1
+        void azzera();
+        void passa(float x, const float mod[2], double sr, float& yl, float& yr);
+    };
+    Piastra stanza_, ampia_;
+    float yRev_ = -1.0f;                     // knob 2 lisciato (stanza → ampia)
     double modS_ = 0.0, modC_ = 1.0;         // oscillatore della modulazione (~1 Hz)
-    float scalaRev_ = 1.0f;                  // frequenza / 29761 Hz (quella delle lunghezze originali)
-    // entrata filtrata (niente bassi che rimbombano, niente alti metallici) e tetto: la coda resta sotto la traccia (salvo i 3 ms dell'attacco)
-    FiltroSVF revHp_, revHp2_, revLp_;
+    // tetto: la coda resta sotto la traccia (salvo i 3 ms dell'attacco)
     float invTraccia_ = 0.0f, invCoda_ = 0.0f, tettoRev_ = 1.0f;
     float envDuck_ = 0.0f, envMedio_ = 0.0f, duck_ = 1.0f;  // REVERB: la coda si fa da parte sui colpi della traccia
     float kAttaccoTetto_ = 0.0f, kRilascioTetto_ = 0.0f;
