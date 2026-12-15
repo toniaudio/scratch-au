@@ -31,6 +31,7 @@ void Campionatore::prepara(double sampleRateUscita) {
     srUscita_ = sampleRateUscita;
     passoEntrata_ = static_cast<float>(1.0 / (0.002 * sampleRateUscita));  // 2 ms
     passoUscita_ = static_cast<float>(1.0 / (0.008 * sampleRateUscita));   // 8 ms
+    passoRilascio_ = static_cast<float>(1.0 / (0.06 * sampleRateUscita));  // 60 ms: coda leggera lasciando il tasto
 }
 
 void Campionatore::carica(int pad, Traccia* t) {
@@ -66,6 +67,7 @@ void Campionatore::parti(Voce& v, double da) {
     v.guadagno = 0.0f;
     v.attiva = true;
     v.spegni = false;
+    v.rilascio = false;
 }
 
 void Campionatore::taglio(int pad, const Traccia& t, double& a, double& b) const {
@@ -112,6 +114,7 @@ void Campionatore::applica(const ComandoCampionatore& c) {
                 v.inAttesa = false;  // ripremuto prima della battuta: non parte
             } else if (m == kLoopPad && v.attiva && !v.spegni) {
                 v.spegni = true;  // loop acceso: si spegne
+                v.rilascio = true;
             } else if (aTempo[c.pad].load(std::memory_order_relaxed) && bpm[c.pad].load(std::memory_order_relaxed) > 0.0f &&
                        bps_ > 0.0) {
                 v.inAttesa = true;  // parte sulla prossima battuta (render)
@@ -123,7 +126,10 @@ void Campionatore::applica(const ComandoCampionatore& c) {
             v.premuto = false;
             if (m == kTieni) {
                 v.inAttesa = false;
-                if (v.attiva) v.spegni = true;
+                if (v.attiva && !v.spegni) {
+                    v.spegni = true;
+                    v.rilascio = true;
+                }
             }
             break;
         case ComandoCampionatore::Ferma:
@@ -174,7 +180,8 @@ void Campionatore::render(float* l, float* r, int frame) {
             }
             if (pronto && v.attiva) {
                 if (v.spegni) {
-                    v.guadagno -= passoUscita_;
+                    // rilascio: discesa a curva (quadrato della rampa), morbida alla fine
+                    v.guadagno -= v.rilascio ? passoRilascio_ * std::max(0.25f, 2.0f * v.guadagno) : passoUscita_;
                     if (v.guadagno <= 0.0f) {
                         v.guadagno = 0.0f;
                         v.attiva = false;
@@ -201,7 +208,7 @@ void Campionatore::render(float* l, float* r, int frame) {
                 r[i] += (t->campione(k, 1) * (1.0f - f) + t->campione(k1, 1) * f) * v.guadagno;
                 v.pos += passo;
                 if (v.pos >= n) {
-                    if (loop && !v.spegni) {
+                    if (loop && (!v.spegni || v.rilascio)) {  // durante la sfumata del rilascio il loop continua
                         v.pos -= n - a;
                     } else if (!(tagliato && v.spegni)) {  // in dissolvenza dopo un taglio si legge oltre la fine
                         v.attiva = false;  // finito il suono

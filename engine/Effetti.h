@@ -167,8 +167,9 @@ private:
     double modS_ = 0.0, modC_ = 1.0;         // oscillatore della modulazione (~1 Hz)
     float scalaRev_ = 1.0f;                  // frequenza / 29761 Hz (quella delle lunghezze originali)
     // entrata filtrata (niente bassi che rimbombano, niente alti metallici) e tetto: la coda resta sotto la traccia (salvo i 3 ms dell'attacco)
-    FiltroSVF revHp_, revLp_;
+    FiltroSVF revHp_, revHp2_, revLp_;
     float invTraccia_ = 0.0f, invCoda_ = 0.0f, tettoRev_ = 1.0f;
+    float envDuck_ = 0.0f, envMedio_ = 0.0f, duck_ = 1.0f;  // REVERB: la coda si fa da parte sui colpi della traccia
     float kAttaccoTetto_ = 0.0f, kRilascioTetto_ = 0.0f;
     // ROLL: ripete l'ultimo pezzo del deck (registrato di continuo). Due voci: a ogni salto (ripartenza a tempo o
     // giro del pezzo) quella vecchia sfuma mentre entra la nuova, a potenza costante: niente click né buchi.

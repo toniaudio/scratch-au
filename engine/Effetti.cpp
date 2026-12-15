@@ -180,9 +180,12 @@ void Effetto::svuota(int e) {
         modS_ = 0.0;
         modC_ = 1.0;
         revHp_.azzera();
+        revHp2_.azzera();
         revLp_.azzera();
         invTraccia_ = invCoda_ = 0.0f;
         tettoRev_ = 1.0f;
+        envDuck_ = envMedio_ = 0.0f;
+        duck_ = 1.0f;
     }
 }
 
@@ -447,15 +450,24 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 // stanza piccola → coda corta (RT60 ≈ 1 s), grande → lunga (≈ 4 s), senza scatti
                 const float decadBersaglio = std::pow(0.30f + 0.45f * p1[kReverb], static_cast<float>(kGrandezza));
                 if (decad_ < 0.0f) decad_ = decadBersaglio;
-                const float smorza = std::exp(-2.0f * kPi * 12000.0f * std::pow(2.0f, -3.0f * p2[kReverb]) / sr);
+                // "stile RMX-1000" (15/12): coda brillante, DAMP 16 kHz → 4 kHz (a ore 12: 8 kHz; prima 4,2 kHz, scura)
+                const float smorza = std::exp(-2.0f * kPi * 16000.0f * std::pow(2.0f, -2.0f * p2[kReverb]) / sr);
                 const float preBersaglio = (0.015f + 0.055f * p1[kReverb]) * sr;  // 15…70 ms: la coda si stacca dal colpo
                 if (preRitardo_ < 0.0f) preRitardo_ = preBersaglio;
                 const float escursione = static_cast<float>(kEscursione) * scalaRev_;
                 const double passoMod = 2.0 * 3.14159265358979 * 0.9 / sr_;
                 const double cw = std::cos(passoMod), sw = std::sin(passoMod);
-                // entrata solo 400 Hz…10 kHz: niente bassi e medio-bassi che rimbombano ("scatola"), più pulito nel mix
-                revHp_.imposta(400.0f, 0.6f, sr);
-                revLp_.imposta(10000.0f, 0.6f, sr);
+                // entrata solo 650 Hz…14 kHz, passa-alto a 24 dB/ottava: la coda non ha bassi né medio-bassi e non
+                // impasta il mix (come i riverberi Pioneer RMX-1000), resta brillante e aperta
+                revHp_.imposta(650.0f, 0.7071f, sr);
+                revHp2_.imposta(650.0f, 0.7071f, sr);
+                revLp_.imposta(14000.0f, 0.6f, sr);
+                // ducking: inviluppo veloce della traccia (attacco 3 ms, rilascio 150 ms) rispetto alla sua media di ~1 s:
+                // sui colpi (sopra la media) la coda scende fino a −6 dB, tra un colpo e l'altro torna piena; un suono
+                // tenuto (pad, voce lunga) non la abbassa
+                const float attDuck = 1.0f - std::exp(-1.0f / (0.003f * sr)), rilDuck = 1.0f - std::exp(-1.0f / (0.15f * sr));
+                const float kMedio = 1.0f - std::exp(-1.0f / (1.0f * sr));
+                const float lisciaDuck = 1.0f - std::exp(-1.0f / (0.01f * sr));
                 constexpr float kEntrata = 0.9f, kUscita = 0.9f;  // uscita 0,6 → 0,9 (14/12: +3,5 dB, più presente)
                 // tetto: gli inviluppi calano come la coda (RT60 dell'anello), così una coda normale non viene schiacciata
                 const float rt60 = static_cast<float>(3.0 * kGiroAnello * kGrandezza / kFsPiastra) / (-4.0f * std::log10(decadBersaglio));
@@ -471,9 +483,10 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     // il decadimento è un guadagno nell'anello: lisciato, niente scatti cambiando CODA o STANZA
                     decad_ = verso(decad_, decadBersaglio, kRampa_);
                     const float decad = decad_, diff2 = std::clamp(decad + 0.15f, 0.25f, 0.5f);
-                    float lp, hp, x, scarto;
+                    float lp, hp, hp2, x, scarto;
                     revHp_.processa(0.5f * (l[i] + r[i]), lp, hp);
-                    revLp_.processa(hp, x, scarto);
+                    revHp2_.processa(hp, lp, hp2);
+                    revLp_.processa(hp2, x, scarto);
                     preRev_.scrivi(x * kEntrata * m);
                     float d = preRev_.leggiF(preRitardo_);
                     for (int k = 0; k < 4; ++k) d = diffusori_[k].passa(d, diffusori_[k].r.leggi(diffusori_[k].n), kGDiffusori[k]);
@@ -509,8 +522,13 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     invCoda_ = std::max(std::max(std::fabs(cl), std::fabs(cr)), invCoda_ * cala);
                     const float tetto = invCoda_ > kTetto * invTraccia_ ? kTetto * invTraccia_ / invCoda_ : 1.0f;
                     tettoRev_ = verso(tettoRev_, tetto, tetto < tettoRev_ ? kAttaccoTetto_ : kRilascioTetto_);
-                    wL_[i] += cl * tettoRev_;
-                    wR_[i] += cr * tettoRev_;
+                    const float traccia = std::max(std::fabs(l[i]), std::fabs(r[i]));
+                    envDuck_ += (traccia > envDuck_ ? attDuck : rilDuck) * (traccia - envDuck_);
+                    envMedio_ += kMedio * (envDuck_ - envMedio_);
+                    const float quota = envMedio_ > 1e-5f ? std::clamp(envDuck_ / envMedio_ - 1.0f, 0.0f, 1.0f) : 0.0f;
+                    duck_ += lisciaDuck * ((1.0f - 0.5f * quota) - duck_);
+                    wL_[i] += cl * tettoRev_ * duck_;
+                    wR_[i] += cr * tettoRev_ * duck_;
                     picco = std::max(picco, std::fabs(yl) + std::fabs(yr));
                 }
                 // l'oscillatore resta sul cerchio (gli arrotondamenti lo farebbero crescere o calare piano piano)

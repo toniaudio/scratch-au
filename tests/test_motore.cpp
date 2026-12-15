@@ -625,6 +625,46 @@ static void testMixer() {
         verifica(db > 0.7 && db < 1.4, testo);
     }
 
+    // Passa-alto girato a scatti (fotogrammi a 60 Hz) su un basso pieno con medi e alti in kill: niente gracchio
+    // (acuti spuri sopra 3 kHz come col filtro fermo; con il taglio a scalini erano +50 dB)
+    {
+        auto acuti = [](bool gira) {
+            Mixer mx;
+            mx.prepara(48000.0);
+            mx.crossfader = 0.0f;
+            mx.canale[0].volume = 1.0f;
+            mx.canale[0].medi = 0.0f;
+            mx.canale[0].alti = 0.0f;
+            mx.canale[0].filtro = gira ? 0.05f : 0.3f;
+            FiltroSVF h1, h2;
+            h1.imposta(3000.0f, 0.7071f, 48000.0f);
+            h2.imposta(3000.0f, 0.7071f, 48000.0f);
+            const int n = 192;
+            std::vector<float> l(n), r(n), z(n, 0.0f), z2(n, 0.0f), out(2 * n);
+            double e = 0.0;
+            long t = 0;
+            while (t < 48000 * 3) {
+                for (int i = 0; i < n; ++i, ++t) {
+                    const double s = t / 48000.0;
+                    l[i] = r[i] = static_cast<float>(0.4 * std::sin(2 * M_PI * 60 * s) + 0.2 * std::sin(2 * M_PI * 120 * s));
+                    if (gira && t % 800 == 0) mx.canale[0].filtro = 0.05f + 0.6f * static_cast<float>(std::fabs(std::sin(M_PI * s / 1.5)));
+                }
+                mx.render(l.data(), r.data(), z.data(), z2.data(), out.data(), n);
+                for (int i = 0; i < n; ++i) {
+                    float lp, hp, lp2, hp2;
+                    h1.processa(out[2 * i], lp, hp);
+                    h2.processa(hp, lp2, hp2);
+                    if (t > 24000) e += static_cast<double>(hp2) * hp2;
+                }
+            }
+            return 10.0 * std::log10(e + 1e-20);
+        };
+        const double fermo = acuti(false), gira = acuti(true);
+        char testo[112];
+        std::snprintf(testo, sizeof testo, "filtro HP girato sui bassi senza gracchio (acuti %.1f dB, fermo %.1f dB)", gira, fermo);
+        verifica(gira < fermo + 10.0, testo);
+    }
+
     // Filtro che salta da passa-basso a passa-alto (es. da MIDI): niente click
     {
         Motore m;
@@ -2171,6 +2211,24 @@ static void testEffetti() {
         }
         verifica(energia[0] < energia[1] && energia[1] < energia[2], "reverb: coda corta (stanza piccola) < media < lunga (stanza grande)");
     }
+    {  // REVERB stile RMX-1000: la coda non ha bassi (100 Hz almeno 30 dB sotto i 2 kHz), così non impasta il mix
+        auto coda = [&](double hz) {
+            Effetto e;
+            e.prepara(sr);
+            e.dryWet[kReverb] = 1.0f;
+            e.acceso[kReverb] = true;
+            std::vector<float> l(static_cast<size_t>(2 * sr), 0.0f), r(l.size(), 0.0f);
+            for (size_t i = 0; i < static_cast<size_t>(sr); ++i) l[i] = r[i] = 0.3f * static_cast<float>(std::sin(2.0 * M_PI * hz * i / sr));
+            for (size_t i = 0; i < l.size(); i += 256) e.render(l.data() + i, r.data() + i, static_cast<int>(std::min<size_t>(256, l.size() - i)));
+            double s = 0.0;
+            for (size_t i = static_cast<size_t>(0.3 * sr); i < l.size(); ++i) s += l[i] * l[i] + r[i] * r[i];
+            return 10.0 * std::log10(s + 1e-20);
+        };
+        const double bassi = coda(100.0), medi = coda(2000.0);
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "reverb: coda senza bassi (100 Hz %.1f dB sotto i 2 kHz)", medi - bassi);
+        verifica(medi - bassi > 30.0, testo);
+    }
     // rumore deterministico: ogni pezzo è diverso, così si vede da dove viene il suono
     auto rumore = [&](double secondi, uint32_t x) {
         std::vector<float> v(static_cast<size_t>(secondi * sr));
@@ -2991,8 +3049,11 @@ static void testSlipEKeylockDvs() {
         Deck& d = m.deck[0];
         d.invia(cmd(ComandoDeck::ToccoInizio));
         gira(m, 1.0);
+        // la linea verde (ombra) c'è solo con SLIP, dove sarebbe il brano (~2 s)
+        verifica(slip ? vicino(d.ombraSecondi(), 2.0, 0.05) : d.ombraSecondi() < 0.0, "slip: ombra per la linea verde solo durante lo slip");
         d.invia(cmd(ComandoDeck::ToccoFine));
         gira(m, 0.5);
+        verifica(d.ombraSecondi() < 0.0, "slip: rientrati, la linea verde sparisce");
         const double atteso = slip ? 2.5 : 1.5;
         char testo[96];
         std::snprintf(testo, sizeof testo, "slip %s: dopo lo scratch il brano è a %.2f s (atteso ~%.1f)", slip ? "acceso" : "spento",
@@ -3366,14 +3427,21 @@ static void testCampionatore() {
     verifica(colpi == 4 && c.suona(1), "campionatore: loop di 0,5 s in 2 s = 4 giri");
     premi(1);
     y = gira(24000);
-    verifica(!c.suona(1) && piccoTra(y, 0.05, 0.5, sr) == 0.0f, "campionatore: ritoccato il loop si spegne");
+    verifica(!c.suona(1) && piccoTra(y, 0.15, 0.5, sr) == 0.0f, "campionatore: ritoccato il loop si spegne (sfumando)");
     // TIENI: suona finché il pad è premuto, poi sfuma in pochi ms
     premi(2);
     y = gira(12000);
     verifica(c.suona(2) && piccoTra(y, 0.1, 0.25, sr) > 0.3f, "campionatore: tieni suona mentre è premuto");
     premi(2, ComandoCampionatore::Lascia);
-    y = gira(4800);
-    verifica(!c.suona(2) && piccoTra(y, 0.02, 0.1, sr) == 0.0f, "campionatore: lasciato il pad tace subito (8 ms)");
+    y = gira(9600);
+    {
+        float salto = 0.0f;
+        for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
+        const float a10 = piccoTra(y, 0.005, 0.015, sr), a40 = piccoTra(y, 0.035, 0.045, sr);
+        verifica(!c.suona(2) && a10 > 0.2f && a40 > 0.03f && a40 < a10 && piccoTra(y, 0.12, 0.2, sr) == 0.0f && salto < 0.05f,
+                 "campionatore: lasciato il pad sfuma in ~0,1 s (niente taglio netto)");
+        if (!(a10 > 0.2f && a40 > 0.03f && a40 < a10)) std::printf("     10 ms %.3f, 40 ms %.3f\n", a10, a40);
+    }
     // ripartenza senza click: il salto tra un campione e l'altro resta piccolo
     c.modo[2] = kUnaVolta;
     premi(2);
@@ -3603,6 +3671,28 @@ static void testFxDopoFader() {
     if (senza >= 1e-3f || eco <= 0.02f || xf <= 0.02f) std::printf("     senza %.4f eco %.4f xf %.4f\n", senza, eco, xf);
 }
 
+static void testFxMaster() {
+    // unità master (effetto[2]): prende A e B dopo i fader; abbassandoli la coda dell'eco continua
+    const double sr = 48000.0;
+    auto prova = [&](bool acceso, int deck) {
+        Motore m;
+        m.prepara(sr);
+        m.deck[deck].carica(sinusoide(440.0, 5.0, sr, 0.5f));
+        m.deck[deck].invia(cmd(ComandoDeck::Play, 1.0));
+        m.mixer.crossfader = 0.5f;
+        m.effetto[2].secondiBattito = 0.25f;
+        m.effetto[2].scelta[kEcho] = 4;
+        m.effetto[2].acceso[kEcho] = acceso;
+        gira(m, 1.0);
+        m.mixer.canale[deck].volume = 0.0f;
+        gira(m, 0.1);
+        return gira(m, 0.2).picco;
+    };
+    const float senza = prova(false, 0), a = prova(true, 0), b = prova(true, 1);
+    verifica(senza < 1e-3f && a > 0.02f && b > 0.02f, "fx master: eco su A e su B, la coda continua col fader giù");
+    if (senza >= 1e-3f || a <= 0.02f || b <= 0.02f) std::printf("     senza %.4f A %.4f B %.4f\n", senza, a, b);
+}
+
 // A TEMPO: il pad parte sulla prossima battuta del deck che suona, alla sua velocità
 static void testCampionatoreATempo() {
     const double sr = 48000.0;
@@ -3802,6 +3892,7 @@ int main() {
     testPreascolto();
     testMixerEsterno();
     testFxDopoFader();
+    testFxMaster();
     testCampionatore();
     testCampionatoreEdit();
     testCampionatoreATempo();

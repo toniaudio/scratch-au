@@ -77,6 +77,7 @@ private:
         bool premuto = false;
         float guadagno = 0.0f;  // dissolvenza in entrata/uscita
         bool spegni = false;
+        bool rilascio = false;  // spento lasciando il tasto (TIENI) o ripremendo (LOOP): sfuma più piano
         bool inAttesa = false;  // A TEMPO: premuto, parte alla prossima battuta
         double rapporto = 1.0;  // A TEMPO: velocità rispetto all'originale (tenuta se il deck si ferma mentre suona)
         // coda del suono interrotto da una ripartenza (sfuma mentre il nuovo parte)
@@ -93,7 +94,7 @@ private:
     Coda<Traccia*, 32> daLiberare_;
     Voce voci_[kPad];
     double srUscita_ = 48000.0;
-    float passoEntrata_ = 0.0f, passoUscita_ = 0.0f;
+    float passoEntrata_ = 0.0f, passoUscita_ = 0.0f, passoRilascio_ = 0.0f;
     double bps_ = 0.0, colpo_ = 0.0;
     std::atomic<bool> suona_[kPad];
     std::atomic<float> avanzamento_[kPad];

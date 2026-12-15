@@ -79,6 +79,7 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
 
     // Filtro: a sinistra passa-basso (20 kHz → 60 Hz), a destra passa-alto (20 Hz → 8 kHz)
     const float f = std::clamp(c.filtro.load(), -1.0f, 1.0f);
+    const float fc0 = s.fc, q0 = s.q;
     const float morta = 0.02f;
     const float quanto = std::max(0.0f, std::fabs(f) - morta) / (1.0f - morta);
     const bool vuoleAlto = f > 0.0f;
@@ -87,8 +88,13 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         // cambio di tipo con il filtro attivo (es. salto da MIDI): prima sfuma quello vecchio, senza click
         obiettivoMix = 0.0f;
     } else {
+        if (vuoleAlto != s.passaAlto) s.fc = vuoleAlto ? 20.0f : 20000.0f;  // a volume zero: si riparte dal fondo
         s.passaAlto = vuoleAlto;  // stesso filtro: cambia solo l'uscita usata, a volume zero
-        s.fc = vuoleAlto ? 20.0f * std::pow(400.0f, quanto) : 20000.0f * std::pow(0.003f, quanto);
+        // frequenza lisciata (in scala logaritmica, come la manopola) e non a scalini: sui bassi pieni (medi e alti
+        // in kill) ogni scalino del taglio a ogni blocco/fotogramma si sentiva come un gracchio
+        const float fcVuole = vuoleAlto ? 20.0f * std::pow(400.0f, quanto) : 20000.0f * std::pow(0.003f, quanto);
+        const float fcLog = avvicina(std::log(s.fc), std::log(fcVuole), k);
+        s.fc = std::fabs(fcLog - std::log(fcVuole)) < 1e-4f ? fcVuole : std::exp(fcLog);  // arrivato: filtro fermo
         // risonanza leggera (Q 1,13: bozzo di +2 dB appena sotto il taglio) sopra 400 Hz; sotto 200 Hz Butterworth:
         // sui bassi farebbe "suonare" il filtro e il kick arriverebbe tardi (fino a 30 ms: sembra fuori SYNC)
         s.q = 0.7071f + 0.42f * std::clamp((s.fc - 200.0f) / 200.0f, 0.0f, 1.0f);
@@ -100,7 +106,9 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
     const float tc = std::clamp(std::log(s.fc / 150.0f) / std::log(1000.0f / 150.0f), 0.0f, 1.0f);
     const float compenso0 = s.compenso;
     s.compenso = avvicina(s.compenso, passaAlto ? dbLineare(2.0f * tc * tc * (3.0f - 2.0f * tc)) : 1.0f, k);
-    for (auto& fl : s.filtro) fl.imposta(s.fc, s.q, sr_);
+    const float fcLog0 = std::log(fc0), fcLog1 = std::log(s.fc);
+    const bool fcFermo = fc0 == s.fc && q0 == s.q;
+    if (fcFermo) for (auto& fl : s.filtro) fl.imposta(s.fc, s.q, sr_);
     const float mix0 = s.filtroMix;
     s.filtroMix = avvicina(s.filtroMix, obiettivoMix, obiettivoMix == 0.0f && quanto > 0.0f ? kVeloce : k);
 
@@ -116,6 +124,10 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
             s.classico[0][1].imposta(BandaEQ::Campana, 1000.0f, 0.5f, db[1], sr_, passi);
             s.classico[0][2].imposta(BandaEQ::MensolaAlta, 13000.0f, 0.7071f, db[2], sr_, passi);
             for (int b = 0; b < 3; ++b) s.classico[1][b].copiaCoefficienti(s.classico[0][b]);
+        }
+        if (!fcFermo) {  // taglio che si muove: coefficienti a ogni campione (ogni 16 restava un gracchio, −53 dB)
+            s.filtro[0].imposta(std::exp(fcLog0 + (fcLog1 - fcLog0) * t), q0 + (s.q - q0) * t, sr_);
+            s.filtro[1].copiaCoefficienti(s.filtro[0]);
         }
         const float g = gain0 + (s.gain - gain0) * t;
         const float ga = alti0 + (s.alti - alti0) * t;

@@ -661,6 +661,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
     }
 
     posizione_.store(pos_ / t.sampleRate, std::memory_order_relaxed);
+    ombraLetta_.store(inOmbra_ ? ombra_ / t.sampleRate : -1.0, std::memory_order_relaxed);
     durata_.store(t.secondi(), std::memory_order_relaxed);
     velocitaLetta_.store(static_cast<float>(vel_ / base_), std::memory_order_relaxed);
     motoreLetto_.store(motore_, std::memory_order_relaxed);

@@ -37,7 +37,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 
 - Tema scuro **neutro** (grigi/bianco). Colore SOLO nelle **waveform** e nel **centro dei dischi**: deck A **rosso**
   (#FF3B47, bassi #5C1219), deck B **blu** (#3D7BFF, bassi #0F2766); nelle waveform bassi = tono scuro del deck,
-  medi = colore del deck, alti = bianco. Hot cue: 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF, 4 fucsia #FF4FD8 (non bianco: si confonderebbe con la puntina).
+  medi = colore del deck, alti = bianco. Hot cue (3, dal 15/12): 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF (non bianco: si confonderebbe con la puntina).
   Niente bottoni/scritte colorati per deck (eccezione: KEY acceso in verde).
 - In alto: pulsante **libreria** alle due estremità (stessa libreria unica), titolo, artista, BPM, tempo mancante.
   Al centro il nome **DVS**: toccandolo si aprono le **Opzioni** (nessun pulsante ingranaggio).
@@ -58,7 +58,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Crossfader corto** (curva taglio = netta: canale muto solo col crossfader in fondo dall'altra parte, appena si
   sposta di un passo è pieno; ~1 ms anti-click), lettere A/B ai lati, sotto SOLO il simbolo della curva (taglio ⊓, lineare ×, morbida) in grigio,
   stile scritte EQ; tocco = cambia curva. Inverti (hamster) nelle Opzioni / MIDI.
-- **FX**: un'unità per deck (FX · DECK A, FX · DECK B) nella sezione FX: **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
+- **FX**: una sola unità (dal 15/12; prima una per deck), ogni effetto va dove lo si accende (A · MASTER · B): **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
   solo **trackpad** (niente manopole né ON): dito giù = suona, su = svanisce con la coda; secondo dito = HOLD.
   X = knob 1, Y = knob 2 (vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori (nessuna barra: la coda del reverb segue la stanza).
   **Effetti indipendenti** (richiesta 28/10): ognuno ha acceso e HOLD suoi, possono suonare insieme. **4 trackpad per
@@ -677,6 +677,19 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   Revisione: scarto in assoluta, click al rientro a deck non in Play, cambio d'opzione col DVS acceso, ombra eterna.
   Limiti: al tempo dell'app la deriva del giradischi (pitch non a 0%) non si vede nei BPM / SYNC; in assoluta, con il
   pitch ≠ 0, il punto del brano si stacca da quello stampato sul vinile.
+- **Sei richieste del 15/12**:
+  - Filtro verso HP con medi/alti in kill "gracchiava": il taglio saltava a ogni blocco. Ora taglio lisciato in scala
+    logaritmica e coefficienti del filtro a ogni campione mentre si muove (`FiltroSVF::copiaCoefficienti`); test −87 dB.
+  - Hot cue **3** (prima 4): HOT_CUE_4 tolto (nelle mappature salvate si ignora).
+  - Campionatore: lasciando TIENI o ripremendo LOOP sfumata morbida ~60–90 ms (`Voce::rilascio`); FERMA resta 8 ms.
+  - SLIP: linea verde sulla waveform dove sarebbe il brano (`Deck::ombraSecondi`, stato[37/38]; nel loop gira nel loop).
+  - REVERB "come RMX-1000" (non impasta): coda senza bassi (due passa-alto a 650 Hz), più brillante (DAMP a metà = 8 kHz),
+    si abbassa sui colpi della traccia (fino a −6 dB rispetto alla media di 1 s).
+  - **FX = una sola unità** (scelta dell'utente: "va dove l'ho acceso"): `StatoApp.fx` (gli `StatoDeck.fx` sono lo stesso
+    oggetto), `StatoFx.dove` per effetto (0 A, 1 B, 2 master). Tasti MIDI del deck d → sul deck d; pannello FX → la
+    destinazione scelta in alto (**A · MASTER · B**, di base MASTER). Acceso altrove = si sposta (la coda di prima
+    svanisce). Motore `effetto[3]`: [2] = master su A+B dopo i fader (col mixer interno; con l'esterno il master = A e B).
+    Regolazioni uguali nelle 3 unità. Tempo del master = deck che suona col fader più alto. LED MIDI solo se suona su quel deck.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

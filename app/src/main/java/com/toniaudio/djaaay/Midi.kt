@@ -36,7 +36,6 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     HOT_CUE_1("Hot cue 1", true, false),
     HOT_CUE_2("Hot cue 2", true, false),
     HOT_CUE_3("Hot cue 3", true, false),
-    HOT_CUE_4("Hot cue 4", true, false),
     CANCELLA_CUE_1("Cancella hot cue 1", true, false),
     CANCELLA_CUE_2("Cancella hot cue 2", true, false),
     CANCELLA_CUE_3("Cancella hot cue 3", true, false),
@@ -88,7 +87,7 @@ val AZIONI_CAMPIONE = listOf(
     AzioneMidi.CAMPIONE_5, AzioneMidi.CAMPIONE_6, AzioneMidi.CAMPIONE_7, AzioneMidi.CAMPIONE_8,
 )
 
-val AZIONI_HOT_CUE = listOf(AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4)
+val AZIONI_HOT_CUE = listOf(AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3)  // 3 hot cue (15/12)
 val AZIONI_CANCELLA_CUE = listOf(AzioneMidi.CANCELLA_CUE_1, AzioneMidi.CANCELLA_CUE_2, AzioneMidi.CANCELLA_CUE_3)
 val AZIONI_PAD_FX = listOf(AzioneMidi.FX_ECHO, AzioneMidi.FX_DUB, AzioneMidi.FX_REVERB, AzioneMidi.FX_ROLL)
 
@@ -217,7 +216,7 @@ val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
         for (a in listOf(
             AzioneMidi.PLAY, AzioneMidi.CUE, AzioneMidi.SYNC, AzioneMidi.KEY,
             AzioneMidi.JOG, AzioneMidi.JOG_TOCCO, AzioneMidi.PITCH, AzioneMidi.PITCH_MENO, AzioneMidi.PITCH_PIU,
-            AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4,
+            AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3,
             AzioneMidi.LOOP, AzioneMidi.LOOP_MEZZO, AzioneMidi.LOOP_DOPPIO,
             // ogni effetto: tasto, knob 1, knob 2
             AzioneMidi.FX_ECHO, AzioneMidi.FX_ECHO_1, AzioneMidi.FX_ECHO_2,
@@ -343,7 +342,7 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.PITCH_SU -> "Tasto: alza il pitch dello 0,1%."
     AzioneMidi.JOG -> "Il giro del jog: a disco toccato fa scratch, in play spinge avanti o indietro."
     AzioneMidi.JOG_TOCCO -> "Il sensore di tocco sopra il jog: toccato = scratch."
-    AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3, AzioneMidi.HOT_CUE_4 ->
+    AzioneMidi.HOT_CUE_1, AzioneMidi.HOT_CUE_2, AzioneMidi.HOT_CUE_3 ->
         "Tasto: la prima volta mette l'hot cue, poi salta lì."
     AzioneMidi.CANCELLA_CUE_1, AzioneMidi.CANCELLA_CUE_2, AzioneMidi.CANCELLA_CUE_3 -> "Tasto: cancella l'hot cue."
     AzioneMidi.LOOP -> "Tasto: accende o spegne il loop dalla battuta più vicina."

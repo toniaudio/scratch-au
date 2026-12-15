@@ -84,6 +84,8 @@ public:
     // Dove sta davvero il loop (agganciato ai colpi: può differire di qualche ms da quello chiesto); fine 0 = spento
     double loopInizioSecondi() const { return loopInizioLetto_.load(std::memory_order_relaxed); }
     double loopFineSecondi() const { return loopFineLetto_.load(std::memory_order_relaxed); }
+    // SLIP in corso: dove sarebbe il brano (la linea verde sulla waveform); −1 = niente ombra
+    double ombraSecondi() const { return ombraLetta_.load(std::memory_order_relaxed); }
 
     // --- SYNC: le usa il Motore nel thread audio, prima di render()
     bool haGriglia() const { return griglia_ != nullptr && traccia_ != nullptr; }
@@ -221,6 +223,7 @@ private:
     std::atomic<bool> keylockInUso_{false};
     std::atomic<float> pitchEffettivo_{0.0f};
     std::atomic<double> loopInizioLetto_{0.0}, loopFineLetto_{0.0};
+    std::atomic<double> ombraLetta_{-1.0};
 };
 
 }  // namespace djaaay

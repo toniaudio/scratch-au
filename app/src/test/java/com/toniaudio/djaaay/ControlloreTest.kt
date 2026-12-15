@@ -341,6 +341,30 @@ class ControlloreTest {
     }
 
     @Test
+    fun fxUnaSolaUnitaVaDoveLoSiAccende() {
+        val fx = stato.fx
+        assertTrue(stato.deck[1].fx === fx)
+        // dal pannello verso il master: unità 2 del motore; le regolazioni vanno a tutte e tre
+        c.fxTrackpadGiu(2, 0, 0.3f, 0.5f)
+        assertEquals(1f, ponte.fx[Triple(2, ParFx.ACCESO, 0)])
+        assertEquals(null, ponte.fx[Triple(0, ParFx.ACCESO, 0)])
+        for (u in 0..2) assertEquals(0.3f, ponte.fx[Triple(u, ParFx.DRY_WET, 0)])
+        c.fxTrackpadTieni(2, 0)
+        c.fxTrackpadSu(2, 0)
+        assertTrue(fx.accesi[0])
+        // il tasto MIDI del deck B lo sposta su B (il master si spegne con la coda), il tocco dopo lo spegne
+        c.fxTasto(1, 0, true)
+        c.fxTasto(1, 0, false)
+        assertEquals(1, fx.dove[0])
+        assertEquals(0f, ponte.fx[Triple(2, ParFx.ACCESO, 0)])
+        assertEquals(1f, ponte.fx[Triple(1, ParFx.ACCESO, 0)])
+        c.fxTasto(1, 0, true)
+        c.fxTasto(1, 0, false)
+        assertEquals(false, fx.accesi[0])
+        assertEquals(0f, ponte.fx[Triple(1, ParFx.ACCESO, 0)])
+    }
+
+    @Test
     fun fxDalMidiToccoAccendeTenutoSuonaFinchePremuto() {
         var ora = 0L
         c.orologio = { ora }

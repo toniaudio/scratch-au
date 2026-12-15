@@ -20,6 +20,7 @@ public:
         a3_ = g_ * a2_;
     }
     void azzera() { ic1_ = ic2_ = 0.0f; }
+    void copiaCoefficienti(const FiltroSVF& o) { g_ = o.g_; k_ = o.k_; a1_ = o.a1_; a2_ = o.a2_; a3_ = o.a3_; }
 
     // Restituisce passa-basso e passa-alto dello stesso campione.
     void processa(float x, float& lp, float& hp) {

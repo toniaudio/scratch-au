@@ -150,7 +150,7 @@ private fun Pad(app: StatoApp, d: Int, c: Controllore) {
     val altezza = Modifier.height(m.pad)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         when (deck.tabPad) {
-            0 -> for (i in 0 until 4) {
+            0 -> for (i in deck.hotCue.indices) {
                 val punto = deck.hotCue[i]
                 Assegnabile(app, c, AZIONI_HOT_CUE[i], d, altezza.weight(1f)) {
                     Tasto(Modifier.fillMaxSize(), onTocco = { c.hotCue(d, i) }, onTieni = { c.cancellaHotCue(d, i) }) {

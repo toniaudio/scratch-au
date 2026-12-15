@@ -278,7 +278,7 @@ private fun PadTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Etichetta("DECK ${deck.lettera} · HOT CUE", Colori.Spento, 11.sp)
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (i in 0 until 4) {
+                    for (i in deck.hotCue.indices) {
                         val punto = deck.hotCue[i]
                         Assegnabile(app, c, AZIONI_HOT_CUE[i], d, Modifier.weight(1f).fillMaxHeight()) {
                             Tasto(

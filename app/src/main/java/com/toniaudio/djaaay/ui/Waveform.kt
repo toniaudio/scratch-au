@@ -225,6 +225,13 @@ private fun DrawScope.disegnaGriglia(deck: StatoDeck, pxAlSecondo: Float, altezz
             drawPath(bandiera, colore)
         }
     }
+    // SLIP: linea verde dove sarebbe il brano se continuasse (anche dentro il loop); sparisce al rientro
+    deck.ombra?.let { t ->
+        val x = xDi(t)
+        drawLine(Colori.Verde, Offset(x, 0f), Offset(x, altezza), 2.dp.toPx())
+        val punta = Path().apply { moveTo(x - 5.dp.toPx(), 0f); lineTo(x + 5.dp.toPx(), 0f); lineTo(x, 7.dp.toPx()); close() }
+        drawPath(punta, Colori.Verde)
+    }
 }
 
 private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, y: Float, altezza: Float) {

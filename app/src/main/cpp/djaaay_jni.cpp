@@ -978,7 +978,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_statoDvs(JNIEnv* env, jo
 // Effetti del deck (t: 0 beat echo, 1 tape, 2 reverb, 3 roll): 0 acceso (0/1), 1 nulla, 6 secondi per battito;
 // per tipo `t`: 2 dry/wet, 3 parametro 1, 4 parametro 2, 5 scelta della riga in basso (indice)
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaFx(JNIEnv*, jobject, jint deck, jint parametro, jint t, jfloat v) {
-    if (deck < 0 || deck > 1 || t < 0 || t > 3) return;
+    if (deck < 0 || deck > 2 || t < 0 || t > 3) return;  // deck 2 = unità master
     djaaay::Effetto& e = uscita()->motore.effetto[deck];
     switch (parametro) {
         case 0: e.acceso[t].store(v >= 0.5f); break;  // ogni effetto ha il suo interruttore
@@ -996,7 +996,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaFx(JNIEnv*, jobje
 // per deck (×8, da 0 e da 8): posizione, durata, velocità, in play, cue, keylock in uso, livello canale, pitch effettivo;
 // 16 livello master L, 17 livello master R, 18 REC attiva, 19 secondi registrati;
 // 20…27 pad del campionatore che suonano, 28…35 avanzamento dei pad (0…1), 36 canali dell'uscita (4 = cuffie)
-constexpr int kValoriStato = 37;
+constexpr int kValoriStato = 39;
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_stato(JNIEnv* env, jobject, jdoubleArray dest) {
     if (env->GetArrayLength(dest) < kValoriStato) return;
     djaaay::Motore& m = uscita()->motore;
@@ -1023,6 +1023,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_stato(JNIEnv* env, jobje
         v[28 + p] = m.campionatore.avanzamento(p);
     }
     v[36] = uscita()->canaliAperti();
+    for (int d = 0; d < 2; ++d) v[37 + d] = m.deck[d].ombraSecondi();  // SLIP: −1 = niente linea verde
     env->SetDoubleArrayRegion(dest, 0, kValoriStato, v);
 }
 
