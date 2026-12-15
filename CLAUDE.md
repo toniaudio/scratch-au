@@ -707,6 +707,11 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   (`Deck::fermaSfumando`/`completaFerma`, `inviluppo_` applicato anche al keylock). Play durante la sfumata = riparte dal
   punto con la dissolvenza del salto. Revisione: niente azzeramento se il deck suona col dito/frenata/DVS (`muto()`),
   griglia/SYNC/cue durante la sfumata non la interrompono. Limite: per 8 ms il deck risulta ancora in play.
+- **Filtro "da mixer professionale"** (15/12, l'utente: "a ore 3 e ore 9 arriva troppo in fretta agli estremi", vuole
+  energia sempre presente e niente risonanza fastidiosa): curva lenta (LP 20000·0,006^(q²), HP 20·250^(q^1,8)): a ore 3
+  ~3 kHz / ~180 Hz, la parte drastica in fondo; estremi LP 120 Hz (prima 60) e HP 5 kHz (prima 8); compenso anche sul LP
+  (+1 dB da 3 kHz a 500 Hz, curva a S); pendenza 12 dB/ottava e risonanza (+2 dB) invariate. Numeri scelti a orecchio
+  (stile Pioneer/Reloop), da ritoccare dopo la prova.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

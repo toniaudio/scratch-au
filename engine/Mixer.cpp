@@ -77,7 +77,8 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
     const float v = std::clamp(c.volume.load(), 0.0f, 1.0f);
     s.volume = avvicina(s.volume, v * v, k);
 
-    // Filtro: a sinistra passa-basso (20 kHz → 60 Hz), a destra passa-alto (20 Hz → 8 kHz)
+    // Filtro: a sinistra passa-basso (20 kHz → 120 Hz), a destra passa-alto (20 Hz → 5 kHz). Curva lenta come i mixer
+    // professionali: all'inizio si sente appena, a ore 3 (quanto 0,6) ~3 kHz / ~180 Hz, la parte drastica in fondo
     const float f = std::clamp(c.filtro.load(), -1.0f, 1.0f);
     float fc0 = s.fc;
     const float q0 = s.q;
@@ -93,7 +94,8 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         s.passaAlto = vuoleAlto;  // stesso filtro: cambia solo l'uscita usata, a volume zero
         // frequenza lisciata (in scala logaritmica, come la manopola) e non a scalini: sui bassi pieni (medi e alti
         // in kill) ogni scalino del taglio a ogni blocco/fotogramma si sentiva come un gracchio
-        const float fcVuole = vuoleAlto ? 20.0f * std::pow(400.0f, quanto) : 20000.0f * std::pow(0.003f, quanto);
+        const float fcVuole = vuoleAlto ? 20.0f * std::pow(250.0f, std::pow(quanto, 1.8f))
+                                        : 20000.0f * std::pow(0.006f, quanto * quanto);
         const float fcLog = avvicina(std::log(s.fc), std::log(fcVuole), k);
         s.fc = std::fabs(fcLog - std::log(fcVuole)) < 1e-4f ? fcVuole : std::exp(fcLog);  // arrivato: filtro fermo
         // risonanza leggera (Q 1,13: bozzo di +2 dB appena sotto il taglio) sopra 400 Hz; sotto 200 Hz Butterworth:
@@ -102,11 +104,13 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         obiettivoMix = quanto > 0.0f ? 1.0f : 0.0f;
     }
     const bool passaAlto = s.passaAlto;
-    // Passa-alto: il suono si svuota, si compensa con un volume che sale morbido (curva a S sulla frequenza in
-    // scala logaritmica) da 0 dB a 150 Hz a +2 dB a 1 kHz (scelta dell'utente), lisciato come le manopole
-    const float tc = std::clamp(std::log(s.fc / 150.0f) / std::log(1000.0f / 150.0f), 0.0f, 1.0f);
+    // Il suono filtrato si svuota: si compensa con un volume che sale morbido (curva a S sulla frequenza in scala
+    // logaritmica), lisciato come le manopole (scelte dell'utente): passa-alto da 0 dB a 150 Hz a +2 dB a 1 kHz,
+    // passa-basso da 0 dB a 3 kHz a +1 dB a 500 Hz
+    const float tc = passaAlto ? std::clamp(std::log(s.fc / 150.0f) / std::log(1000.0f / 150.0f), 0.0f, 1.0f)
+                               : std::clamp(std::log(3000.0f / s.fc) / std::log(3000.0f / 500.0f), 0.0f, 1.0f);
     const float compenso0 = s.compenso;
-    s.compenso = avvicina(s.compenso, passaAlto ? dbLineare(2.0f * tc * tc * (3.0f - 2.0f * tc)) : 1.0f, k);
+    s.compenso = avvicina(s.compenso, dbLineare((passaAlto ? 2.0f : 1.0f) * tc * tc * (3.0f - 2.0f * tc)), k);
     const float fcLog0 = std::log(fc0), fcLog1 = std::log(s.fc);
     const bool fcFermo = fc0 == s.fc && q0 == s.q;
     if (fcFermo) for (auto& fl : s.filtro) fl.imposta(s.fc, s.q, sr_);
@@ -146,7 +150,7 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
             const float eq = b * gb + m * gm + a * ga;
             float lp, hp;
             s.filtro[ch].processa(eq, lp, hp);
-            const float filtrato = passaAlto ? hp * gc : lp;
+            const float filtrato = (passaAlto ? hp : lp) * gc;
             const float pre = eq + (filtrato - eq) * mx;
             if (i < kMaxCuffie) (ch == 0 ? preL_[n] : preR_[n])[i] = pre;  // prima del fader: per le cuffie
             const float y = pre * gv;

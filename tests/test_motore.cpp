@@ -661,8 +661,10 @@ static void testMixer() {
             }
             return p;
         };
-        // manopola per il taglio fc: 20·400^q = fc
-        auto manopola = [](double fc) { return static_cast<float>(0.02 + 0.98 * std::log(fc / 20.0) / std::log(400.0)); };
+        // manopola per il taglio fc: 20·250^(q^1,8) = fc
+        auto manopola = [](double fc) {
+            return static_cast<float>(0.02 + 0.98 * std::pow(std::log(fc / 20.0) / std::log(250.0), 1.0 / 1.8));
+        };
         const double zero = picco(0.0f);
         const double a100 = 20.0 * std::log10(picco(manopola(100.0)) / zero);
         const double a1k = 20.0 * std::log10(picco(manopola(1000.0)) / zero);
@@ -689,7 +691,7 @@ static void testMixer() {
             }
             return p;
         };
-        const double db = 20.0 * std::log10(picco(-(0.02f + 0.98f * 0.3964f)) / picco(0.0f));
+        const double db = 20.0 * std::log10(picco(-(0.02f + 0.98f * 0.6709f)) / picco(0.0f));  // 20000·0,006^(q²) = 2 kHz
         char testo[80];
         std::snprintf(testo, sizeof testo, "filtro LP: risonanza sul taglio %+.1f dB (+0,7…+1,4)", db);
         verifica(db > 0.7 && db < 1.4, testo);
