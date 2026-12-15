@@ -84,7 +84,7 @@ class Controllore(
     private val piattaforma: Piattaforma,
     private val scope: CoroutineScope,
 ) {
-    private val istantanea = DoubleArray(39)
+    private val istantanea = DoubleArray(41)
     // usati già nell'init (caricaCampionatore): vanno dichiarati prima
     private var campionatoreRipristinato = false
     private val campioniSalvati = arrayOfNulls<Long>(8)
@@ -138,6 +138,7 @@ class Controllore(
             d.keylockInUso = istantanea[o + 5] > 0.5
             d.livello = istantanea[o + 6].toFloat()
             d.ombra = istantanea[37 + d.indice].takeIf { it >= 0.0 }
+            d.anteprima = istantanea[39 + d.indice] > 0.5
         }
         stato.mixer.livelloL = istantanea[16].toFloat()
         stato.mixer.livelloR = istantanea[17].toFloat()
@@ -342,6 +343,34 @@ class Controllore(
             else -> vai(d, punto)
         }
     }
+
+    private val ascoltoHot = Array(2) { BooleanArray(3) }       // hot cue tenuto che sta suonando
+    private val pressioneAscolto = Array(2) { BooleanArray(3) } // l'ultima pressione è stata un ascolto (non un salto)
+
+    /**
+     * Hot cue premuto. Pieno, a deck fermo (o mentre si tiene CUE / un altro hot cue): suona finché è tenuto, lasciato
+     * torna al punto e si ferma, Play intanto = continua (come i CDJ). Altrimenti, con `salta`, come un tocco.
+     */
+    fun hotCueGiu(d: Int, i: Int, salta: Boolean = true) {
+        val deck = stato.deck[d]
+        val punto = deck.hotCue.getOrNull(i)
+        val ascolto = punto != null && deck.brano != null && !deck.dvs && (!deck.inPlay || deck.anteprima)
+        ascoltoHot[d][i] = ascolto
+        pressioneAscolto[d][i] = ascolto
+        if (ascolto) ponte.comando(d, Cmd.HOT_CUE_GIU, punto!!, i.toDouble()) else if (salta) hotCue(d, i)
+    }
+
+    fun hotCueSu(d: Int, i: Int) {
+        if (!ascoltoHot[d][i]) return
+        ascoltoHot[d][i] = false
+        ponte.comando(d, Cmd.HOT_CUE_SU, 0.0, i.toDouble())
+    }
+
+    /** Schermo: il tocco (che arriva dopo il rilascio) salta solo se la pressione non era un ascolto. */
+    fun hotCueTocco(d: Int, i: Int) { if (!pressioneAscolto[d][i]) hotCue(d, i) }
+
+    /** Tenuto a lungo: cancella, ma non se lo si sta ascoltando. */
+    fun hotCueTieni(d: Int, i: Int) { if (!ascoltoHot[d][i]) cancellaHotCue(d, i) }
 
     fun slip(d: Int) {
         val deck = stato.deck[d]
@@ -886,7 +915,7 @@ class Controllore(
     private fun ledAcceso(a: Assegnazione): Boolean? {
         val deck = stato.deck[a.deck]
         return when (a.azione) {
-            AzioneMidi.PLAY -> deck.inPlay
+            AzioneMidi.PLAY -> lucePlay(deck, lampoCue())
             AzioneMidi.CUE -> luceCue(deck, lampoCue())
             AzioneMidi.SYNC -> deck.sincro
             AzioneMidi.KEY -> deck.keylock
@@ -1031,6 +1060,7 @@ class Controllore(
             }
             AzioneMidi.LIB_SCORRI -> passi().let { if (it != 0) libreriaSposta(if (it > 0) 1 else -1) }
             AzioneMidi.CUE -> if (pressione) cueGiu(d) else if (!premuto && eraPremuto) cueSu(d)
+            in AZIONI_HOT_CUE -> AZIONI_HOT_CUE.indexOf(a.azione).let { if (pressione) hotCueGiu(d, it) else if (!premuto && eraPremuto) hotCueSu(d, it) }
             // come sullo schermo: tocco = acceso / riallinea, tenuto 0,4 s = spento
             AzioneMidi.SYNC -> if (pressione && !a.sorgente.nota && prima == valore) {
                 sync(d)  // tasto che non manda il rilascio: niente "tenuto", ogni pressione è un tocco
@@ -1072,9 +1102,6 @@ class Controllore(
                 AzioneMidi.SLIP -> slip(d)
                 AzioneMidi.QUANTIZE -> quantize(d)
                 AzioneMidi.DVS -> dvs(d)
-                AzioneMidi.HOT_CUE_1 -> hotCue(d, 0)
-                AzioneMidi.HOT_CUE_2 -> hotCue(d, 1)
-                AzioneMidi.HOT_CUE_3 -> hotCue(d, 2)
                 in AZIONI_CANCELLA_CUE -> cancellaHotCue(d, AZIONI_CANCELLA_CUE.indexOf(a.azione))
                 AzioneMidi.PITCH_GIU -> impostaPitch(d, stato.deck[d].pitch - 0.001f)
                 AzioneMidi.PITCH_SU -> impostaPitch(d, stato.deck[d].pitch + 0.001f)
@@ -2021,5 +2048,8 @@ class Controllore(
 fun lampoCue(): Boolean = System.nanoTime() / 250_000_000L % 2 == 0L
 
 /** Luce del CUE come sui CDJ: fissa da fermo sul cue, lampeggia (`lampo`) da fermo altrove, spenta in play. */
+/** Luce del Play: fissa in play, lampeggia mentre suona solo finché si tiene CUE / un hot cue (Play lo fa restare). */
+fun lucePlay(deck: StatoDeck, lampo: Boolean): Boolean = deck.inPlay && (!deck.anteprima || lampo)
+
 fun luceCue(deck: StatoDeck, lampo: Boolean): Boolean =
     deck.brano != null && !deck.inPlay && !deck.dvs && (abs(deck.posizione - deck.cue) < 0.02 || lampo)

@@ -34,6 +34,8 @@ object Cmd {
     const val IMPOSTA_CUE = 9
     const val LOOP = 10
     const val ALLINEA = 12  // ComandoDeck::Allinea (11 = Griglia, non dal ponte)
+    const val HOT_CUE_GIU = 13  // a = secondi, b = numero: da fermo suona finché tenuto
+    const val HOT_CUE_SU = 14   // b = numero
 }
 
 /** Parametri di impostaDeck. */

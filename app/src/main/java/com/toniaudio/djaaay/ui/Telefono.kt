@@ -284,8 +284,10 @@ private fun PadTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
                             Tasto(
                                 Modifier.fillMaxSize(),
                                 bordo = if (punto != null) Colori.HotCue[i] else null,
-                                onTocco = { c.hotCue(d, i) },
-                                onTieni = { c.cancellaHotCue(d, i) },
+                                onPremi = { c.hotCueGiu(d, i, salta = false) },
+                                onRilascia = { c.hotCueSu(d, i) },
+                                onTocco = { c.hotCueTocco(d, i) },
+                                onTieni = { c.hotCueTieni(d, i) },
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     if (punto != null) Canvas(Modifier.size(9.dp)) { drawCircle(Colori.HotCue[i]) }

@@ -812,7 +812,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_scartaTraccia(JNIEnv*, j
 
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_comando(JNIEnv*, jobject, jint deck, jint tipo, jdouble a, jdouble b) {
     if (deck < 0 || deck > 1 || tipo < djaaay::ComandoDeck::Play ||
-        (tipo > djaaay::ComandoDeck::Loop && tipo != djaaay::ComandoDeck::Allinea)) return;  // Carica no
+        (tipo > djaaay::ComandoDeck::Loop && tipo < djaaay::ComandoDeck::Allinea) || tipo > djaaay::ComandoDeck::HotCueSu) return;  // Carica e Griglia no
     djaaay::ComandoDeck c;
     c.tipo = static_cast<djaaay::ComandoDeck::Tipo>(tipo);
     c.a = a;
@@ -996,7 +996,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaFx(JNIEnv*, jobje
 // per deck (×8, da 0 e da 8): posizione, durata, velocità, in play, cue, keylock in uso, livello canale, pitch effettivo;
 // 16 livello master L, 17 livello master R, 18 REC attiva, 19 secondi registrati;
 // 20…27 pad del campionatore che suonano, 28…35 avanzamento dei pad (0…1), 36 canali dell'uscita (4 = cuffie)
-constexpr int kValoriStato = 39;
+constexpr int kValoriStato = 41;
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_stato(JNIEnv* env, jobject, jdoubleArray dest) {
     if (env->GetArrayLength(dest) < kValoriStato) return;
     djaaay::Motore& m = uscita()->motore;
@@ -1024,6 +1024,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_stato(JNIEnv* env, jobje
     }
     v[36] = uscita()->canaliAperti();
     for (int d = 0; d < 2; ++d) v[37 + d] = m.deck[d].ombraSecondi();  // SLIP: −1 = niente linea verde
+    for (int d = 0; d < 2; ++d) v[39 + d] = m.deck[d].inAnteprima() ? 1.0 : 0.0;  // suona col CUE/hot cue tenuto
     env->SetDoubleArrayRegion(dest, 0, kValoriStato, v);
 }
 

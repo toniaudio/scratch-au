@@ -174,7 +174,28 @@ static void testCueLoop() {
 
     d.invia(cmd(ComandoDeck::Vai, 29.5));
     gira(m, 1.0);
-    verifica(!d.inPlay() && vicino(d.posizioneSecondi(), 5.0, 1e-3), "a fine brano il deck torna al cue e si ferma");
+    verifica(!d.inPlay() && vicino(d.posizioneSecondi(), 0.0, 1e-3), "a fine brano il deck torna a 0:00 e si ferma");
+
+    // hot cue da fermo: tenuto suona, lasciato torna al punto e si ferma; Play intanto = continua
+    d.invia(cmd(ComandoDeck::HotCueGiu, 10.0, 1.0));
+    gira(m, 0.5);
+    verifica(d.inPlay() && d.inAnteprima() && d.posizioneSecondi() > 10.3, "hot cue tenuto da fermo: suona da lì");
+    d.invia(cmd(ComandoDeck::HotCueSu, 0.0, 2.0));  // un altro hot cue lasciato non c'entra
+    d.invia(cmd(ComandoDeck::CueSu));
+    gira(m, 0.05);
+    verifica(d.inPlay(), "lasciare un altro tasto non ferma l'ascolto dell'hot cue");
+    d.invia(cmd(ComandoDeck::HotCueSu, 0.0, 1.0));
+    gira(m, 0.05);
+    verifica(!d.inPlay() && !d.inAnteprima() && vicino(d.posizioneSecondi(), 10.0, 1e-3),
+             "hot cue lasciato: torna al punto e si ferma");
+    verifica(vicino(d.cueSecondi(), 5.0, 1e-6), "l'hot cue tenuto non sposta il CUE");
+    d.invia(cmd(ComandoDeck::HotCueGiu, 10.0, 1.0));
+    d.invia(cmd(ComandoDeck::PlayPausa));
+    d.invia(cmd(ComandoDeck::HotCueSu, 0.0, 1.0));
+    gira(m, 0.5);
+    verifica(d.inPlay() && !d.inAnteprima() && d.posizioneSecondi() > 10.3, "hot cue tenuto + Play: resta in play");
+    d.invia(cmd(ComandoDeck::Play, 0.0));
+    gira(m, 0.05);
 
     // come i CDJ: auto cue sulla prima battuta al caricamento, CUE con QUANTIZE sulla battuta più vicina
     d.carica(sinusoide(440.0, 30.0));

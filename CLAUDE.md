@@ -691,6 +691,14 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     trackpad regola soltanto (non accende più, niente HOLD col secondo dito), `fxKnob`/`fxTipo` scrivono nello StatoFx di
     tutti e due i deck e nelle due unità del motore (`fxTutti`). MIDI FX_ECHO_1…FX_ROLL_2 = comandi COMUNI (perDeck
     false: quelli salvati col deck B diventano del deck A). Niente MASTER (motore `effetto[2]`, tolto).
+- **Riverbero, fine brano, hot cue tenuto** (15/12, richieste dell'utente):
+  - REVERB: l'abbassamento sui colpi (ducking) cala col dry/wet: profondità 0,5 × (1 − manopola), in fondo niente "pump".
+  - Fine brano: torna a **0:00** (non al CUE) e resta fermo; in DVS relativa la puntina rimessa giù riparte da 0:00.
+  - **Hot cue come CUE dei CDJ**: da fermo (o mentre si tiene CUE / un altro hot cue) tenuto = suona, lasciato = torna al
+    punto e si ferma, Play intanto = continua; in play = salta e continua. Motore `HotCueGiu/HotCueSu` (b = numero),
+    `anteprimaDa_` (−1 CUE) e `ritorno_`; stato[39/40] = `inAnteprima`. Schermo: pressione = ascolto, tocco = salto
+    (`hotCueTocco`, solo se non era un ascolto), tenuto a lungo = cancella solo se non suona (`hotCueTieni`). In DVS niente
+    ascolto (salto). Luce del Play (schermo e LED, `lucePlay`): lampeggia mentre si ascolta tenendo il tasto, fissa in play.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

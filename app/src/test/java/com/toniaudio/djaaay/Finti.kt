@@ -12,7 +12,7 @@ class PonteFinto : Ponte {
     val deck = mutableMapOf<Pair<Int, Int>, Float>()
     val mixer = mutableMapOf<Pair<Int, Int>, Float>()
     val fx = mutableMapOf<Triple<Int, Int, Int>, Float>()  // (deck, parametro, tipo) → valore
-    val istantanea = DoubleArray(39).also { it[36] = 2.0; it[37] = -1.0; it[38] = -1.0 }
+    val istantanea = DoubleArray(41).also { it[36] = 2.0; it[37] = -1.0; it[38] = -1.0 }
     val campioni = mutableListOf<Triple<Int, Int, Int>>()  // (tipo, pad, valore)
 
     override fun comando(deck: Int, tipo: Int, a: Double, b: Double) {

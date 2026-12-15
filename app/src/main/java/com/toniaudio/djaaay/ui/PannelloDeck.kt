@@ -36,6 +36,7 @@ import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.etichettaLoop
 import com.toniaudio.djaaay.lampoCue
 import com.toniaudio.djaaay.luceCue
+import com.toniaudio.djaaay.lucePlay
 
 /** Un deck: disco, trasporto, pad e pitch. Il deck B è lo specchio del deck A. La libreria si apre qui dentro. */
 @Composable
@@ -82,8 +83,10 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                         }
                     }
                     Assegnabile(app, c, AzioneMidi.PLAY, d, Modifier.weight(1f).height(m.tasto)) {
-                        Tasto(Modifier.fillMaxSize(), acceso = deck.inPlay, onTocco = { c.playPausa(d) }) {
-                            SimboloPlay(deck.inPlay, if (m.telefono) 16.dp else 12.dp)
+                        val lampo by produceState(false) { while (true) { delay(25); value = lampoCue() } }
+                        val luce = lucePlay(deck, lampo)
+                        Tasto(Modifier.fillMaxSize(), acceso = luce, onTocco = { c.playPausa(d) }) {
+                            SimboloPlay(luce, if (m.telefono) 16.dp else 12.dp)
                         }
                     }
                     Assegnabile(app, c, AzioneMidi.SYNC, d, Modifier.weight(1f).height(m.tasto)) {
@@ -153,7 +156,10 @@ private fun Pad(app: StatoApp, d: Int, c: Controllore) {
             0 -> for (i in deck.hotCue.indices) {
                 val punto = deck.hotCue[i]
                 Assegnabile(app, c, AZIONI_HOT_CUE[i], d, altezza.weight(1f)) {
-                    Tasto(Modifier.fillMaxSize(), onTocco = { c.hotCue(d, i) }, onTieni = { c.cancellaHotCue(d, i) }) {
+                    Tasto(
+                        Modifier.fillMaxSize(), onPremi = { c.hotCueGiu(d, i, salta = false) }, onRilascia = { c.hotCueSu(d, i) },
+                        onTocco = { c.hotCueTocco(d, i) }, onTieni = { c.hotCueTieni(d, i) },
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (punto != null) {
                                 Canvas(Modifier.size(5.dp)) { drawCircle(Colori.HotCue[i]) }

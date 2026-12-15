@@ -526,7 +526,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     envDuck_ += (traccia > envDuck_ ? attDuck : rilDuck) * (traccia - envDuck_);
                     envMedio_ += kMedio * (envDuck_ - envMedio_);
                     const float quota = envMedio_ > 1e-5f ? std::clamp(envDuck_ / envMedio_ - 1.0f, 0.0f, 1.0f) : 0.0f;
-                    duck_ += lisciaDuck * ((1.0f - 0.5f * quota) - duck_);
+                    // più si va verso il wet meno si abbassa (scelta dell'utente 15/12): in fondo la coda resta piena
+                    duck_ += lisciaDuck * ((1.0f - 0.5f * (1.0f - std::clamp(wet, 0.0f, 1.0f)) * quota) - duck_);
                     wL_[i] += cl * tettoRev_ * duck_;
                     wR_[i] += cr * tettoRev_ * duck_;
                     picco = std::max(picco, std::fabs(yl) + std::fabs(yr));

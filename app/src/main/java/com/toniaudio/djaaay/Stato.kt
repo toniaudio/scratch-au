@@ -138,6 +138,7 @@ class StatoDeck(val indice: Int) {
     var velocita by mutableDoubleStateOf(0.0)
     var inPlay by mutableStateOf(false)
     var cue by mutableDoubleStateOf(0.0)
+    var anteprima by mutableStateOf(false)  // suona solo finché si tiene CUE / un hot cue (dal motore)
     var ombra by mutableStateOf<Double?>(null)  // SLIP in corso: dove sarebbe il brano (linea verde), null = niente
     var keylockInUso by mutableStateOf(false)
     var livello by mutableFloatStateOf(0f)

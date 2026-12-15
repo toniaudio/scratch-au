@@ -212,19 +212,35 @@ void Deck::applica(const ComandoDeck& c) {
                 if (c.a > 0.5 && griglia_ != nullptr && traccia_ != nullptr)
                     salta(std::clamp(griglia_->tempoDi(std::round(griglia_->battutaA(pos_ / sr))) * sr, 0.0,
                                      static_cast<double>(traccia_->lunghezza())));
-                cue_ = pos_;
+                cue_ = ritorno_ = pos_;
                 anteprimaCue_ = true;
+                anteprimaDa_ = -1;
                 motore_ = true;
                 scivola_ = false;
                 vel_ = base_ * rapportoMotore();
             }
             break;
         case ComandoDeck::CueSu:
-            if (anteprimaCue_) {
+        case ComandoDeck::HotCueSu:
+            // lasciato il tasto che tiene l'ascolto (CUE = −1, o l'hot cue `b`): si torna al punto e ci si ferma
+            if (anteprimaCue_ && anteprimaDa_ == (c.tipo == ComandoDeck::CueSu ? -1 : static_cast<int>(c.b))) {
                 anteprimaCue_ = false;
                 motore_ = false;
                 vel_ = 0.0;
-                salta(cue_);
+                salta(ritorno_);
+            }
+            break;
+        case ComandoDeck::HotCueGiu:
+            inOmbra_ = rientroLoop_ = false;
+            salta(c.a * sr);
+            if (!motore_ || anteprimaCue_) {
+                // da fermo (o mentre si tiene un altro cue): suona finché è tenuto; Play intanto = continua
+                ritorno_ = pos_;
+                anteprimaCue_ = true;
+                anteprimaDa_ = static_cast<int>(c.b);
+                motore_ = true;
+                scivola_ = false;
+                vel_ = base_ * rapportoMotore();
             }
             break;
         case ComandoDeck::Vai:
@@ -369,9 +385,9 @@ void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool do
     senzaSlipDvs_ = assoluta && !protezione && !app;
     // puntina appoggiata (o DVS appena acceso, brano appena caricato): si va dove dice il vinile; con la protezione i
     // salti della puntina mentre suona si ignorano
-    // brano finito: la puntina alzata e rimessa giù lo fa ripartire (in relativa dal punto di inizio, il CUE)
+    // brano finito: la puntina alzata e rimessa giù lo fa ripartire (in relativa da 0:00)
     if (finitoDvs_ && riacquisito && dopoSilenzio) {
-        if (!assoluta) salta(std::min(cue_, static_cast<double>(traccia_->lunghezza())));
+        if (!assoluta) salta(0.0);
         finitoDvs_ = false;
     }
     // (al tempo dell'app il deck si stacca piano dal vinile: in assoluta conta solo dove si appoggia la puntina)
@@ -598,13 +614,13 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
             pos_ = fine;
             if (timecode && vel_ > 0.0 && !tocco_) finitoDvs_ = true;
             if (!tocco_ && !timecode) {
-                // brano finito suonando: torna al punto di inizio (il CUE, di solito la prima battuta) e resta fermo lì
+                // brano finito suonando: torna all'inizio del brano (0:00) e resta fermo lì (scelta dell'utente 15/12)
                 const bool suonava = motore_ || vel_ > 0.0;
                 motore_ = anteprimaCue_ = scivola_ = false;
                 vel_ = 0.0;
                 if (suonava) {
                     inOmbra_ = rientroLoop_ = false;
-                    salta(std::min(cue_, fine));
+                    salta(0.0);
                 }
             }
         } else if (pos_ < -60.0 * t.sampleRate) {
@@ -662,6 +678,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
 
     posizione_.store(pos_ / t.sampleRate, std::memory_order_relaxed);
     ombraLetta_.store(inOmbra_ ? ombra_ / t.sampleRate : -1.0, std::memory_order_relaxed);
+    anteprimaLetta_.store(anteprimaCue_, std::memory_order_relaxed);
     durata_.store(t.secondi(), std::memory_order_relaxed);
     velocitaLetta_.store(static_cast<float>(vel_ / base_), std::memory_order_relaxed);
     motoreLetto_.store(motore_, std::memory_order_relaxed);

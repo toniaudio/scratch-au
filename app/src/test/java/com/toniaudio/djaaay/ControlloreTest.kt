@@ -123,6 +123,33 @@ class ControlloreTest {
     }
 
     @Test
+    fun hotCueTenutoDaFermoSuonaLasciatoTorna() {
+        carica(0, 120.0, 0.0)
+        val deck = stato.deck[0]
+        deck.hotCue[1] = 30.0
+        // da fermo: premuto = ascolto, lasciato = torna e si ferma (lo fa il motore)
+        c.hotCueGiu(0, 1)
+        assertEquals(PonteFinto.Comando(0, Cmd.HOT_CUE_GIU, 30.0, 1.0), ponte.comandi.last())
+        c.hotCueTieni(0, 1)  // tenuto a lungo mentre suona: non si cancella
+        assertEquals(30.0, deck.hotCue[1]!!, 0.0)
+        c.hotCueSu(0, 1)
+        assertEquals(PonteFinto.Comando(0, Cmd.HOT_CUE_SU, 0.0, 1.0), ponte.comandi.last())
+        c.hotCueTocco(0, 1)  // il tocco dello schermo dopo un ascolto non salta
+        assertEquals(Cmd.HOT_CUE_SU, ponte.comandi.last().tipo)
+        // in play: salta e continua
+        deck.inPlay = true
+        c.hotCueGiu(0, 1)
+        assertEquals(PonteFinto.Comando(0, Cmd.VAI, 30.0, 0.0), ponte.comandi.last())
+        c.hotCueSu(0, 1)
+        assertEquals(Cmd.VAI, ponte.comandi.last().tipo)
+        // luce del Play: lampeggia mentre si ascolta tenendo il tasto, fissa in play vero
+        assertTrue(lucePlay(deck, false))
+        deck.anteprima = true
+        assertEquals(false, lucePlay(deck, false))
+        assertTrue(lucePlay(deck, true))
+    }
+
+    @Test
     fun hotCuePrimaFissaPoiSalta() {
         carica(0, 120.0, 0.0)
         stato.deck[0].posizione = 42.0

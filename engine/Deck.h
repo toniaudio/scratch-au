@@ -37,6 +37,8 @@ struct ComandoDeck {
         Loop,          // a = inizio, b = fine in secondi; b <= a spegne il loop; aggancia = sui colpi veri vicini
         Griglia,       // griglia = griglia delle battute del brano (il deck ne diventa proprietario), per il SYNC
         Allinea,       // SYNC: rimette in fase con la guida (una volta)
+        HotCueGiu,     // a = secondi, b = numero: da fermo suona finché tenuto (come CUE), in play salta
+        HotCueSu,      // b = numero: lasciato, se suonava tenuto torna al punto e si ferma
     };
     Tipo tipo = Play;
     double a = 0.0;
@@ -86,6 +88,7 @@ public:
     double loopFineSecondi() const { return loopFineLetto_.load(std::memory_order_relaxed); }
     // SLIP in corso: dove sarebbe il brano (la linea verde sulla waveform); −1 = niente ombra
     double ombraSecondi() const { return ombraLetta_.load(std::memory_order_relaxed); }
+    bool inAnteprima() const { return anteprimaLetta_.load(std::memory_order_relaxed); }  // suona col CUE/hot cue tenuto
 
     // --- SYNC: le usa il Motore nel thread audio, prima di render()
     bool haGriglia() const { return griglia_ != nullptr && traccia_ != nullptr; }
@@ -155,6 +158,8 @@ private:
     double vel_ = 0.0;         // frame della traccia per frame di uscita
     bool motore_ = false;
     bool anteprimaCue_ = false;
+    int anteprimaDa_ = -1;     // chi la tiene: −1 CUE, 0… hot cue
+    double ritorno_ = 0.0;     // dove si torna lasciando
     bool cueToccato_ = false;  // CUE premuto dopo il caricamento: niente auto cue
     double cue_ = 0.0;
     bool scivola_ = false;     // dito appena staccato: si torna al motore con la frizione
@@ -224,6 +229,7 @@ private:
     std::atomic<float> pitchEffettivo_{0.0f};
     std::atomic<double> loopInizioLetto_{0.0}, loopFineLetto_{0.0};
     std::atomic<double> ombraLetta_{-1.0};
+    std::atomic<bool> anteprimaLetta_{false};
 };
 
 }  // namespace djaaay
