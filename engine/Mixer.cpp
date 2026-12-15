@@ -79,7 +79,8 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
 
     // Filtro: a sinistra passa-basso (20 kHz → 60 Hz), a destra passa-alto (20 Hz → 8 kHz)
     const float f = std::clamp(c.filtro.load(), -1.0f, 1.0f);
-    const float fc0 = s.fc, q0 = s.q;
+    float fc0 = s.fc;
+    const float q0 = s.q;
     const float morta = 0.02f;
     const float quanto = std::max(0.0f, std::fabs(f) - morta) / (1.0f - morta);
     const bool vuoleAlto = f > 0.0f;
@@ -88,7 +89,7 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         // cambio di tipo con il filtro attivo (es. salto da MIDI): prima sfuma quello vecchio, senza click
         obiettivoMix = 0.0f;
     } else {
-        if (vuoleAlto != s.passaAlto) s.fc = vuoleAlto ? 20.0f : 20000.0f;  // a volume zero: si riparte dal fondo
+        if (vuoleAlto != s.passaAlto) fc0 = s.fc = vuoleAlto ? 20.0f : 20000.0f;  // a volume zero: si riparte dal fondo
         s.passaAlto = vuoleAlto;  // stesso filtro: cambia solo l'uscita usata, a volume zero
         // frequenza lisciata (in scala logaritmica, come la manopola) e non a scalini: sui bassi pieni (medi e alti
         // in kill) ogni scalino del taglio a ogni blocco/fotogramma si sentiva come un gracchio

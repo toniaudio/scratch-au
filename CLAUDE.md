@@ -690,6 +690,10 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     destinazione scelta in alto (**A · MASTER · B**, di base MASTER). Acceso altrove = si sposta (la coda di prima
     svanisce). Motore `effetto[3]`: [2] = master su A+B dopo i fader (col mixer interno; con l'esterno il master = A e B).
     Regolazioni uguali nelle 3 unità. Tempo del master = deck che suona col fader più alto. LED MIDI solo se suona su quel deck.
+    Revisione: interruttori mandati sempre a tutte e 3 le unità (e di nuovo quando il mixer interno/esterno cambia, anche
+    da solo), rilascio/HOLD di un deck non toccano l'effetto spostato altrove, trackpad sul MASTER non assegnabili col LEARN
+    (niente MIDI per il master), sfumata del campionatore che sulla fine di EDIT si chiude in 8 ms. Ducking senza test;
+    tempo del master ignora il crossfader.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

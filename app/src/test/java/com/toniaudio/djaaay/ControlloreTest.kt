@@ -362,6 +362,21 @@ class ControlloreTest {
         c.fxTasto(1, 0, false)
         assertEquals(false, fx.accesi[0])
         assertEquals(0f, ponte.fx[Triple(1, ParFx.ACCESO, 0)])
+        // tasto del deck A tenuto, intanto il trackpad lo sposta sul master: lasciando il tasto non si spegne
+        var ora = 0L
+        c.orologio = { ora }
+        c.fxTasto(0, 0, true)
+        ora += 1_000_000_000L
+        c.fxTrackpadGiu(2, 0, 0.5f, 0.5f)
+        c.fxTasto(0, 0, false)
+        assertTrue(fx.accesi[0])
+        assertEquals(2, fx.dove[0])
+        // HOLD del deck B non tocca l'effetto che suona sul master
+        c.fxHoldMidi(1)
+        assertEquals(false, fx.tenuti[0])
+        c.fxTrackpadSu(2, 0)
+        assertEquals(false, fx.accesi[0])
+        assertEquals(0f, ponte.fx[Triple(2, ParFx.ACCESO, 0)])
     }
 
     @Test

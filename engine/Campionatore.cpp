@@ -191,6 +191,8 @@ void Campionatore::render(float* l, float* r, int frame) {
                 }
             }
             if (pronto && v.attiva) {
+                // taglio di EDIT durante la sfumata lunga: sulla fine scelta si chiude in 8 ms (niente giro netto né suono oltre)
+                if (tagliato && v.rilascio && v.pos + sfuma >= n) v.rilascio = false;
                 if (tagliato && !v.spegni) {
                     if (loop && v.pos > a && v.pos + sfuma >= n) {
                         // giro su un taglio: il pezzo riparte un po' prima dell'inizio, così è all'inizio quando quello

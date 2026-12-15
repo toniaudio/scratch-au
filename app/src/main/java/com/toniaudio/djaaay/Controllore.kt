@@ -490,12 +490,17 @@ class Controllore(
      */
     fun fxAcceso(d: Int, acceso: Boolean, t: Int = stato.fx.tipo) {
         val fx = stato.fx
-        // shortcut: cambiando mixer interno/esterno con un effetto acceso sul master resta sulle unità di prima, si riaccende
-        if (acceso && fx.accesi[t] && fx.dove[t] != d) for (u in unitaFx(fx.dove[t])) ponte.impostaFx(u, ParFx.ACCESO, t, 0f)
         if (acceso) fx.dove[t] = d.coerceIn(0, 2) else fx.tenuti[t] = false
         fx.accesi[t] = acceso
-        for (u in unitaFx(fx.dove[t])) ponte.impostaFx(u, ParFx.ACCESO, t, if (acceso) 1f else 0f)
+        mandaAcceso(t)
     }
+
+    /** Interruttore dell'effetto `t` a tutte e tre le unità (acceso solo dove suona). */
+    private fun mandaAcceso(t: Int) {
+        val fx = stato.fx
+        for (u in 0..2) ponte.impostaFx(u, ParFx.ACCESO, t, if (fx.accesi[t] && u in unitaFx(fx.dove[t])) 1f else 0f)
+    }
+    private var esternoFx = false
 
     fun fxTipo(d: Int, tipo: Int) {
         val fx = stato.fx
@@ -568,7 +573,7 @@ class Controllore(
             }
         } else if (fxDalTasto[d][t]) {
             fxDalTasto[d][t] = false
-            if (!fx.accesi[t]) return  // spento intanto (trackpad, HOLD)
+            if (!fx.accesi[t] || fx.dove[t] != d) return  // spento o spostato intanto (trackpad, HOLD)
             // bloccato col tasto HOLD mentre era premuto: resta acceso
             if (!fx.tenuti[t] && orologio() - fxPremutoDa[d][t] >= 400_000_000L) fxAcceso(d, false, t) else fx.tenuti[t] = true
         }
@@ -595,19 +600,20 @@ class Controllore(
 
     fun fxLascia(d: Int, t: Int = stato.fx.tipo) {
         val fx = stato.fx
-        if (!fx.tenuti[t] && fx.spegniAlRilascio[t]) fxAcceso(d, false, t)
+        if (!fx.tenuti[t] && fx.spegniAlRilascio[t] && fx.dove[t] == d) fxAcceso(d, false, t)
         fx.spegniAlRilascio[t] = false
     }
 
     /** HOLD: l'effetto acceso resta acceso anche lasciando (secondo dito sul trackpad, o tasto MIDI). */
-    fun fxTieni(@Suppress("UNUSED_PARAMETER") d: Int, t: Int = stato.fx.tipo) {
+    fun fxTieni(d: Int, t: Int = stato.fx.tipo) {
         val fx = stato.fx
-        if (fx.accesi[t]) fx.tenuti[t] = true
+        if (fx.accesi[t] && fx.dove[t] == d) fx.tenuti[t] = true
     }
 
     /** Tasto MIDI "FX hold": blocca l'effetto scelto che sta suonando, o spegne quello bloccato. */
     fun fxHoldMidi(d: Int) {
         val fx = stato.fx
+        if (fx.dove[fx.tipo] != d) return  // l'effetto scelto suona su un altro deck
         if (fx.hold) fxAcceso(d, false) else fxTieni(d)
     }
 
@@ -642,7 +648,7 @@ class Controllore(
             fxTutte(ParFx.PARAM1, t, fx.param1[t])
             fxTutte(ParFx.PARAM2, t, fx.param2[t])
             fxTutte(ParFx.SCELTA, t, fx.scelta[t].toFloat())
-            for (u in 0..2) ponte.impostaFx(u, ParFx.ACCESO, t, if (fx.accesi[t] && u in unitaFx(fx.dove[t])) 1f else 0f)
+            mandaAcceso(t)
         }
     }
 
@@ -654,6 +660,11 @@ class Controllore(
                 battitoInviato[d.indice] = secondi
                 ponte.impostaFx(d.indice, ParFx.BATTITO, 0, secondi.toFloat())
             }
+        }
+        // mixer interno/esterno cambiato (anche da solo, scheda staccata): il master passa tra l'unità 2 e le unità A e B
+        if (esternoFx != stato.mixerEsternoAttivo) {
+            esternoFx = stato.mixerEsternoAttivo
+            for (t in EFFETTI.indices) mandaAcceso(t)
         }
         // master: a tempo col deck che suona più forte (fader), altrimenti il deck A
         val g = stato.deck.filter { it.inPlay && it.brano != null }.maxByOrNull { stato.mixer.canale[it.indice].volume } ?: stato.deck[0]

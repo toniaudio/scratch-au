@@ -90,9 +90,10 @@ private fun UnitaFx(app: StatoApp, c: Controllore, modifier: Modifier, grande: B
                     for (i in riga) {
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(spazio)) {
                             NomeFx(fx, i, i == t, alto, grande, app.opzioni.unDeck) { c.fxTipo(d, i) }
-                            Assegnabile(app, c, AZIONI_PAD_FX[i], d.coerceAtMost(1), Modifier.weight(1f).fillMaxWidth()) {
+                            // LEARN: i tasti MIDI degli effetti sono per deck; sul MASTER il trackpad non si assegna
+                            if (d < 2) Assegnabile(app, c, AZIONI_PAD_FX[i], d, Modifier.weight(1f).fillMaxWidth()) {
                                 TrackpadFx(app, d, i, c, Modifier.fillMaxSize(), grande)
-                            }
+                            } else TrackpadFx(app, d, i, c, Modifier.weight(1f).fillMaxWidth(), grande)
                         }
                     }
                 }
