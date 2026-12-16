@@ -25,10 +25,11 @@ inline void leggi(const Traccia& t, double pos, float& l, float& r) {
     r = hermite(t.campione(k - 1, 1), t.campione(k, 1), t.campione(k + 1, 1), t.campione(k + 2, 1), fr);
 }
 
-// Lettura a banda limitata (sinc a 32 punti, finestra di Kaiser), fino alla velocità normale: a velocità lenta
+// Lettura a banda limitata (sinc a 32 punti, finestra di Kaiser), fino a 1,13× (niente cambi di filtro attorno a 1×
+// col SYNC): a velocità lenta
 // l'Hermite lasciava le "immagini" degli acuti sopra il suono (charleston a 16 kHz trascinato a 0,05×: ronzio metallico
 // a −12 dB, misurato); così rallentando resta solo il suono che scende, scuro e pulito come un vinile vero.
-// Taglio a 0,44 della frequenza del brano (~19 kHz a 44,1 kHz), immagini sotto ~−60 dB.
+// Taglio a 0,44 della frequenza del brano (~19 kHz a 44,1 kHz: −1 dB a 18 kHz, −4 a 19), immagini sotto ~−60 dB.
 constexpr int kPuntiSinc = 32, kFasiSinc = 256;
 struct TabellaSinc {
     float h[kFasiSinc + 1][kPuntiSinc];
@@ -90,11 +91,11 @@ inline void leggiSinc(const Traccia& t, double pos, float& l, float& r) {
 
 // Lettura con anti-aliasing: oltre la velocità normale ogni campione di uscita "scavalca" più campioni del brano,
 // e gli acuti si ripiegherebbero in fruscii metallici. Si fa la media dei punti scavalcati (filtro a finestra
-// larga quanto il passo), fino a 8 punti. A velocità normale o più lenta: lettura a banda limitata (sopra).
+// larga quanto il passo), fino a 8 punti. Fino a 1,13×: lettura a banda limitata (sopra).
 constexpr int kMaxPunti = 8;
 inline void leggiFiltrato(const Traccia& t, double pos, double passo, float& l, float& r) {
     const double ampiezza = std::fabs(passo);
-    if (ampiezza <= 1.0) {
+    if (ampiezza <= 1.13) {  // il taglio del sinc (0,44 del brano) resta sotto metà dell'uscita fino a 1,136
         leggiSinc(t, pos, l, r);
         return;
     }
@@ -349,7 +350,7 @@ void Deck::applica(const ComandoDeck& c) {
             tocco_ = true;
             scivola_ = false;
             toccoAncora_ = toccoBersaglio_ = toccoUltimo_ = toccoGrezzo_ = toccoLento1_ = toccoLento2_ = pos_;
-            toccoVelBersaglio_ = toccoVelDito_ = toccoPicco_ = 0.0;
+            toccoVelBersaglio_ = toccoVelDito_ = toccoPicco_ = toccoIstPrima_ = 0.0;
             campioniDaGrezzo_ = 0.0;
             campioniDaUltimoTocco_ = 0.0;
             intervalloTocco_ = 0.0;
@@ -366,7 +367,13 @@ void Deck::applica(const ComandoDeck& c) {
                     const double a = 1.0 - std::exp(-dt / (0.04 * srUscita_));
                     toccoVelDito_ += a * ((nuovo - toccoGrezzo_) / dt - toccoVelDito_);
                     // il valore più alto degli ultimi ~0,5 s: nei cambi di verso dello scratch niente lisciatura
-                    toccoPicco_ = std::max(std::fabs(toccoVelDito_), toccoPicco_ * std::exp(-dt / (0.5 * srUscita_)));
+                    // ...e sale subito con la velocità del tocco (dopo una sosta divisa per l'intervallo tipico, non per
+                    // la pausa): uno scratch che parte da fermo non passa dal filtro lento (ritardo e velocità oltre il dito)
+                    const double ist = std::fabs(nuovo - toccoGrezzo_) / std::min(dt, std::max(intervalloTocco_, 0.004 * srUscita_));
+                    // due tocchi veloci di fila (oltre 0,6×: il rumore di un pixel arriva a ~0,5×)
+                    const double veloce = std::min(ist, toccoIstPrima_) > 0.6 * base_ ? std::min(ist, toccoIstPrima_) : 0.0;
+                    toccoPicco_ = std::max({std::fabs(toccoVelDito_), veloce, toccoPicco_ * std::exp(-dt / (0.5 * srUscita_))});
+                    toccoIstPrima_ = ist;
                     toccoGrezzo_ = nuovo;
                     campioniDaGrezzo_ = 0.0;
                 }
@@ -477,7 +484,9 @@ void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool do
         finitoDvs_ = false;
     }
     // (al tempo dell'app il deck si stacca piano dal vinile: in assoluta conta solo dove si appoggia la puntina)
-    if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && !app && !finitoDvs_ && diff > 0.25 * sr))) {
+    // (brano finito: solo la puntina rimessa giù, già gestita sopra, lo sblocca)
+    if (assoluta && !finitoDvs_ &&
+        (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && !app && diff > 0.25 * sr))) {
         if (diff > 0.02 * sr && (pos_ < static_cast<double>(traccia_->lunghezza()) || vinileVero < pos_)) salta(vinileVero);
         scartoDvs_ = vinileVero - vinile;  // si segue il vinile vero (anche se il salto non c'è stato)
     } else if (nuovo || (riacquisito && dopoSilenzio) || loop_ || salti_ != saltiDvs_ ||

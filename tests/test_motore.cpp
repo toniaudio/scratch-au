@@ -3898,6 +3898,26 @@ static void testMovimentiLentiEVeloci() {
         verifica(mn > 0.075 && mx < 0.125, "dito lento a scatti di pixel: la velocità trema poco");
         if (!(mn > 0.075 && mx < 0.125)) std::printf("     %.4f…%.4f\n", mn, mx);
     }
+    {  // scratch che parte da fermo a 3×: il filtro del dito lento non lo frena (ritardo e poi velocità oltre il dito)
+        Motore m;
+        m.prepara(sr);
+        m.deck[0].carica(sinusoide(1000.0, 10.0, sr));
+        std::vector<float> out(96);
+        m.deck[0].invia(cmd(ComandoDeck::ToccoInizio));
+        double t = 0.0, prossimo = 0.0, mx = 0.0;
+        while (t < 0.8) {
+            if (t >= prossimo) {
+                const double s = std::max(0.0, t - 0.3);
+                m.deck[0].invia(cmd(ComandoDeck::ToccoSposta, s < 0.08 ? 3.0 * s : 0.24));
+                prossimo += 1.0 / 120.0;
+            }
+            m.render(out.data(), 48);
+            t += 0.001;
+            mx = std::max(mx, static_cast<double>(m.deck[0].velocita()));
+        }
+        verifica(mx < 3.25, "scratch da fermo: la velocità non va oltre quella del dito");
+        if (mx >= 3.25) std::printf("     picco %.2f\n", mx);
+    }
     {  // trascinato a 0,05×: un acuto (16 kHz) diventa 800 Hz e basta; l'Hermite lasciava un'"immagine" a 1405 Hz a −12 dB
         Motore m;
         m.prepara(sr);

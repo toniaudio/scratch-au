@@ -741,14 +741,16 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Suono a velocità lenta, dito lento, fine brano in DVS** (16/12, l'utente: "i trascinamenti lenti fanno schifo, djay
   sembra un vinile vero", anche col timecode; "a fine brano col DVS torni all'inizio e resti fermo"):
   - Lettura a banda limitata (`leggiSinc`, Deck.cpp: sinc a 32 punti, Kaiser β 6,5, taglio 0,44, 256 fasi) al posto
-    dell'Hermite fino a 1×: l'Hermite lasciava le immagini degli acuti (16 kHz trascinato a 0,5× → −1,5 dB, a 0,05× → −12 dB:
-    suono metallico); ora −76…−85 dB. Costo +0,3% di un core (server). Oltre 1× resta la media dei punti di prima.
+    dell'Hermite fino a 1,13× (oltre resta la media dei punti; niente cambi di filtro attorno a 1× col SYNC): l'Hermite lasciava le immagini degli acuti (16 kHz trascinato a 0,5× → −1,5 dB, a 0,05× → −12 dB:
+    suono metallico); ora −76…−85 dB. Costo +0,3% di un core (server). A velocità normale gli acuti oltre 18 kHz calano un po' (−4 dB a 19 kHz).
   - Dito: lo schermo dà la posizione a scatti di pixel col rumore (a 0,1× ~½ pixel per fotogramma): velocità del dito
     stimata (~40 ms, picco tenuto 0,5 s) e bersaglio in due passa-basso con taglio (2 + 15·v)/(1 − v/1,2) Hz, niente sopra
-    1,2×. Simulato (522 px/s, scatti di 1 px, rumore 0,3 px): tremolio a 0,1× 35% → 7%; scratch veloci invariati
-    (ritardo 19 ms come prima); avanti-indietro lento (0,3×) ~40 ms più in ritardo.
+    1,2× (e niente anche con due tocchi di fila oltre 0,6×: uno scratch che parte da fermo non viene frenato). Simulato
+    (522 px/s, scatti di 1 px, rumore 0,3 px): tremolio a 0,1× 35% → 7%, a 0,5–1× ~9% come prima; scratch veloci
+    invariati (ritardo 19 ms); avanti-indietro lento (0,3×) ~40 ms più in ritardo. Revisione: da lento (0,1×) a
+    1,5× di colpo la velocità sale per un attimo a ~2,3× (recupera il ritardo del filtro): lasciato.
   - DVS: finito il brano col vinile che gira il deck torna a 0:00 e resta fermo; puntina rimessa giù = riparte (relativa
-    da 0:00, assoluta dove dice il vinile).
+    da 0:00, assoluta dove dice il vinile; in assoluta i salti della puntina senza silenzio non lo sbloccano).
   - Registrazioni Serato dell'utente (scratchpad `tc2/1-4.wav`, NON nel repo; segnale debole: picco −30 dBFS, fondo −79):
     fermo = 0 (niente movimenti col rumore); lenti 0,03–0,07× letti fluidi (±2–5% su 20 ms); scratch: la posizione
     riletta dopo combacia con la velocità entro ~10 ms; backspin a −3,5× velocità giusta, i salti di ~2 s erano la

@@ -175,7 +175,7 @@ private:
     double toccoGrezzo_ = 0.0;         // ultima posizione del dito com'è arrivata
     double campioniDaGrezzo_ = 0.0;
     double toccoVelDito_ = 0.0;        // velocità del dito lisciata (~40 ms)
-    double toccoPicco_ = 0.0;          // la più alta degli ultimi ~0,5 s
+    double toccoPicco_ = 0.0, toccoIstPrima_ = 0.0;          // la più alta degli ultimi ~0,5 s
     double toccoLento1_ = 0.0, toccoLento2_ = 0.0;  // posizione del dito lisciata per il dito lento
     double campioniDaUltimoTocco_ = 0.0;
     double intervalloTocco_ = 0.0;
