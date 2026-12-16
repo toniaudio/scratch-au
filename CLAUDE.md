@@ -771,7 +771,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 2. **Dry/wet**: tutti gli effetti tranne il ROLL a 100% devono suonare come ora all'85% (traccia sempre sotto, mai
    solo effetto).
 3. **TAPE → TAPE ECHO** (eco a nastro). **ROLL → SLIP ROLL** (lasciato, il brano riprende dove sarebbe arrivato) con
-   tono fino a ±24 semitoni e un parametro in più per la lunghezza della ripetizione.
+   tono ±12 semitoni (come ora; l'utente ha tolto i ±24) e un parametro in più per la lunghezza della ripetizione.
 
 ## Da ricordare (scelte tecniche)
 
