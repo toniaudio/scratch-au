@@ -764,6 +764,15 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia
   (scheda multicanale), playlist.
 
+## Da fare SOLO quando l'utente dice di partire (lista del 16/12)
+
+1. **Filtro**: HP: il taglio che ora c'è a ore 3 deve esserci già a ore 2, poi fluido fino al 100%; risonanza più
+   importante, "esattamente come il filtro di djay pro". Uguale a scendere per il LP.
+2. **Dry/wet**: tutti gli effetti tranne il ROLL a 100% devono suonare come ora all'85% (traccia sempre sotto, mai
+   solo effetto).
+3. **TAPE → TAPE ECHO** (eco a nastro). **ROLL → SLIP ROLL** (lasciato, il brano riprende dove sarebbe arrivato) con
+   tono fino a ±24 semitoni e un parametro in più per la lunghezza della ripetizione.
+
 ## Da ricordare (scelte tecniche)
 
 - **`Sessione`** (object, vive quanto il processo come il motore nativo) tiene StatoApp, Controllore e piattaforma:
