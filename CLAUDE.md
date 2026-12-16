@@ -596,7 +596,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   Waveform: la scala segue il tempo del deck (`pxAlSecondo` diviso `1 + pitch`): un battito occupa la stessa larghezza
   sui due deck a tempo, waveform e griglia si "stirano" insieme.
 - **Uscita dal loop a tempo in SYNC** (13/12) TOLTA il 16/12 (l'utente: "il loop si comporta sempre come fosse in slip"):
-  il loop si spegne sempre come un loop normale (si continua da lì), anche col SYNC; con SLIP è l'ombra a rientrare.
+  il loop si spegne sempre come un loop normale (si continua da lì), anche col SYNC (lo SLIP rientra solo dopo lo scratch).
 - **CUE sulla waveform** (13/12): riga bianca leggera con triangolino bianco in basso nel punto del CUE.
 - **Filtro con risonanza** (13/12, scelta dell'utente: bozzo solo sopra i bassi; prima +6 dB, "troppo aggressivo" → +2 dB
   fisso): Q 1,13 con il taglio sopra 400 Hz, Butterworth sotto 200 Hz (kick sempre entro ~3 ms), raccordo in mezzo.
