@@ -766,8 +766,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 
 ## Da fare SOLO quando l'utente dice di partire (lista del 16/12)
 
-1. **Filtro**: HP: il taglio che ora c'è a ore 3 deve esserci già a ore 2, poi fluido fino al 100%; risonanza più
-   importante, "esattamente come il filtro di djay pro". Uguale a scendere per il LP.
+1. **Filtro**: SOLO spostare le ore (HP: il taglio di ora a ore 3 già a ore 2; LP: quello di ore 9 già a ore 10),
+   tenendo la curva non lineare che c'è fino agli estremi; risonanza più importante, "come il filtro di djay pro".
 2. **Dry/wet**: tutti gli effetti tranne il ROLL a 100% devono suonare come ora all'85% (traccia sempre sotto, mai
    solo effetto).
 3. **TAPE → TAPE ECHO** (eco a nastro). **ROLL → SLIP ROLL** (lasciato, il brano riprende dove sarebbe arrivato) con
