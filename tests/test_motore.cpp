@@ -3876,9 +3876,10 @@ static void testMovimentiLentiEVeloci() {
         uint32_t x = 12345;
         for (size_t i = 0; i < l.size(); ++i) {
             const auto caso = [&x] { x = x * 1664525u + 1013904223u; return static_cast<float>(x >> 8) / 16777216.0f - 0.5f; };
-            const float h = ronzio * static_cast<float>(std::sin(2.0 * M_PI * 50.0 * static_cast<double>(i) / sr));
-            l[i] += quanto * caso() + h;
-            r[i] += quanto * caso() + h;
+            // ronzio sfasato di 90° tra i canali: gira come un disco lentissimo (la coerenza da sola non lo ferma)
+            const double w = 2.0 * M_PI * 50.0 * static_cast<double>(i) / sr;
+            l[i] += quanto * caso() + ronzio * static_cast<float>(std::sin(w));
+            r[i] += quanto * caso() + ronzio * static_cast<float>(std::cos(w));
         }
     };
     {  // Serato: fermo 1 s, poi trascinato a 0,1× (segnale ∝ velocità, col rumore): si legge (prima il deck restava
@@ -3891,7 +3892,7 @@ static void testMovimentiLentiEVeloci() {
         tc.prepara(sr);
         tc.impostaTipo(kSerato);
         const LetturaTc o = leggiTc(tc, l, r, 96);
-        const float fermo = scartoMassimo(o.vel, 1.1, 2.0, sr, 0.0f);
+        const float fermo = scartoMassimo(o.vel, 1.3, 2.0, sr, 0.0f);  // (nei primi 0,25 s dopo un movimento vale la soglia bassa)
         const float lento = mediaTra(o.vel, 2.2, 4.0, sr);
         verifica(fermo < 0.001f, "dvs: disco fermo col ronzio e il rumore: non si muove");
         verifica(std::fabs(lento - 0.1f) < 0.01f, "dvs: trascinamento lento dopo una sosta: si legge");

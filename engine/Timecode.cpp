@@ -301,8 +301,18 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         const bool riga = lento && std::sqrt(z2Re_ * z2Re_ + z2Im_ * z2Im_) > 0.75f * z2Mag_;
         // Disco veloce: un buco del segnale (MK2 vicino al limite dei 48 kHz, puntina che saltella) non lo ferma: si
         // tiene la velocità di adesso finché il segnale torna pulito
-        const bool fermo = ampV < ampRif_ * (0.005f + 0.06f * sens) || (lento && (!coerente || salto || riga));
-        if (fermo) {
+        // Fermo da più di 0,25 s: soglia più alta (ronzio sfasato tra i canali, rumble: girano come un disco lentissimo e
+        // la coerenza non li ferma), ma molto più bassa di prima per il Serato: un trascinamento lento dopo una sosta si
+        // legge da ~0,07×. MK2: quella di sempre (l'ampiezza della derivata cresce col quadrato della velocità)
+        const bool appenaMosso = silenzio_ < static_cast<int64_t>(0.25 * sr_);
+        const float sogliaFerma = mk2 ? sogliaAlta : ampRif_ * (0.02f + 0.1f * sens);
+        const bool fermo = ampV < (appenaMosso ? ampRif_ * (0.005f + 0.06f * sens) : sogliaFerma) ||
+                           (lento && (!coerente || salto || riga));
+        if (fermo && std::fabs(omega1_) > 1.0f) {
+            // segnale sparito a disco veloce (puntina che saltella; MK2 oltre ~9×): si tiene la velocità calando piano
+            // (~75 ms), così la lettura riparte dal verso giusto; puntina alzata: cala fino a fermarsi
+            d = 0.98f * omega1_;
+        } else if (fermo) {
             d = 0.0f;
         } else if (!coerente) {
             d = omega1_;
@@ -339,7 +349,9 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         const float instabile = ampMedia_ > 1e-6f ? std::sqrt(varianza) / ampMedia_ : 1.0f;
         const bool sembraTimecode = instabile < 0.3f && ampMedia_ > 1e-4f;
         // il riferimento segue il segnale vero (sale in fretta, scende piano), non il rumore a disco fermo
-        if (sembraTimecode) ampRif_ += (ampMedia_ - ampRif_) * (ampMedia_ > ampRif_ ? kRifSu : kRifGiu);
+        // (solo col disco che suona: un ronzio fisso ha ampiezza stabile e tirava giù tutte le soglie)
+        const float velAss = std::fabs(omega2_) / radPerVelocita;
+        if (sembraTimecode && velAss > 0.5f && velAss < 2.0f) ampRif_ += (ampMedia_ - ampRif_) * (ampMedia_ > ampRif_ ? kRifSu : kRifGiu);
         ampRif_ = std::max(ampRif_, 0.001f);
         const float q = std::clamp(ampMedia_ / ampRif_, 0.0f, 1.0f) * std::clamp(1.0f - 2.0f * instabile, 0.0f, 1.0f);
         qualita_ += kQualita * ((fermo ? 0.0f : q) - qualita_);

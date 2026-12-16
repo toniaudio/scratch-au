@@ -731,7 +731,13 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     deck fuori di 0,56 s per sempre). Ora il passo di fase si sceglie vicino a quello previsto dalla velocità (`previsto`)
     e nei buchi del segnale a disco veloce si tiene la velocità (`omega1_`); letto fino a ~14× (test −12×), dopo il
     backspin −8× il deck resta a ~36 ms. Serato già buono (portante 1 kHz). Il "si ferma" non riprodotto.
-  Tutto provato SOLO su segnali sintetici (strumenti nello scratchpad `lento/`).
+  Revisione: col disco fermo un ronzio sfasato tra i canali o il rumble (rumore a bassa frequenza diverso sui canali)
+  giravano come un disco lentissimo → fermo da > 0,25 s soglia di nuovo più alta, ma per il Serato 6,5% invece di 16,5%
+  (trascinamenti lenti dopo una sosta letti da ~0,07×; MK2 come prima); `ampRif_` si aggiorna solo col disco a 0,5…2×
+  (un ronzio fisso lo tirava giù col tempo, già prima); buco del segnale a disco veloce (> 1 rad/campione) = velocità
+  tenuta che cala in ~75 ms (la lettura riparte dal verso giusto, puntina alzata = si ferma). Limiti: MK2 oltre ~9× non
+  provato su segnale vero (filtri della scheda); nei primi 0,25 s dopo un movimento resta la soglia bassa.
+  Tutto provato SOLO su segnali sintetici (strumenti nello scratchpad `lento/` e `cmp/`).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
