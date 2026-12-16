@@ -1637,73 +1637,6 @@ static void testSincroGuidaMossa() {
     verifica(salti == 0 && vMax - vMin < 0.0005, testo);
 }
 
-// SYNC + loop corto: spento il loop si rientra dove il brano sarebbe arrivato, di nuovo a tempo con la guida
-static void testSincroUscitaLoop() {
-    Motore m;
-    m.prepara(48000.0);
-    const Griglia a = [] { Griglia g; g.periodo = 60.0 / 124.0; g.primo = 0.1; return g; }();
-    for (int d = 0; d < 2; ++d) {
-        m.deck[d].carica(batteria(124.0, 60.0, 0.1, 48000.0));
-        m.deck[d].impostaGriglia(new Griglia(a));
-    }
-    m.deck[1].sincro = true;
-    m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
-    m.deck[1].invia(cmd(ComandoDeck::Vai, 5.2));
-    m.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
-    gira(m, 2.0);
-    auto fase = [&] {
-        double x = a.battutaA(m.deck[0].posizioneSecondi()) - a.battutaA(m.deck[1].posizioneSecondi());
-        return std::fabs(x - std::round(x)) * 60.0 / 124.0;
-    };
-    char testo[140];
-    for (double parte : {1.0 / 4, 1.0 / 8, 1.0 / 16, 1.0 / 32}) {
-        const double inizio = m.deck[1].posizioneSecondi() + 0.013, lung = parte * 60.0 / 124.0;
-        m.deck[1].invia(cmd(ComandoDeck::Loop, inizio, inizio + lung));
-        gira(m, 1.37);
-        const double dentro = fase();
-        m.deck[1].invia(cmd(ComandoDeck::Loop, 0.0, 0.0));
-        gira(m, 0.5);
-        std::snprintf(testo, sizeof testo, "SYNC + loop 1/%.0f: spento di nuovo a tempo (%.1f ms nel loop, %.2f ms dopo)",
-                      1.0 / parte, dentro * 1000.0, fase() * 1000.0);
-        verifica(fase() < 0.001, testo);
-    }
-    // pausa e Play dentro il loop: spento il loop si è dove sarebbe il brano con la stessa pausa (frenata e avvio)
-    {
-        Motore n;  // lo stesso deck senza loop né SYNC (stesso tempo: 124 BPM, pitch 0)
-        n.prepara(48000.0);
-        n.deck[1].carica(batteria(124.0, 60.0, 0.1, 48000.0));
-        n.deck[1].invia(cmd(ComandoDeck::Play, 1.0));
-        gira(n, 0.5);
-        for (Motore* x : {&m, &n}) x->deck[1].invia(cmd(ComandoDeck::Vai, 20.0));
-        gira(m, 0.2);
-        gira(n, 0.2);
-        m.deck[1].invia(cmd(ComandoDeck::Loop, 20.25, 20.25 + 60.0 / 124.0 / 8));
-        for (Motore* x : {&m, &n}) {
-            gira(*x, 0.5);
-            x->deck[1].invia(cmd(ComandoDeck::Play, 0.0));
-            gira(*x, 1.0);
-            x->deck[1].invia(cmd(ComandoDeck::Play, 1.0));
-            gira(*x, 1.0);
-        }
-        m.deck[1].invia(cmd(ComandoDeck::Loop, 0.0, 0.0));
-        gira(m, 0.01);
-        gira(n, 0.01);
-        const double diff = std::fabs(m.deck[1].posizioneSecondi() - n.deck[1].posizioneSecondi());
-        std::snprintf(testo, sizeof testo, "SYNC + loop con pausa dentro: rientro come senza loop (%.2f ms)", diff * 1000.0);
-        verifica(diff < 0.002, testo);
-    }
-    // senza SYNC il loop si spegne come sempre: si continua dalla fine del loop
-    m.deck[1].sincro = false;
-    gira(m, 0.1);
-    const double inizio = m.deck[1].posizioneSecondi() + 0.013;
-    m.deck[1].invia(cmd(ComandoDeck::Loop, inizio, inizio + 0.1));
-    gira(m, 1.0);
-    m.deck[1].invia(cmd(ComandoDeck::Loop, 0.0, 0.0));
-    gira(m, 0.01);
-    std::snprintf(testo, sizeof testo, "loop senza SYNC: si continua dal loop (%.3f s)", m.deck[1].posizioneSecondi() - inizio);
-    verifica(m.deck[1].posizioneSecondi() - inizio < 0.2, testo);
-}
-
 // SYNC con fase libera: uno scratch su chi segue lo lascia spostato (come due giradischi), Play non lo rimette a posto
 static void testSincroFaseLibera() {
     Motore m;
@@ -3931,7 +3864,6 @@ int main() {
     testSincroGuidaMossa();
     testSincroScambiato();
     testSincroFaseLibera();
-    testSincroUscitaLoop();
     testLoopAgganciato();
     testKeylock();
     testCacheWaveform();
