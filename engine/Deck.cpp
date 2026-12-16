@@ -25,14 +25,77 @@ inline void leggi(const Traccia& t, double pos, float& l, float& r) {
     r = hermite(t.campione(k - 1, 1), t.campione(k, 1), t.campione(k + 1, 1), t.campione(k + 2, 1), fr);
 }
 
+// Lettura a banda limitata (sinc a 32 punti, finestra di Kaiser), fino alla velocità normale: a velocità lenta
+// l'Hermite lasciava le "immagini" degli acuti sopra il suono (charleston a 16 kHz trascinato a 0,05×: ronzio metallico
+// a −12 dB, misurato); così rallentando resta solo il suono che scende, scuro e pulito come un vinile vero.
+// Taglio a 0,44 della frequenza del brano (~19 kHz a 44,1 kHz), immagini sotto ~−60 dB.
+constexpr int kPuntiSinc = 32, kFasiSinc = 256;
+struct TabellaSinc {
+    float h[kFasiSinc + 1][kPuntiSinc];
+    TabellaSinc() {
+        const auto i0 = [](double x) {  // Bessel modificata di ordine 0 (serie)
+            double somma = 1.0, termine = 1.0;
+            for (int k = 1; k < 40; ++k) {
+                termine *= (x / (2.0 * k)) * (x / (2.0 * k));
+                somma += termine;
+            }
+            return somma;
+        };
+        const double fc = 0.44, beta = 6.5, meta = kPuntiSinc / 2;
+        for (int f = 0; f <= kFasiSinc; ++f) {
+            double somma = 0.0;
+            double v[kPuntiSinc];
+            for (int j = 0; j < kPuntiSinc; ++j) {
+                const double x = j - (meta - 1) - static_cast<double>(f) / kFasiSinc;
+                const double sinc = x == 0.0 ? 1.0 : std::sin(2.0 * M_PI * fc * x) / (2.0 * M_PI * fc * x);
+                const double w = std::fabs(x) >= meta ? 0.0 : i0(beta * std::sqrt(1.0 - (x / meta) * (x / meta))) / i0(beta);
+                v[j] = sinc * w;
+                somma += v[j];
+            }
+            for (int j = 0; j < kPuntiSinc; ++j) h[f][j] = static_cast<float>(v[j] / somma);  // guadagno 1
+        }
+    }
+};
+const TabellaSinc kSinc;  // costruita all'avvio, mai nel thread audio
+
+inline void leggiSinc(const Traccia& t, double pos, float& l, float& r) {
+    const double p = std::floor(pos);
+    const float fase = static_cast<float>(pos - p) * kFasiSinc;
+    const int f = std::min(static_cast<int>(fase), kFasiSinc - 1);
+    const float a = fase - static_cast<float>(f);
+    const float* h0 = kSinc.h[f];
+    const float* h1 = kSinc.h[f + 1];
+    const int64_t inizio = static_cast<int64_t>(p) - (kPuntiSinc / 2 - 1);
+    int64_t quanti = 0;
+    const int16_t* q = t.pezzo(inizio, quanti);
+    float sl = 0.0f, sr = 0.0f;
+    if (q != nullptr && quanti >= kPuntiSinc) {
+        for (int j = 0; j < kPuntiSinc; ++j) {
+            const float c = h0[j] + a * (h1[j] - h0[j]);
+            sl += c * static_cast<float>(q[2 * j]);
+            sr += c * static_cast<float>(q[2 * j + 1]);
+        }
+        l = sl * (1.0f / 32768.0f);
+        r = sr * (1.0f / 32768.0f);
+        return;
+    }
+    for (int j = 0; j < kPuntiSinc; ++j) {  // inizio/fine del brano o a cavallo di due blocchi
+        const float c = h0[j] + a * (h1[j] - h0[j]);
+        sl += c * t.campione(inizio + j, 0);
+        sr += c * t.campione(inizio + j, 1);
+    }
+    l = sl;
+    r = sr;
+}
+
 // Lettura con anti-aliasing: oltre la velocità normale ogni campione di uscita "scavalca" più campioni del brano,
 // e gli acuti si ripiegherebbero in fruscii metallici. Si fa la media dei punti scavalcati (filtro a finestra
-// larga quanto il passo), fino a 8 punti. A velocità normale o più lenta è una lettura semplice.
+// larga quanto il passo), fino a 8 punti. A velocità normale o più lenta: lettura a banda limitata (sopra).
 constexpr int kMaxPunti = 8;
 inline void leggiFiltrato(const Traccia& t, double pos, double passo, float& l, float& r) {
     const double ampiezza = std::fabs(passo);
     if (ampiezza <= 1.0) {
-        leggi(t, pos, l, r);
+        leggiSinc(t, pos, l, r);
         return;
     }
     const int n = std::min(kMaxPunti, static_cast<int>(std::ceil(ampiezza)));
@@ -151,6 +214,9 @@ void Deck::salta(double nuovaPos, bool perKeylock) {
     toccoAncora_ += delta;
     toccoBersaglio_ += delta;
     toccoUltimo_ += delta;
+    toccoGrezzo_ += delta;
+    toccoLento1_ += delta;
+    toccoLento2_ += delta;
 }
 
 void Deck::fermaSfumando(double dove) {
@@ -282,8 +348,9 @@ void Deck::applica(const ComandoDeck& c) {
             }
             tocco_ = true;
             scivola_ = false;
-            toccoAncora_ = toccoBersaglio_ = toccoUltimo_ = pos_;
-            toccoVelBersaglio_ = 0.0;
+            toccoAncora_ = toccoBersaglio_ = toccoUltimo_ = toccoGrezzo_ = toccoLento1_ = toccoLento2_ = pos_;
+            toccoVelBersaglio_ = toccoVelDito_ = toccoPicco_ = 0.0;
+            campioniDaGrezzo_ = 0.0;
             campioniDaUltimoTocco_ = 0.0;
             intervalloTocco_ = 0.0;
             break;
@@ -292,6 +359,17 @@ void Deck::applica(const ComandoDeck& c) {
                 // Il bersaglio va dall'ultima posizione raggiunta a quella nuova del dito nel tempo tipico tra due
                 // tocchi: movimento fluido, e quando il dito si ferma il disco si ferma lì (niente "sbandate").
                 const double nuovo = toccoAncora_ + c.a * sr;
+                {
+                    // velocità del dito su ~40 ms, contando anche i fotogrammi senza movimento (a dito lento lo schermo
+                    // dà un pixel ogni tanto): decide quanto lisciare
+                    const double dt = std::clamp(campioniDaGrezzo_, 1.0, 0.15 * srUscita_);
+                    const double a = 1.0 - std::exp(-dt / (0.04 * srUscita_));
+                    toccoVelDito_ += a * ((nuovo - toccoGrezzo_) / dt - toccoVelDito_);
+                    // il valore più alto degli ultimi ~0,5 s: nei cambi di verso dello scratch niente lisciatura
+                    toccoPicco_ = std::max(std::fabs(toccoVelDito_), toccoPicco_ * std::exp(-dt / (0.5 * srUscita_)));
+                    toccoGrezzo_ = nuovo;
+                    campioniDaGrezzo_ = 0.0;
+                }
                 const double tra = std::min(campioniDaUltimoTocco_, 0.03 * srUscita_);  // pause lunghe non contano
                 if (tra > 0.0) intervalloTocco_ = intervalloTocco_ > 0.0 ? 0.7 * intervalloTocco_ + 0.3 * tra : tra;
                 // 1,6 × l'intervallo: il bersaglio non arriva prima del tocco dopo (fermarsi e ripartire a ogni
@@ -399,7 +477,7 @@ void Deck::dvsPosizione(double secondi, bool assoluta, bool riacquisito, bool do
         finitoDvs_ = false;
     }
     // (al tempo dell'app il deck si stacca piano dal vinile: in assoluta conta solo dove si appoggia la puntina)
-    if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && !app && diff > 0.25 * sr))) {
+    if (assoluta && (nuovo || (riacquisito && (dopoSilenzio || !protezione)) || (!protezione && !app && !finitoDvs_ && diff > 0.25 * sr))) {
         if (diff > 0.02 * sr && (pos_ < static_cast<double>(traccia_->lunghezza()) || vinileVero < pos_)) salta(vinileVero);
         scartoDvs_ = vinileVero - vinile;  // si segue il vinile vero (anche se il salto non c'è stato)
     } else if (nuovo || (riacquisito && dopoSilenzio) || loop_ || salti_ != saltiDvs_ ||
@@ -518,6 +596,7 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
             }
         } else if (tocco_) {
             campioniDaUltimoTocco_ += 1.0;
+            campioniDaGrezzo_ += 1.0;
             if (toccoVelBersaglio_ != 0.0) {
                 toccoBersaglio_ += toccoVelBersaglio_;
                 // arrivato alla posizione del dito: si ferma lì
@@ -526,8 +605,21 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
                     toccoVelBersaglio_ = 0.0;
                 }
             }
+            // Dito lento: lo schermo dà la posizione a scatti di pixel col suo rumore (a 0,1× circa mezzo pixel per
+            // fotogramma) e il suono tremava del 15–50% (simulato). Sotto ~1,2× il bersaglio passa per due filtri che
+            // lisciano tanto più quanto il dito è lento (taglio 2 Hz da fermo, ~20 Hz a 1×, oltre 1,2× niente):
+            // tremolio ~7%; scratch veloci invariati; avanti-indietro lento (0,3×) ~40 ms di ritardo in più
+            const double lento = toccoPicco_ / base_;
+            if (lento > 1.2) {
+                toccoLento1_ = toccoLento2_ = toccoBersaglio_;
+            } else {
+                const double kLento = 1.0 - std::exp(-2.0 * M_PI * (2.0 + 15.0 * lento) / (1.0 - lento / 1.2) / srUscita_);
+                toccoLento1_ += kLento * (toccoBersaglio_ - toccoLento1_);
+                toccoLento2_ += kLento * (toccoLento1_ - toccoLento2_);
+            }
+            const double bersaglio = toccoLento2_;
             const double desiderata =
-                std::clamp((toccoBersaglio_ - pos_) / ritardoTocco_, -40.0 * base_, 40.0 * base_);
+                std::clamp((bersaglio - pos_) / ritardoTocco_, -40.0 * base_, 40.0 * base_);
             vel_ = desiderata + (vel_ - desiderata) * segui_;
         } else if (scivola_) {
             vel_ = velMotore + (vel_ - velMotore) * coeffFrizione;
@@ -625,7 +717,12 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         }
         if (pos_ >= fine) {
             pos_ = fine;
-            if (timecode && vel_ > 0.0 && !tocco_) finitoDvs_ = true;
+            if (timecode && vel_ > 0.0 && !tocco_) {
+                // DVS: torna a 0:00 e resta fermo col vinile che gira finché la puntina non viene rimessa giù (16/12)
+                inOmbra_ = ombraDvs_ = false;
+                salta(0.0);
+                finitoDvs_ = true;
+            }
             if (!tocco_ && !timecode) {
                 // brano finito suonando: torna all'inizio del brano (0:00) e resta fermo lì (scelta dell'utente 15/12)
                 const bool suonava = motore_ || vel_ > 0.0;

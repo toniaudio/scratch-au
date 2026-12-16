@@ -2776,7 +2776,7 @@ static void testTimecode() {
         o = leggiTc(tc, l, r);
         verifica(!tc.calibrato() && mediaTra(o.vel, 0.3, 1.0, sr) < 0.0f, "dvs: azzera toglie la calibrazione");
     }
-    {  // DVS, brano finito col vinile che gira: fermo alla fine; puntina alzata e rimessa giù → riparte dal CUE
+    {  // DVS, brano finito col vinile che gira: torna a 0:00 e resta fermo; puntina alzata e rimessa giù → riparte
         Motore m;
         m.prepara(sr);
         m.deck[0].carica(sinusoide(440.0, 3.0, 44100.0));
@@ -2799,8 +2799,8 @@ static void testTimecode() {
         spingi(4.0, 30000.0, 1.0);
         const double fine = m.deck[0].posizioneSecondi();
         spingi(0.5, 34000.0, -1.0);  // anche tornando indietro col vinile resta lì
-        verifica(vicino(fine, 3.0, 0.01) && vicino(m.deck[0].posizioneSecondi(), 3.0, 0.01),
-                 "dvs: brano finito, il deck resta fermo alla fine col vinile che gira");
+        verifica(vicino(fine, 0.0, 0.01) && vicino(m.deck[0].posizioneSecondi(), 0.0, 0.01),
+                 "dvs: brano finito, il deck torna a 0:00 e resta fermo col vinile che gira");
         spingi(0.5, 0.0, 0.0);       // puntina alzata
         spingi(1.0, 50000.0, 1.0);   // rimessa giù altrove
         verifica(vicino(m.deck[0].posizioneSecondi(), 1.0, 0.1),
@@ -3870,6 +3870,69 @@ static void testMovimentiLentiEVeloci() {
         }
         verifica(mn > 0.098 && mx < 0.102, "dito lento a tocchi regolari: la velocità non trema");
         if (!(mn > 0.098 && mx < 0.102)) std::printf("     %.4f…%.4f\n", mn, mx);
+    }
+    {  // dito a 0,1× come lo dà lo schermo: a scatti di un pixel (522 px per secondo di brano) col rumore del touch,
+       // tocchi irregolari e mandati solo quando il pixel cambia: prima la velocità andava da −0,04 a 0,23
+        Motore m;
+        m.prepara(sr);
+        m.deck[0].carica(sinusoide(1000.0, 10.0, sr));
+        std::vector<float> out(96);
+        m.deck[0].invia(cmd(ComandoDeck::ToccoInizio));
+        uint32_t x = 7;
+        const auto caso = [&x] { x = x * 1664525u + 1013904223u; return static_cast<double>(x >> 8) / 16777216.0 - 0.5; };
+        double t = 0.0, prossimo = 0.0, ultimo = 0.0, mn = 1e9, mx = -1e9;
+        while (t < 3.0) {
+            if (t >= prossimo) {
+                const double px = std::round(0.1 * t * 522.0 + 0.6 * caso());
+                if (px != ultimo) m.deck[0].invia(cmd(ComandoDeck::ToccoSposta, px / 522.0));
+                ultimo = px;
+                prossimo += 1.0 / 120.0 + 0.004 * caso();
+            }
+            m.render(out.data(), 48);
+            t += 0.001;
+            if (t > 1.0) {
+                mn = std::min(mn, static_cast<double>(m.deck[0].velocita()));
+                mx = std::max(mx, static_cast<double>(m.deck[0].velocita()));
+            }
+        }
+        verifica(mn > 0.075 && mx < 0.125, "dito lento a scatti di pixel: la velocità trema poco");
+        if (!(mn > 0.075 && mx < 0.125)) std::printf("     %.4f…%.4f\n", mn, mx);
+    }
+    {  // trascinato a 0,05×: un acuto (16 kHz) diventa 800 Hz e basta; l'Hermite lasciava un'"immagine" a 1405 Hz a −12 dB
+        Motore m;
+        m.prepara(sr);
+        auto* t = new Traccia();
+        t->sampleRate = 44100.0;
+        std::vector<int16_t> b(44100 * 10 * 2);
+        for (size_t i = 0; i < b.size() / 2; ++i)
+            b[2 * i] = b[2 * i + 1] = static_cast<int16_t>(std::lround(16000.0 * std::sin(2.0 * M_PI * 16000.0 * i / 44100.0)));
+        t->aggiungi(b.data(), static_cast<int64_t>(b.size() / 2), 2);
+        m.deck[0].carica(t);
+        std::vector<float> out(96), y;
+        m.deck[0].invia(cmd(ComandoDeck::ToccoInizio));
+        double tt = 0.0, prossimo = 0.0;
+        while (tt < 2.5) {
+            if (tt >= prossimo) {
+                m.deck[0].invia(cmd(ComandoDeck::ToccoSposta, 0.05 * tt));
+                prossimo += 1.0 / 120.0;
+            }
+            m.render(out.data(), 48);
+            tt += 0.001;
+            if (tt > 1.0) for (int i = 0; i < 48; ++i) y.push_back(out[static_cast<size_t>(2 * i)]);
+        }
+        const auto goertzel = [&y](double f) {
+            const double c = 2.0 * std::cos(2.0 * M_PI * f / 48000.0);
+            double s1 = 0.0, s2 = 0.0;
+            for (float v : y) {
+                const double x = v + c * s1 - s2;
+                s2 = s1;
+                s1 = x;
+            }
+            return std::sqrt(s1 * s1 + s2 * s2 - c * s1 * s2);
+        };
+        const double db = 20.0 * std::log10(goertzel(1405.0) / goertzel(800.0));
+        verifica(db < -50.0, "dito lento: niente immagini metalliche degli acuti");
+        if (db >= -50.0) std::printf("     immagine %.1f dB\n", db);
     }
     std::vector<float> l, r;
     auto rumore = [&](float quanto, float ronzio) {

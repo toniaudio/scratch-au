@@ -172,6 +172,11 @@ private:
     double toccoBersaglio_ = 0.0;      // dove deve andare il disco (posizione del dito, prevista tra un tocco e l'altro)
     double toccoUltimo_ = 0.0;         // ultima posizione del dito ricevuta davvero
     double toccoVelBersaglio_ = 0.0;
+    double toccoGrezzo_ = 0.0;         // ultima posizione del dito com'è arrivata
+    double campioniDaGrezzo_ = 0.0;
+    double toccoVelDito_ = 0.0;        // velocità del dito lisciata (~40 ms)
+    double toccoPicco_ = 0.0;          // la più alta degli ultimi ~0,5 s
+    double toccoLento1_ = 0.0, toccoLento2_ = 0.0;  // posizione del dito lisciata per il dito lento
     double campioniDaUltimoTocco_ = 0.0;
     double intervalloTocco_ = 0.0;
     bool loop_ = false;

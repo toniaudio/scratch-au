@@ -738,6 +738,21 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   tenuta che cala in ~75 ms (la lettura riparte dal verso giusto, puntina alzata = si ferma). Limiti: MK2 oltre ~9× non
   provato su segnale vero (filtri della scheda); nei primi 0,25 s dopo un movimento resta la soglia bassa.
   Tutto provato SOLO su segnali sintetici (strumenti nello scratchpad `lento/` e `cmp/`).
+- **Suono a velocità lenta, dito lento, fine brano in DVS** (16/12, l'utente: "i trascinamenti lenti fanno schifo, djay
+  sembra un vinile vero", anche col timecode; "a fine brano col DVS torni all'inizio e resti fermo"):
+  - Lettura a banda limitata (`leggiSinc`, Deck.cpp: sinc a 32 punti, Kaiser β 6,5, taglio 0,44, 256 fasi) al posto
+    dell'Hermite fino a 1×: l'Hermite lasciava le immagini degli acuti (16 kHz trascinato a 0,5× → −1,5 dB, a 0,05× → −12 dB:
+    suono metallico); ora −76…−85 dB. Costo +0,3% di un core (server). Oltre 1× resta la media dei punti di prima.
+  - Dito: lo schermo dà la posizione a scatti di pixel col rumore (a 0,1× ~½ pixel per fotogramma): velocità del dito
+    stimata (~40 ms, picco tenuto 0,5 s) e bersaglio in due passa-basso con taglio (2 + 15·v)/(1 − v/1,2) Hz, niente sopra
+    1,2×. Simulato (522 px/s, scatti di 1 px, rumore 0,3 px): tremolio a 0,1× 35% → 7%; scratch veloci invariati
+    (ritardo 19 ms come prima); avanti-indietro lento (0,3×) ~40 ms più in ritardo.
+  - DVS: finito il brano col vinile che gira il deck torna a 0:00 e resta fermo; puntina rimessa giù = riparte (relativa
+    da 0:00, assoluta dove dice il vinile).
+  - Registrazioni Serato dell'utente (scratchpad `tc2/1-4.wav`, NON nel repo; segnale debole: picco −30 dBFS, fondo −79):
+    fermo = 0 (niente movimenti col rumore); lenti 0,03–0,07× letti fluidi (±2–5% su 20 ms); scratch: la posizione
+    riletta dopo combacia con la velocità entro ~10 ms; backspin a −3,5× velocità giusta, i salti di ~2 s erano la
+    puntina che salta un solco (1 giro = 1,8 s; conteggio dei cicli del segnale). Strumenti: `strumenti/tcpos`, `tcvel`.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
