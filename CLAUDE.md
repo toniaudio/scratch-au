@@ -718,6 +718,20 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   coda ~−9…−12 dB sotto la traccia. Tutto bagnato: resta sempre 0,2 di traccia (`kSeccoMinRev`, se un altro effetto
   acceso non chiede meno). Ducking 0 da manopola 0,8. DAMP (MIDI) = ±1 ottava. Revisione: tetto che calava col RT60
   corto tagliando la coda ampia (ora sempre il più lungo). Lasciato: svuota del reverb ~1 MB in un blocco a 96 kHz.
+- **Scratch lento e spin veloce** (16/12, l'utente: "girando piano il disco sul display il suono trema; col timecode
+  click e crack; negli scratch aggressivi e nel backspin perde la posizione e a volte si ferma"):
+  - Dito: il bersaglio arrivava al punto del dito prima del tocco dopo e si fermava (vai-fermati-vai a 120 Hz: ±3%,
+    cali del 37% coi tocchi irregolari) → durata del bersaglio 1,6 × l'intervallo tra i tocchi (~4 ms di ritardo in più).
+  - Timecode lento: soglia "fermo" sempre quella bassa (niente più zona morta dopo 0,25 s di sosta: il deck restava fermo
+    ~1 s e poi ripartiva con un salto); il rumore lo ferma la **coerenza dell'angolo** (`cohRe_/cohIm_/cohMag_`, ~5 ms:
+    il disco che gira fa avanzare l'angolo sempre nello stesso verso), il ronzio di rete la **forma** (`z2*`, ~10 ms: una
+    riga, non un cerchio) e i passi di oltre ¼ di giro a disco lento (`salto`). Scratch a 0,15× col rumore: errore
+    60% → 21% (gli scatti al contrario ai cambi di verso).
+  - Spin veloce: oltre ~7× il Traktor MK2 supera mezzo giro di fase per campione a 48 kHz (leggeva al contrario: −8× →
+    deck fuori di 0,56 s per sempre). Ora il passo di fase si sceglie vicino a quello previsto dalla velocità (`previsto`)
+    e nei buchi del segnale a disco veloce si tiene la velocità (`omega1_`); letto fino a ~14× (test −12×), dopo il
+    backspin −8× il deck resta a ~36 ms. Serato già buono (portante 1 kHz). Il "si ferma" non riprodotto.
+  Tutto provato SOLO su segnali sintetici (strumenti nello scratchpad `lento/`).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

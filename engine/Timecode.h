@@ -123,6 +123,11 @@ private:
     int64_t contati_ = 0;
     float ampRif_ = 0.02f;
     float ampMedia_ = 0.0f, ampQuad_ = 0.0f, kAmp_ = 0.0f;
+    // coerenza dell'angolo (~5 ms): il disco che gira, anche piano, fa avanzare l'angolo sempre nello stesso verso;
+    // il solo rumore lo fa saltare a caso
+    float cohRe_ = 0.0f, cohIm_ = 0.0f, cohMag_ = 0.0f, pCoh_ = 0.0f, sCoh_ = 0.0f, kCoh_ = 0.0f;
+    // forma (~10 ms): il disco gira in cerchio, il ronzio uguale sui due canali va avanti e indietro su una riga
+    float z2Re_ = 0.0f, z2Im_ = 0.0f, z2Mag_ = 0.0f, kForma_ = 0.0f;
     float qualita_ = 0.0f;
     // bit e posizione
     Incrocio prim_, sec_;

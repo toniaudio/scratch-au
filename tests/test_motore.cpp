@@ -3846,6 +3846,75 @@ static void testCampionatoreEdit() {
     c.raccogliTracceVecchie();
 }
 
+// Dito lento che non trema; timecode lento, col rumore e col ronzio; spin veloce del Traktor MK2
+static void testMovimentiLentiEVeloci() {
+    const double sr = 48000.0;
+    {  // dito a 0,1× con un tocco ogni 8,3 ms: la velocità resta ferma (prima ±3%, cali del 37% coi tocchi irregolari)
+        Motore m;
+        m.prepara(sr);
+        m.deck[0].carica(sinusoide(1000.0, 10.0, sr));
+        std::vector<float> out(96);
+        m.deck[0].invia(cmd(ComandoDeck::ToccoInizio));
+        double t = 0.0, prossimo = 0.0, mn = 1e9, mx = -1e9;
+        while (t < 2.0) {
+            if (t >= prossimo) {
+                m.deck[0].invia(cmd(ComandoDeck::ToccoSposta, 0.1 * t));
+                prossimo += 1.0 / 120.0;
+            }
+            m.render(out.data(), 48);
+            t += 0.001;
+            if (t > 0.5) {
+                mn = std::min(mn, static_cast<double>(m.deck[0].velocita()));
+                mx = std::max(mx, static_cast<double>(m.deck[0].velocita()));
+            }
+        }
+        verifica(mn > 0.098 && mx < 0.102, "dito lento a tocchi regolari: la velocità non trema");
+        if (!(mn > 0.098 && mx < 0.102)) std::printf("     %.4f…%.4f\n", mn, mx);
+    }
+    std::vector<float> l, r;
+    auto rumore = [&](float quanto, float ronzio) {
+        uint32_t x = 12345;
+        for (size_t i = 0; i < l.size(); ++i) {
+            const auto caso = [&x] { x = x * 1664525u + 1013904223u; return static_cast<float>(x >> 8) / 16777216.0f - 0.5f; };
+            const float h = ronzio * static_cast<float>(std::sin(2.0 * M_PI * 50.0 * static_cast<double>(i) / sr));
+            l[i] += quanto * caso() + h;
+            r[i] += quanto * caso() + h;
+        }
+    };
+    {  // Serato: fermo 1 s, poi trascinato a 0,1× (segnale ∝ velocità, col rumore): si legge (prima il deck restava
+       // fermo quasi 1 s); fermo col ronzio di rete e il rumore: niente movimento
+        const FormatoTimecode& f = formatoTimecode(kSerato);
+        timecodeSintetico(f, sr, 4.0, 5000.0, [](double t) { return t < 1.0 ? 1.0 : t < 2.0 ? 0.0 : 0.1; }, l, r, 1.0, 0.3f,
+                          0.9f, true);
+        rumore(0.01f, 0.01f);
+        Timecode tc;
+        tc.prepara(sr);
+        tc.impostaTipo(kSerato);
+        const LetturaTc o = leggiTc(tc, l, r, 96);
+        const float fermo = scartoMassimo(o.vel, 1.1, 2.0, sr, 0.0f);
+        const float lento = mediaTra(o.vel, 2.2, 4.0, sr);
+        verifica(fermo < 0.001f, "dvs: disco fermo col ronzio e il rumore: non si muove");
+        verifica(std::fabs(lento - 0.1f) < 0.01f, "dvs: trascinamento lento dopo una sosta: si legge");
+        if (fermo >= 0.001f || std::fabs(lento - 0.1f) >= 0.01f) std::printf("     fermo %.4f lento %.4f\n", fermo, lento);
+    }
+    {  // Traktor MK2: backspin a −12× (oltre mezzo giro di fase per campione a 48 kHz): niente lettura al contrario
+        const FormatoTimecode& f = formatoTimecode(kTraktorMk2);
+        auto vel = [](double t) { return t < 1.0 ? 1.0 : t < 1.06 ? 1.0 - 13.0 * (t - 1.0) / 0.06 : -12.0 * (1.0 - (t - 1.06) / 1.2); };
+        timecodeSintetico(f, sr, 2.0, f.risoluzione * 20.0, vel, l, r, 1.0, 0.05f, 0.95f, true);
+        rumore(0.004f, 0.0f);
+        Timecode tc;
+        tc.prepara(sr);
+        tc.impostaTipo(kTraktorMk2);
+        const LetturaTc o = leggiTc(tc, l, r, 96);
+        double errore = 0.0;
+        for (size_t i = static_cast<size_t>(1.1 * sr); i < static_cast<size_t>(1.9 * sr); ++i)
+            errore += std::fabs(o.vel[i] - vel(static_cast<double>(i) / sr));
+        errore /= 0.8 * sr;
+        verifica(errore < 0.3, "dvs Traktor MK2: backspin a −12× letto (scarto medio < 0,3)");
+        if (errore >= 0.3) std::printf("     scarto medio %.2f\n", errore);
+    }
+}
+
 int main() {
     testAnticipo();
     testDescrittoriUsb();
@@ -3870,6 +3939,7 @@ int main() {
     testRegistrazione();
     testEffetti();
     testTimecode();
+    testMovimentiLentiEVeloci();
     testTempoDelVinile();
     testSlipEKeylockDvs();
     testDvsTempoESlip();

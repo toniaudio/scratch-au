@@ -294,7 +294,9 @@ void Deck::applica(const ComandoDeck& c) {
                 const double nuovo = toccoAncora_ + c.a * sr;
                 const double tra = std::min(campioniDaUltimoTocco_, 0.03 * srUscita_);  // pause lunghe non contano
                 if (tra > 0.0) intervalloTocco_ = intervalloTocco_ > 0.0 ? 0.7 * intervalloTocco_ + 0.3 * tra : tra;
-                const double durata = intervalloTocco_ > 0.0 ? intervalloTocco_ : 0.008 * srUscita_;
+                // 1,6 × l'intervallo: il bersaglio non arriva prima del tocco dopo (fermarsi e ripartire a ogni
+                // tocco faceva tremare il suono, misurato ±7%); ~4 ms di ritardo in più
+                const double durata = 1.6 * (intervalloTocco_ > 0.0 ? intervalloTocco_ : 0.008 * srUscita_);
                 toccoUltimo_ = nuovo;
                 toccoVelBersaglio_ = std::clamp((nuovo - toccoBersaglio_) / durata, -40.0 * base_, 40.0 * base_);
                 campioniDaUltimoTocco_ = 0.0;

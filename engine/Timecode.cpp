@@ -120,6 +120,8 @@ void Timecode::prepara(double sampleRate) {
     kDc_ = std::exp(-kDuePi * 5.0f / sr);
     kOmega_ = 1.0f - std::exp(-1.0f / (0.0015f * sr));
     kAmp_ = 1.0f - std::exp(-1.0f / (0.03f * sr));
+    kCoh_ = 1.0f - std::exp(-1.0f / (0.005f * sr));
+    kForma_ = 1.0f - std::exp(-1.0f / (0.01f * sr));
     kE_ = 1.0f - std::exp(-1.0f / (sr * 0.05f / 2500.0f));  // come Mixxx: 1/20 del ciclo della portante MK2
     kQuad_ = 1.0f - std::exp(-1.0f / (0.02f * sr));
     impostaTipo(tipo_.load());
@@ -159,6 +161,8 @@ void Timecode::azzeraStato() {
     contati_ = 0;
     ampRif_ = 0.02f;
     ampMedia_ = ampQuad_ = 0.0f;
+    cohRe_ = cohIm_ = cohMag_ = pCoh_ = sCoh_ = 0.0f;
+    z2Re_ = z2Im_ = z2Mag_ = 0.0f;
     qualita_ = 0.0f;
     prim_ = sec_ = Incrocio{};
     for (Lettore& x : lettori_) x = Lettore{};
@@ -264,21 +268,45 @@ void Timecode::processa(const float* l, const float* r, int n, float* velocita) 
         // --- velocità: di quanto è girato l'angolo del segnale da un campione all'altro
         const float amp = std::sqrt(p * p + s * s);
         const float fase = std::atan2(s, p);
-        float d = saltaFase_ ? 0.0f : avvolgi(fase - fasePrima_);  // dopo un cambio di tipo niente salto di fase
+        // Spin veloce (MK2 oltre ~7×: più di mezzo giro di fase per campione) il salto di fase è ambiguo: si sceglie
+        // quello più vicino al passo previsto dalla velocità di adesso (le velocità cambiano poco da un campione all'altro)
+        const float previsto = std::fabs(omega1_) > 1.0f ? omega1_ : 0.0f;
+        float d = saltaFase_ ? 0.0f : previsto + avvolgi(fase - fasePrima_ - previsto);  // cambio di tipo: niente salto
         saltaFase_ = false;
         fasePrima_ = fase;
         // L'ampiezza segue la velocità (la puntina dà più segnale se il disco gira più in fretta): sotto la soglia
         // l'angolo è solo rumore e il disco si tiene fermo. Va bassa (≤ 6,5% del segnale normale): ogni movimento
-        // lento buttato via (i cambi di verso dello scratch) sposterebbe il brano rispetto al vinile.
-        // La soglia bassa vale solo entro 0,25 s da un movimento vero (i cambi di verso dello scratch): col disco
-        // fermo da più tempo serve quella alta, altrimenti il rumore di fondo farebbe muovere il deck.
-        // shortcut: un trascinamento lentissimo (sotto ~1/6 di velocità) che dura più di 0,25 s si perde ancora.
+        // lento buttato via (i cambi di verso dello scratch, i trascinamenti lenti) sposterebbe il brano dal vinile.
+        // Il rumore sopra la soglia lo ferma la coerenza dell'angolo (~5 ms): il disco che gira, anche lentissimo, fa
+        // avanzare l'angolo sempre nello stesso verso; il rumore lo fa saltare a caso (scatti di velocità, anche al
+        // contrario: i crack ai cambi di verso). A disco lento un passo di oltre ¼ di giro è un salto (ronzio di rete
+        // uguale sui due canali: l'angolo si ribalta a ogni passaggio per lo zero; e lo si riconosce anche
+        // dalla forma: una riga, non un cerchio).
         const float sogliaAlta = ampRif_ * (0.03f + 0.3f * sens);
-        const bool appenaMosso = silenzio_ < static_cast<int64_t>(0.25 * sr_);
         // MK2: la derivata cresce col quadrato della velocità; riportata a "come la velocità" per le soglie
         const float ampV = mk2 ? std::sqrt(amp * ampRif_) : amp;
-        const bool fermo = ampV < (appenaMosso ? ampRif_ * (0.005f + 0.06f * sens) : sogliaAlta);
-        if (fermo) d = 0.0f;
+        cohRe_ += kCoh_ * ((p * pCoh_ + s * sCoh_) - cohRe_);
+        cohIm_ += kCoh_ * ((s * pCoh_ - p * sCoh_) - cohIm_);
+        cohMag_ += kCoh_ * (amp * std::sqrt(pCoh_ * pCoh_ + sCoh_ * sCoh_) - cohMag_);
+        pCoh_ = p;
+        sCoh_ = s;
+        const bool coerente = std::sqrt(cohRe_ * cohRe_ + cohIm_ * cohIm_) > 0.85f * cohMag_;
+        // passo medio dell'angolo dalla coerenza (non dalla velocità filtrata: se quella si perde, nessun blocco)
+        const bool lento = std::fabs(std::atan2(cohIm_, cohRe_)) < 0.5f;
+        const bool salto = lento && std::fabs(d) > 1.57f;
+        z2Re_ += kForma_ * ((p * p - s * s) - z2Re_);
+        z2Im_ += kForma_ * (2.0f * p * s - z2Im_);
+        z2Mag_ += kForma_ * (p * p + s * s - z2Mag_);
+        // (solo a disco lento: vicino a mezzo giro per campione, spin veloce MK2, anche il cerchio sembra una riga)
+        const bool riga = lento && std::sqrt(z2Re_ * z2Re_ + z2Im_ * z2Im_) > 0.75f * z2Mag_;
+        // Disco veloce: un buco del segnale (MK2 vicino al limite dei 48 kHz, puntina che saltella) non lo ferma: si
+        // tiene la velocità di adesso finché il segnale torna pulito
+        const bool fermo = ampV < ampRif_ * (0.005f + 0.06f * sens) || (lento && (!coerente || salto || riga));
+        if (fermo) {
+            d = 0.0f;
+        } else if (!coerente) {
+            d = omega1_;
+        }
         // puntina alzata o disco fermo (anche per il "dopo silenzio" della modalità assoluta): soglia alta
         if (ampV < sogliaAlta) {
             ++silenzio_;
