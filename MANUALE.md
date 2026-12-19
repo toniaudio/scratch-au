@@ -1,0 +1,311 @@
+# DVS — Manuale d'uso
+
+DVS è un'app DJ per telefono Android (pensata per il Pixel, **in orizzontale**): due deck che suonano i tuoi file
+(mp3, wav, m4a, flac…), scratch col dito, mixer, crossfader, SYNC, hot cue, loop, effetti, campionatore, controller
+MIDI e vinili timecode (Serato e Traktor MK2).
+
+Non c'è streaming (Spotify ecc.): suona solo i file che hai nel telefono o su una chiavetta USB.
+
+> **Nota onesta.** Alcune parti (controller MIDI, vinili timecode, schede audio USB) sono state provate con segnali
+> di prova e con le tue registrazioni, non con ogni apparecchio esistente. Dove una cosa è da verificare lo dico.
+
+---
+
+## 1. Installare e aggiornare
+
+1. Dal telefono apri il link: https://github.com/toniaudio/scratch-au/releases/download/ultima/DVS.apk
+2. Scarica il file `DVS.apk` e aprilo. Android ti chiede il permesso di installare app da questa fonte: consentilo.
+3. Gli **aggiornamenti si installano sopra** la versione che hai (la firma è sempre la stessa): non perdi brani
+   caricati né impostazioni.
+4. Alla prima apertura l'app chiede il permesso di leggere la **musica**. Senza, la libreria resta vuota.
+   Se il DVS usa un ingresso audio, chiede anche il permesso del microfono/ingresso audio.
+
+---
+
+## 2. La schermata
+
+**Barra in alto:** pulsante libreria a sinistra (A) e a destra (B), titolo, artista, BPM e tempo che manca.
+Al centro c'è il nome **DVS**: **toccandolo si aprono le Opzioni**.
+
+**Sotto la barra:** le due waveform (deck A sopra, deck B sotto) con la puntina fissa al centro.
+
+**Sotto le waveform**, sul **telefono** c'è una vista alla volta, che scegli con i tasti di vista:
+
+| Vista | Cosa c'è |
+|---|---|
+| **DECK** | i due dischi, CUE / Play / SYNC, pad hot cue e loop; al centro filtri, volumi, crossfader |
+| **MIXER** | gain, EQ (HI/MID/LOW), filtri, volumi, master, cuffie, REC |
+| **PAD** | hot cue e loop in grande |
+| **FX** | i 4 effetti con i trackpad |
+| **SAMPLER** | il campionatore a 8 pad |
+
+Su un **tablet** il layout è tutto insieme, con le schede MIXER / FX / SAMPLER al centro.
+
+**Colori:** il resto è grigio. Il colore c'è solo nelle waveform e al centro dei dischi: **deck A rosso, deck B blu**.
+
+---
+
+## 3. Caricare un brano
+
+1. Tocca il pulsante **libreria** in alto (A a sinistra, B a destra): si apre la stessa finestra per entrambi.
+2. Cerca per nome oppure usa le schede **Tutti · Cartelle · Playlist · Recenti**. Vedi anche BPM e durata.
+3. Ogni brano ha i tasti **A** e **B**: toccane uno per caricarlo in quel deck. Il tasto è acceso se il brano è già lì.
+   La finestra si chiude da sola.
+
+**Chiavetta USB o scheda SD:** nella scheda *Cartelle* compare una riga per ogni archivio; ci entri e navighi per
+cartelle (◂ = torna su). *(Da provare sul tuo telefono con la chiavetta.)*
+
+Al caricamento il brano **suona già dopo il primo secondo**, mentre il resto si decodifica. La waveform cresce man
+mano; BPM e griglia arrivano a fine analisi (la prima volta per ogni brano; le volte dopo sono subito pronti).
+
+**Auto cue:** a brano caricato e deck fermo, il CUE e la puntina vanno sulla prima battuta del brano.
+
+---
+
+## 4. Il deck
+
+### Disco (scratch)
+Il disco risponde al dito: **trascinalo per fare scratch** (avanti, indietro, piano, veloce). Se lo tieni fermo con
+il dito il brano si ferma, se lo lasci riparte.
+
+- **Dito lento:** il suono è a banda limitata, quindi anche i trascinamenti lentissimi suonano puliti.
+- **SLIP** (tasto sotto KEY): durante lo scratch il brano continua a scorrere "nell'ombra"; lasciato il disco si
+  torna dov'è arrivato. Sulla waveform vedi una **linea verde** dove sarebbe il brano.
+
+### CUE, Play, SYNC
+| Tasto | Cosa fa |
+|---|---|
+| **Play** | avvia / ferma. Lampeggia mentre ascolti un punto tenendo premuto CUE o un hot cue, fisso in play |
+| **CUE** | **In play:** torna al cue e si ferma. **Da fermo:** mette un nuovo cue lì. **Tenuto:** ascolti finché premi (lasciato torna al cue). Se intanto premi Play, continua a suonare |
+| **SYNC** | vedi sotto |
+
+La luce CUE è fissa quando sei fermo sul cue, lampeggia quando sei fermo altrove, spenta in play.
+
+**Niente click:** quando parti dal silenzio il suono sale in 1 ms; quando lasci il tasto sfuma in 8 ms.
+
+### SYNC
+- **Primo tocco:** il deck si aggancia al tempo dell'altro deck (la "guida") e si allinea alle sue battute.
+- **Tocco con SYNC già acceso:** riallinea la fase (le battute) con un salto.
+- **Tenuto premuto:** spegne SYNC.
+- Dopo il SYNC il tempo segue sempre la guida; **la fase non viene corretta in continuo**. Se due brani cambiano
+  tempo e piano piano scivolano, tocca SYNC.
+- Il BPM in alto mostra quello del brano; il deck in SYNC mostra quello della guida.
+
+### Pitch (tempo)
+Fader verticale con il valore. L'escursione (±8 / ±16 / ±50%) si sceglie solo nelle **Opzioni › Generale**.
+**Doppio tocco** sul fader = torna al centro. Il fader mostra il pitch che hai impostato, non le piccole
+correzioni che fa il motore.
+
+### Tasti vicino al disco
+- **KEY (keylock):** mantiene il tono quando cambi il pitch. Spento = grigio, acceso = verde.
+- **SLIP:** vedi sopra.
+- **Q (quantize):** gli hot cue nuovi si piazzano sulla battuta più vicina e, in play, i salti tengono la fase.
+
+### DVS
+Tasto **DVS** accanto al pitch: il deck segue il vinile timecode. Vedi la sezione 11.
+
+---
+
+## 5. Waveform
+
+- Puntina fissa al centro, griglia delle battute, bandierine degli hot cue, riga bianca col triangolino per il CUE.
+- Sotto c'è la **panoramica dell'intero brano**.
+- **Tocco:** salta in quel punto. **Trascina:** il brano segue il dito.
+  **In play** il dito va **tenuto 2 secondi** prima del salto (c'è un segno e una barretta che si riempie): serve
+  a non saltare per sbaglio.
+- **Pinch (due dita):** zoom.
+- Il **loop** attivo è velato di verde con i bordi.
+- La waveform non fa scratch: lo scratch si fa solo sul disco.
+- I due deck a tempo hanno battiti larghi uguali: waveform e griglia si "stirano" col pitch.
+
+---
+
+## 6. Hot cue, loop, griglia
+
+### Hot cue (3, colori giallo / verde / viola)
+- **Pad vuoto, tocco:** salva il punto.
+- **Tocco su pad pieno:** salta lì (in play continua a suonare).
+- **Da fermo, tenuto:** ascolti finché tieni premuto, lasciato torna al punto e si ferma. Se premi Play intanto, continua.
+- **Cancellare:** in play, tenere premuto a lungo; oppure con SHIFT da MIDI. A deck fermo, tenere premuto
+  è "ascolto", quindi lì non si cancella.
+
+### Loop
+Selettore **◀ [ N ] ▶**: le frecce dimezzano o raddoppiano la lunghezza da **1/32 a 32 battute**; il tasto centrale
+**accende/spegne** il loop partendo dalla battuta più vicina. Cambiando N a loop acceso, il loop si accorcia o
+allunga subito. L'inizio e la fine si agganciano al colpo vero (kick/snare). Spegnendo il loop il brano
+**continua da lì**.
+
+### Griglia a mano (scheda GRIGLIA nei pad del deck)
+- **◀ ▶** spostano la griglia di 5 ms.
+- **QUI** = la battuta più vicina va sulla puntina e diventa la "1". Tenuto = torna alla griglia dell'analisi.
+- **÷2 ×2** correggono un BPM trovato a metà o a doppio.
+- Si salva per brano e viene riusata alle volte dopo.
+
+---
+
+## 7. Mixer
+
+Per ogni canale (dal centro verso l'esterno):
+
+- **GAIN:** manopola piccola.
+- **EQ HI / MID / LOW:** centro = nessun cambio, a destra fino a +6 dB, a sinistra scende fino a −26 dB e **negli
+  ultimi 10% della corsa l'intera banda si taglia (kill)**.
+- **FILTRO:** manopola grande con arco. **A sinistra passa-basso (LP), a destra passa-alto (HP), al centro è spento.**
+  Il filtro è "anticipato": già verso ore 2 e ore 10 senti ciò che prima sentivi a ore 3 e ore 9, con una risonanza
+  ben udibile. Il volume è compensato così non "si svuota". Gli estremi sono LP 120 Hz e HP 5 kHz.
+- **Volumi:** al centro, ai lati del MASTER. **Doppio tocco** = torna a 0 dB.
+- **MASTER:** manopola con i due meter. Sotto i meter c'è la scritta **LIM**: diventa **rossa** quando il limiter
+  di sicurezza sta abbassando il volume = stai andando troppo forte; abbassa GAIN o MASTER.
+- **Cuffie:** tasto cuffia per canale, manopola **CUE/MASTER** e **volume cuffie** (vedi sezione 10).
+- **REC:** registra il mix in un file **WAV** nella cartella *Musica/DVS*. Tocchi per avviare, tocchi per fermare.
+
+### Crossfader
+Corto, con le lettere A/B ai lati. La curva di base è a **taglio netto**: il canale è muto solo col crossfader
+tutto dall'altra parte. **Toccando il simbolo** sotto cambia curva (taglio ⊓, lineare ×, morbida). **Doppio tocco**
+sul cursore = torna al centro. "Inverti" (hamster) è nelle Opzioni.
+
+---
+
+## 8. Effetti (FX)
+
+Un unico pannello per i due deck. Ci sono **4 effetti**, ognuno con il suo **trackpad**: sopra il nome (pieno =
+sta suonando); toccando il nome vedi i suoi valori in basso.
+
+Ogni effetto ha i tasti **A** e **B** (uno per deck, anche insieme):
+- **tocco** = acceso/spento (le code continuano a svanire da sole);
+- **tenuto** = suona finché tieni premuto.
+
+Sul trackpad muovi i **2 knob** dell'effetto (valgono per entrambi i deck): **X = knob 1, Y = knob 2**.
+
+| Effetto | Knob 1 (X) | Knob 2 (Y) |
+|---|---|---|
+| **BEAT ECHO** | DRY/WET | TEMPO a scatti: 1/8 · 3/16 · 1/4 · 1/2 · 1/1 battito |
+| **TAPE ECHO** | QUANTITÀ (livello e ripetizioni insieme) | TEMPO libero 10…1000 ms, con effetto "nastro" (ripetizioni più scure) |
+| **REVERB** | DRY/WET | STANZA da piccola a ampia (cambia anche la coda) |
+| **SLIP ROLL** | DRY/WET | TONO ±12 semitoni (al centro normale) |
+
+**SLIP ROLL:** finché lo tieni ripete un pezzetto del brano, a tempo. Quando lo lasci, in ~10 ms **torna il brano
+dal punto dove sarebbe arrivato** (il deck continua a scorrere sotto). Sotto il trackpad c'è la barra
+**LUNGHEZZA** (1/32 … 1/1 battito).
+
+**Dry/wet:** a metà manopola l'effetto è circa a metà; in fondo l'effetto è al massimo e **la traccia resta sempre
+piena sotto** (non senti mai solo l'effetto). Le code (eco, riverbero) dopo il fader svaniscono da sole.
+
+---
+
+## 9. Campionatore e One Deck
+
+Il **campionatore** ha **8 pad**. Pad vuoto: ti si apre la stessa libreria, tocca un brano per assegnarlo.
+Ogni pad ha un modo: **UNA VOLTA · LOOP · TIENI**. Con **MODIFICA** cambi suono/modo o togli il suono.
+
+- **EDIT:** mostra la forma d'onda con le maniglie **INIZIO** e **FINE** (trascina o tocca, la più vicina si
+  muove), − / + di 10 ms, ▶ tenuto per ascoltare, TUTTO, FATTO. Il tasto **GRIGLIA** fa agganciare le maniglie
+  alle battute del suono. Il file originale non viene toccato.
+- **A TEMPO** (per pad): il pad aspetta la prossima battuta di un deck e suona alla velocità del brano che gira
+  (il tono cambia come col pitch). Serve il BPM del suono.
+- **Volume:** manopola VOL nel pannello.
+- **STOP** ferma tutti i pad.
+
+**One Deck** (Opzioni › Generale): c'è solo il deck A e il campionatore prende il posto del deck B.
+
+---
+
+## 10. Cuffie e uscite audio
+
+### Pre-ascolto in cuffia
+Serve una **scheda audio USB con almeno 4 uscite** (1-2 = master, 3-4 = cuffie). Si attiva in
+**Opzioni › Audio**. Poi usi i tasti cuffia del mixer, la manopola **CUE/MASTER** (solo pre-ascolto … solo master)
+e il volume cuffie.
+
+### Mixer esterno
+Sempre in Opzioni › Audio: **MIXER interno / esterno**. Con il mixer esterno (scheda a 4 uscite) il deck A esce
+su 1-2 e il deck B su 3-4; **la parte mixer dell'app sparisce** (restano FX e meter), il gain lo fai sul tuo mixer
+e **REC è bloccato**. Se hai più schede a 4 uscite compare la riga **Scheda** per sceglierla.
+
+### Collegamento ANDROID / DIRETTO
+Opzioni › Audio. Se il telefono non mostra gli ingressi della tua scheda USB, scegli **DIRETTO**: l'app parla da
+sola con la scheda (chiede un permesso USB). Con la Flow 8 funziona. Il MIDI della scheda non è disponibile mentre
+il collegamento diretto è attivo.
+
+### Diagnostica
+In Opzioni › Audio c'è la **Diagnostica** (ritardo, interruzioni, carico, eventi audio) e il tasto **COPIA** per
+incollare il testo in chat se qualcosa non va.
+
+---
+
+## 11. DVS — vinili timecode
+
+Per suonare i brani con un giradischi e un vinile **Serato** o **Traktor MK2** serve una scheda audio con ingresso.
+
+1. **Opzioni › DVS.** Scegli la **scheda** e gli **ingressi** (coppie 1–2, 3–4…). Si possono usare **due
+   giradischi**: *Giradischi 1 · deck A* e *Giradischi 2 · deck B*.
+2. **Timecode:** Serato o Traktor (per ogni giradischi). Le varianti (Serato lato A/B, MK2) le riconosce da sola.
+   **Giri:** 33⅓ o 45.
+3. Controlla lo **scope**: un anello **verde** = segnale buono. Usa **Calibra** con puntina appoggiata e disco che
+   gira; **Azzera** cancella la taratura.
+4. Tocca **DVS** sul deck per accenderlo.
+5. Modalità: **assoluta** (il brano va dove dice il vinile; salta quando appoggi la puntina) o **relativa** (parte da
+   dove è). **Protezione salto puntina** evita salti improvvisi.
+6. **Tempo App / Vinile:** *App* (di base) = la velocità è quella del vinile × il tempo scelto nell'app (pitch o
+   SYNC), e lo SLIP funziona anche col DVS. *Vinile* = vale il tempo del giradischi.
+7. **Punto 0:** metti la puntina all'inizio del disco e premi: quella posizione diventa l'inizio del brano.
+8. **Registra segnale 10 s:** salva in *Musica/DVS* il segnale grezzo, utile per capire un problema.
+
+**Fine brano:** il deck torna a 0:00 e resta fermo; alzi e riabbassi la puntina e riparte (in relativa da 0:00, in
+assoluta dove dice il vinile).
+
+---
+
+## 12. Controller MIDI
+
+Collega il controller via USB (anche con un hub). Opzioni › **MIDI**:
+
+- **CONTROLLER:** i controller collegati (pallino verde) o con assegnazioni salvate. Ne puoi usare **più insieme**.
+- **LEARN:** scegli un comando, poi muovi il controllo sul controller. Sulla schermata principale puoi anche usare
+  la **modalità LEARN** (barra verde in alto, comandi bordati di verde): tocchi un comando sullo schermo e muovi il
+  controllo.
+- **Configurazione completa:** una procedura guidata, un controllo alla volta (si salta quello che manca).
+- **Assegnazioni:** schede **DECK A · DECK B · COMUNI**. Un pallino verde = comando già assegnato. Il riquadro in
+  alto mostra il comando scelto, i controlli assegnati (✕ per toglierli) e il tasto **ASSEGNA**.
+- **Mappature:** salvi, carichi, esporti (file .txt) e importi mappature. Le azioni più delicate (⚙) chiedono conferma.
+- **Tipo di controllo:** l'app capisce da sola se è un tasto, una manopola/fader o un encoder.
+- **LED:** i controller con le luci ricevono lo stato (play, cue, sync, key, hot cue, loop, FX…).
+- **SHIFT** per la seconda funzione di un comando, dove assegnato.
+
+*(Da verificare col tuo controller: convenzione dei LED e passi degli encoder.)*
+
+---
+
+## 13. Opzioni
+
+Si aprono **toccando DVS in alto al centro**. Schede:
+- **Generale:** frizione slipmat, avvio, frenata, sensibilità del piatto, escursione pitch ±8/16/50, curva e
+  inverti crossfader, One Deck.
+- **Audio:** scheda e uscite, pre-ascolto, mixer interno/esterno, collegamento Android/diretto, diagnostica.
+- **MIDI** e **DVS:** vedi sopra.
+
+---
+
+## 14. Se qualcosa non va
+
+| Problema | Cosa provare |
+|---|---|
+| Nessun brano nella libreria | Controlla il permesso della musica nelle impostazioni del telefono |
+| LIM sempre rosso | Abbassa GAIN o MASTER |
+| Clic o suono "rotto" | Opzioni › Audio › Diagnostica: guarda le interruzioni e usa COPIA per mandarmi il testo |
+| La scheda USB non ha ingressi | Prova Collegamento **DIRETTO** |
+| DVS si spegne da solo | Tocca di nuovo DVS: l'app ti scrive il motivo; con la scheda che si scollega, prova DIRETTO |
+| Scope arancione/rosso | Premi Calibra; controlla cavi e livello d'ingresso |
+| SYNC scivola dopo un po' | Tocca SYNC per riallineare |
+| L'app si è chiusa | Alla riapertura mostra un messaggio; in Diagnostica c'è il registro degli arresti |
+
+---
+
+## 15. Cose da sapere
+
+- Il telefono tiene lo **schermo sempre acceso** mentre usi l'app.
+- Con il DVS e lo schermo spento Android silenzia l'ingresso: tieni lo schermo acceso.
+- La prima analisi di un brano richiede un po' di tempo; poi i dati restano salvati.
+- Griglie corrette a mano, hot cue, suoni del campionatore e assegnazioni MIDI sono **salvati** e tornano
+  all'apertura successiva.
+- Chiudendo l'app si fermano deck, campionatore e effetti; riaprendo ritrovi i brani caricati.
