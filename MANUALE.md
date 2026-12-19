@@ -212,7 +212,7 @@ Sul trackpad muovi i **2 knob** dell'effetto (valgono per entrambi i deck): **X 
 | Effetto | Knob 1 (X) | Knob 2 (Y) |
 |---|---|---|
 | **BEAT ECHO** | DRY/WET | TEMPO a scatti: 1/8 · 3/16 · 1/4 · 1/2 · 1/1 battito |
-| **TAPE ECHO** | QUANTITÀ (livello e ripetizioni insieme) | TEMPO libero 10…1000 ms, con effetto "nastro" (ripetizioni più scure) |
+| **TAPE ECHO** | DRY/WET (regola insieme livello e ripetizioni) | TEMPO libero 10…1000 ms, con effetto "nastro" (ripetizioni più scure) |
 | **REVERB** | DRY/WET | STANZA da piccola a ampia (cambia anche la coda) |
 | **SLIP ROLL** | DRY/WET | TONO ±12 semitoni (al centro normale) |
 
