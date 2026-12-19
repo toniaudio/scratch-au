@@ -65,9 +65,10 @@ val BATTUTE_ECHO = listOf("1/8", "3/16", "1/4", "1/2", "1/1")
 /** I quattro effetti, nello stesso ordine di TipoEffetto in engine/Effetti.h. */
 val EFFETTI = listOf(
     DescrizioneFx("BEAT ECHO", "ECHO", listOf("DRY/WET", "TEMPO")),
-    DescrizioneFx("TAPE", "TAPE", listOf("QUANTITÀ", "TEMPO")),
+    DescrizioneFx("TAPE ECHO", "TAPE", listOf("QUANTITÀ", "TEMPO")),
     DescrizioneFx("REVERB", "VERB", listOf("DRY/WET", "STANZA")),  // la coda segue la stanza
-    DescrizioneFx("DUB ROLL", "DUB", listOf("DRY/WET", "TONO")),  // lunghezza fissa 1/2 battito
+    DescrizioneFx("SLIP ROLL", "ROLL", listOf("DRY/WET", "TONO"), "LUNGHEZZA",
+        listOf("1/32", "1/16", "1/8", "1/4", "1/2", "1/1"), listOf(0, 1, 2, 3, 4, 5)),  // come kBattitiRoll
 )
 
 /** Un knob "a scatti": la corsa divisa in `n` parti uguali. */
@@ -104,14 +105,14 @@ class StatoFx {
     val accesi = mutableStateListOf(false, false, false, false)
     val tenuti = mutableStateListOf(false, false, false, false)  // HOLD: resta acceso finché non si ritocca
     // i due knob di ogni effetto (dove sta il punto sul trackpad): tutti a ore 12; ECHO 1/4, TAPE 100 ms,
-    // REVERB stanza 0,7, DUB ROLL tono normale
+    // REVERB stanza 0,7, SLIP ROLL tono normale
     val knob1 = mutableStateListOf(0.5f, 0.5f, 0.5f, 0.5f)
     val knob2 = mutableStateListOf(centroScatto(2, BATTUTE_ECHO.size), 0.5f, 0.7f, 0.5f)
     // quello che arriva al motore (Controllore.fxKnob lo ricava dai knob)
     val dryWet = mutableStateListOf(0.5f, 0.5f, 0.5f, 0.5f)
     val param1 = mutableStateListOf(0f, 0.5f, 0.7f, 0.5f)
     val param2 = mutableStateListOf(0f, 0.5f, 0.5f, 0f)  // TAPE: feedback (= quantità) · REVERB: damp · ROLL: al contrario
-    val scelta = mutableStateListOf(2, 0, 0, 4)  // ECHO tempo · – · – · DUB ROLL lunghezza (fissa 1/2)
+    val scelta = mutableStateListOf(2, 0, 0, 4)  // ECHO tempo · – · – · SLIP ROLL lunghezza (1/2)
     val toccati = mutableStateListOf(false, false, false, false)  // un dito sul trackpad dell'effetto
     var tipoMidi = 0                        // effetto acceso dal tasto MIDI "FX"
 

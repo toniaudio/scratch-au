@@ -661,9 +661,9 @@ static void testMixer() {
             }
             return p;
         };
-        // manopola per il taglio fc: 20·250^(q^1,8) = fc
+        // manopola per il taglio fc: 20·250^(q^0,9) = fc
         auto manopola = [](double fc) {
-            return static_cast<float>(0.02 + 0.98 * std::pow(std::log(fc / 20.0) / std::log(250.0), 1.0 / 1.8));
+            return static_cast<float>(0.02 + 0.98 * std::pow(std::log(fc / 20.0) / std::log(250.0), 1.0 / 0.9));
         };
         const double zero = picco(0.0f);
         const double a100 = 20.0 * std::log10(picco(manopola(100.0)) / zero);
@@ -673,7 +673,7 @@ static void testMixer() {
         std::snprintf(testo, sizeof testo, "filtro HP: compenso 100 Hz %+.2f, 1 kHz %+.2f, 1,5 kHz %+.2f dB (0 / +2 / +2)", a100, a1k, a3k);
         verifica(std::fabs(a100) < 0.15 && std::fabs(a1k - 2.0) < 0.3 && std::fabs(a3k - 2.0) < 0.5, testo);
     }
-    // Risonanza sul taglio: LP a 2 kHz, una sinusoide a 2 kHz esce ~+1 dB (= Q; il bozzo è +2 dB poco sotto)
+    // Risonanza sul taglio: LP a 2 kHz, una sinusoide a 2 kHz esce ~+4 dB (= Q 1,6)
     {
         auto picco = [](float filtro) {
             Mixer mx;
@@ -691,10 +691,10 @@ static void testMixer() {
             }
             return p;
         };
-        const double db = 20.0 * std::log10(picco(-(0.02f + 0.98f * 0.6709f)) / picco(0.0f));  // 20000·0,006^(q²) = 2 kHz
+        const double db = 20.0 * std::log10(picco(-(0.02f + 0.98f * 0.4506f)) / picco(0.0f));  // 20000·0,006^q = 2 kHz
         char testo[80];
-        std::snprintf(testo, sizeof testo, "filtro LP: risonanza sul taglio %+.1f dB (+0,7…+1,4)", db);
-        verifica(db > 0.7 && db < 1.4, testo);
+        std::snprintf(testo, sizeof testo, "filtro LP: risonanza sul taglio %+.1f dB (+3,5…+4,6)", db);
+        verifica(db > 3.5 && db < 4.6, testo);
     }
 
     // Passa-alto girato a scatti (fotogrammi a 60 Hz) su un basso pieno con medi e alti in kill: niente gracchio
@@ -2014,7 +2014,7 @@ static void testEffetti() {
         const float tra = piccoTra(y, 0.06, 0.05 + 0.1875 * 0.5 - 0.006, sr);
         verifica(prima > 0.3f && tra < 0.02f, "beat echo: 3/16 di battito");
     }
-    {  // dry/wet Pioneer: a ore 12 traccia piena ed eco al 50%, al massimo solo effetto
+    {  // dry/wet Pioneer: a ore 12 traccia piena ed eco quasi a metà, al massimo traccia ancora piena (= 85%)
         float secco[2], eco[2];
         int k = 0;
         for (const float dw : {0.5f, 1.0f}) {
@@ -2032,8 +2032,8 @@ static void testEffetti() {
             eco[k++] = piccoTra(y, 0.33, 0.43, sr);
         }
         char testo[120];
-        std::snprintf(testo, sizeof testo, "dry/wet: ore 12 traccia %.2f ed eco %.2f (metà), massimo traccia %.3f ed eco %.2f", secco[0], eco[0], secco[1], eco[1]);
-        verifica(secco[0] > 0.48f && eco[0] > 0.4f * eco[1] && eco[0] < 0.6f * eco[1] && secco[1] < 0.01f && eco[1] > 0.4f, testo);
+        std::snprintf(testo, sizeof testo, "dry/wet: ore 12 traccia %.2f ed eco %.2f (~0,4), massimo traccia %.3f ed eco %.2f", secco[0], eco[0], secco[1], eco[1]);
+        verifica(secco[0] > 0.48f && eco[0] > 0.33f * eco[1] && eco[0] < 0.5f * eco[1] && secco[1] > 0.48f && eco[1] > 0.4f, testo);
     }
     {  // BEAT ECHO: il passa-banda nel giro lascia fuori i bassi (una cassa a 50 Hz quasi non si ripete)
         float eco[2];
@@ -2114,6 +2114,24 @@ static void testEffetti() {
         std::snprintf(testo, sizeof testo, "tape: livello fisso, senza distorsione (%.3f · %.3f)", rapporto[0], rapporto[1]);
         // (L e R hanno ritardi un po' diversi: la media dei due canali è meno di 0,7)
         verifica(rapporto[0] > 0.3f && std::fabs(rapporto[1] - rapporto[0]) < 0.02f, testo);
+    }
+    {  // TAPE ECHO: le ripetizioni sono scure (un 8 kHz si ripete molto più basso di un 1 kHz)
+        float eco[2];
+        int k = 0;
+        for (const double f : {1000.0, 8000.0}) {
+            Effetto e;
+            e.prepara(sr);
+            e.param1[kDub] = 0.5f;  // 100 ms
+            e.dryWet[kDub] = 0.8f;
+            e.acceso[kDub] = true;
+            std::vector<float> in(static_cast<size_t>(sr), 0.0f);
+            for (size_t i = 0; i < static_cast<size_t>(0.05 * sr); ++i) in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * f * static_cast<double>(i) / sr));
+            const auto y = passaEffetto(e, in, [](size_t) {});
+            eco[k++] = piccoTra(y, 0.12, 0.14, sr);
+        }
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "tape echo: ripetizioni scure (8 kHz %.1f dB sotto 1 kHz)", 20.0 * std::log10(eco[0] / eco[1]));
+        verifica(eco[1] < 0.25f * eco[0], testo);
     }
     {  // TAPE: quantità a zero = niente ripetizioni, al massimo piene
         float eco[2];
@@ -2267,18 +2285,21 @@ static void testEffetti() {
             if (dentro < 600) continue;  // dissolvenza al giro
             errore.add(y[t], in[inizio - lung + dentro]);
         }
-        verifica(tuttiFiniti(y) && errore.r() > 0.99, "dub roll: si ripete a tempo il pezzo appena prima");
+        verifica(tuttiFiniti(y) && errore.r() > 0.99, "slip roll: si ripete a tempo il pezzo appena prima");
         auto rmsGiro = [&](size_t da) {
             double q = 0;
             for (size_t t = da + 600; t < da + lung; ++t) q += double(y[t]) * y[t];
             return q;
         };
         const double r6 = rmsGiro(inizio + 6 * lung) / rmsGiro(inizio + 2 * lung);
-        verifica(r6 > 0.95 && r6 < 1.05, "dub roll tenuto: si ripete continuo, senza calare");
-        float coda = 0.0f, dopo = 0.0f;
-        for (size_t t = fine + 600; t < fine + lung; ++t) coda = std::max(coda, std::fabs(y[t] - in[t]));
-        for (size_t t = static_cast<size_t>(8.5 * sr); t < y.size(); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
-        verifica(coda > 0.02f && dopo < 1e-3f, "dub roll lasciato: la coda continua, poi torna solo il deck");
+        verifica(r6 > 0.95 && r6 < 1.05, "slip roll tenuto: si ripete continuo, senza calare");
+        // lasciato: niente coda, dopo ~30 ms si sente solo il deck, dove il brano è arrivato nel frattempo
+        float prima = 0.0f, dopo = 0.0f;
+        for (size_t t = fine - lung; t < fine; ++t) prima = std::max(prima, std::fabs(y[t] - in[t]));
+        for (size_t t = fine + static_cast<size_t>(0.03 * sr); t < fine + static_cast<size_t>(2 * sr); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
+        char testo[100];
+        std::snprintf(testo, sizeof testo, "slip roll lasciato: torna subito il brano dov'è arrivato (%.4f, tenuto %.2f)", dopo, prima);
+        verifica(prima > 0.1f && dopo < 1e-3f, testo);
     }
     {  // ROLL: manopola a 0 = traccia; a ore 12 traccia piena + loop a metà; al massimo solo loop
         std::vector<float> y[3];
@@ -2344,7 +2365,7 @@ static void testEffetti() {
             if (dentro < 600) continue;
             nuovo.add(y[t], in[secondo - lung + dentro]);
         }
-        verifica(nuovo.r() > 0.99, "dub roll riacceso dopo: ripete il pezzo nuovo");
+        verifica(nuovo.r() > 0.99, "slip roll riacceso dopo: ripete il pezzo nuovo");
     }
     {  // ROLL al contrario (parametro 2, da MIDI)
         Effetto e;
@@ -2405,7 +2426,7 @@ static void testEffetti() {
         std::snprintf(testo, sizeof testo, "roll: niente click (corto, tono che cambia, lunghezza che cambia: %.3f)", salto);
         verifica(tuttiFiniti(y) && salto < 0.08f, testo);
     }
-    {  // DUB ROLL ripremuto durante la coda e riacceso a freddo (coda finita): mai un click (seno lentissimo: ogni salto si vede)
+    {  // SLIP ROLL ripremuto durante la sfumata e riacceso a freddo (coda finita): mai un click (seno lentissimo: ogni salto si vede)
         Effetto e;
         e.prepara(sr);
         e.secondiBattito = 0.5f;
@@ -2419,7 +2440,7 @@ static void testEffetti() {
         float salto = 0.0f;
         for (size_t i = 1; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - y[i - 1]));
         char testo[96];
-        std::snprintf(testo, sizeof testo, "dub roll: ripreso nella coda e riacceso a freddo, niente click (%.4f)", salto);
+        std::snprintf(testo, sizeof testo, "slip roll: ripreso nella sfumata e riacceso a freddo, niente click (%.4f)", salto);
         verifica(tuttiFiniti(y) && salto < 0.01f, testo);
     }
     {  // ROLL spento e riacceso subito (tocco del tasto): il pezzo nuovo non ha giunte, niente click a ogni giro

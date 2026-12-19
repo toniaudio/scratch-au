@@ -19,7 +19,6 @@ constexpr float kGDiffusori[4] = {0.75f, 0.75f, 0.625f, 0.625f};
 constexpr int kAp1[2] = {672, 908}, kD1[2] = {4453, 4217}, kAp2[2] = {1800, 2656}, kD2[2] = {3720, 3163};
 constexpr int kEscursione = 16;          // modulazione dei primi passa-tutto dell'anello
 constexpr double kGiroAnello = 21589.0;  // somma delle lunghezze dell'anello: il RT60 viene da qui
-constexpr float kSeccoMinRev = 0.2f;  // REVERB tutto bagnato: resta un filo di traccia (−14 dB, richiesta dell'utente)
 constexpr float kLargo = 1.08f;  // lato rispetto al centro (14/12 più aperto, richiesta dell'utente); più largo suonerebbe in controfase
 
 // Saturazione morbida (approssimazione di tanh): il dub può andare in auto-oscillazione senza esplodere
@@ -186,8 +185,7 @@ void Effetto::prepara(double sampleRate) {
     }
     rollVivo_ = false;
     consumo_ = 1.0f;
-    quanto_ = 0.0f;
-    seccoRoll_ = seccoFx_ = 1.0f;
+    seccoRoll_ = 1.0f;
     wet_[kRoll] = 0.0f;
     rollPremuto_ = false;
     entrata_ = 0;
@@ -273,7 +271,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
     for (int k = 0; k < 4; ++k) {
         p1[k] = std::clamp(param1[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
         p2[k] = std::clamp(param2[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
-        w[k] = std::clamp(dryWet[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
+        // ECHO, TAPE, REVERB: la manopola in fondo suona come prima all'85% (traccia sempre piena sotto, 19/12)
+        w[k] = std::clamp(dryWet[k].load(std::memory_order_relaxed), 0.0f, 1.0f) * (k == kRoll ? 1.0f : 0.85f);
     }
     const float battito = std::clamp(secondiBattito.load(std::memory_order_relaxed), 0.05f, 4.0f);
     auto ritardoDi = [&](int e) {
@@ -305,8 +304,9 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             const double l = std::clamp(static_cast<double>(kBattitiRoll[li] * b) * sr_, 4.0 * incrocioMin_, static_cast<double>(cap) * 0.3);
             return l;
         };
-        // DUB ROLL: come il roll, ma a ogni giro il pezzo si consuma (più basso, più scuro, più sottile) e lasciato il
-        // tasto la coda continua finché svanisce. Ripremuto (anche durante la coda) cattura un pezzo nuovo.
+        // SLIP ROLL (19/12, prima DUB ROLL): mentre è tenuto il pezzo si ripete; sotto il deck continua a scorrere,
+        // quindi lasciato si torna (in ~10 ms) dove il brano sarebbe arrivato. Ripremuto durante la sfumata cattura un
+        // pezzo nuovo.
         bool daCoda = false;
         if (on[kRoll] && !rollPremuto_ && rollVivo_) {
             // ripresa durante la coda: la voce che suonava (e quelle che già sfumavano) sfumano al livello che avevano,
@@ -330,12 +330,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             periodo_ = 0.0;
             trascorsiRoll_ = 0.0;
             entrata_ = lungEntrata_ = incrocioMax_;  // sempre in dissolvenza: niente click all'accensione
-            if (!daCoda) {
-                for (auto& u : uscenti_) u.resto = 0;
-                for (auto& f : rollLp_) f.azzera();
-                for (auto& f : rollHp_) f.azzera();
-                quanto_ = 0.0f;
-            }
+            if (!daCoda) for (auto& u : uscenti_) u.resto = 0;
             rapporto_ = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
         }
         rollPremuto_ = on[kRoll];
@@ -343,12 +338,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             const double lunghezza = lunghezzaRoll(battito);
             const bool indietro = p2[kRoll] >= 0.5f;
             const double bersaglioRapporto = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
-            // tenuto il pezzo si ripete uguale (richiesta dell'utente); lasciato si consuma −2 dB a giro (la coda svanisce)
-            const float calo = on[kRoll] ? 1.0f : static_cast<float>(std::pow(0.8, 1.0 / std::max(1.0, lunghezza)));
-            // più si consuma, più è scuro e sottile: passa-basso 12 kHz → 500 Hz, passa-alto 40 Hz → 1 kHz
-            const float fr = static_cast<float>(sr_);
-            for (auto& f : rollLp_) f.imposta(500.0f * std::pow(24.0f, consumo_), 0.7f, fr);
-            for (auto& f : rollHp_) f.imposta(40.0f * std::pow(25.0f, 1.0f - consumo_), 0.7f, fr);
+            // tenuto il pezzo si ripete uguale; lasciato sfuma in ~10 ms (si sente subito il brano dove è arrivato)
+            const float calo = on[kRoll] ? 1.0f : std::exp(-1.0f / (0.0015f * static_cast<float>(sr_)));
             // tenuto: traccia sotto come gli altri effetti (piena fino a ore 12, poi sfuma); lasciato, torna subito
             // e la coda sfuma sopra
             const float seccoBersaglio = on[kRoll] ? seccoDi(w[kRoll]) : 1.0f;
@@ -409,18 +400,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     }
                 }
                 consumo_ *= calo;
-                // il consumo prima dei filtri: alla ripresa (consumo di nuovo 1) i filtri non vedono un salto di livello
-                sl *= consumo_;
-                sr *= consumo_;
-                float hp, scarto, xl, xr;
-                rollHp_[0].processa(sl, scarto, hp);
-                rollLp_[0].processa(hp, xl, scarto);
-                rollHp_[1].processa(sr, scarto, hp);
-                rollLp_[1].processa(hp, xr, scarto);
-                // appena acceso il pezzo è intatto, poi il filtro entra man mano che si consuma
-                quanto_ = verso(quanto_, 1.0f - consumo_, kRampa_);  // lisciato: alla ripresa il timbro torna senza scatto
-                xl = sl + (xl - sl) * quanto_;
-                xr = sr + (xr - sr) * quanto_;
+                const float xl = sl * consumo_, xr = sr * consumo_;
                 wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
                 seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampaRoll_);
                 const float bagnato = bagnatoDi(wet_[kRoll]);
@@ -477,7 +457,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 }
                 break;
             }
-            case kDub: {  // TAPE: tempo libero 10…1000 ms che scivola come un nastro; knob 2 = feedback + passa-alto
+            case kDub: {  // TAPE ECHO (19/12): eco a nastro, tempo libero 10…1000 ms che scivola come un nastro; ogni
+                // ripetizione più scura e saturata, con wow e flutter; la quantità alza livello e feedback insieme
                 const double bersaglioR = secondiTape(p1[kDub]) * sr_;
                 if (ritardoDub_ <= 0.0) {
                     ritardoDub_ = bersaglioR;
@@ -485,8 +466,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 }
                 const float sr = static_cast<float>(sr_);
                 for (int ch = 0; ch < 2; ++ch) {
-                    dubHp_[ch].imposta(30.0f * std::pow(2.0f, 5.5f * macroDub_), 0.7f, sr);  // 30 Hz … 1,4 kHz
-                    dubLp_[ch].imposta(7000.0f, 0.7f, sr);  // il nastro non ha gli alti più acuti
+                    dubHp_[ch].imposta(120.0f, 0.7f, sr);   // le testine non riproducono i bassi profondi
+                    dubLp_[ch].imposta(3500.0f, 0.7f, sr);  // nastro: ogni giro perde gli acuti (ripetizioni scure)
                 }
                 constexpr float kLivello = 0.7f;  // pieno del TAPE: ripetizioni a −3 dB (quantità da ore 3 in su)
                 for (int i = 0; i < n; ++i) {
@@ -499,7 +480,9 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     ritardoDub_ += std::clamp((bersaglioR - ritardoDub_) * (1.0 - static_cast<double>(kNastro_)), -0.8, 0.8);
                     faseWow_ += 0.5 / sr_;
                     if (faseWow_ >= 1.0) faseWow_ -= 1.0;
-                    const double wow = 1.0 + 0.0015 * std::sin(2.0 * 3.14159265358979 * faseWow_);
+                    // wow (0,5 Hz, ±0,3%) e flutter (6,5 Hz, ±0,05%) del motore del nastro
+                    const double wow = 1.0 + 0.003 * std::sin(2.0 * 3.14159265358979 * faseWow_) +
+                                       0.0005 * std::sin(2.0 * 3.14159265358979 * 13.0 * faseWow_);
                     const float dl = dub_.leggiHermite(dub_.l, ritardoDub_ * wow);
                     const float dr = dub_.leggiHermite(dub_.r, ritardoDub_ * wow * 1.007);
                     const float fb = 0.95f * macroDub_;
@@ -588,14 +571,10 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
         }
     }
 
-    // oltre ore 12 la traccia sfuma (al massimo resta solo l'effetto); vale l'effetto acceso con la manopola più alta
-    float seccoBers = 1.0f;
-    for (int e = 0; e < 3; ++e)
-        if (on[e]) seccoBers = std::min(seccoBers, e == kReverb ? std::max(kSeccoMinRev, seccoDi(w[e])) : seccoDi(w[e]));
+    // la traccia passa sempre piena sotto echo / tape / reverb (manopola al massimo = 85%, 19/12)
     for (int i = 0; i < n; ++i) {
-        seccoFx_ = verso(seccoFx_, seccoBers, kRampa_);
-        l[i] = l[i] * seccoFx_ + wL_[i];
-        r[i] = r[i] * seccoFx_ + wR_[i];
+        l[i] += wL_[i];
+        r[i] += wR_[i];
     }
 }
 

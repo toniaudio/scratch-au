@@ -213,11 +213,8 @@ private:
     bool rollVivo_ = false;
     bool rollPremuto_ = false;   // per riconoscere una nuova pressione (anche durante la coda)
     float seccoRoll_ = 1.0f;     // quanta traccia passa sotto il roll (lisciato, ~3 ms)
-    float seccoFx_ = 1.0f;       // quanta traccia passa sotto echo / tape / reverb (lisciato)
     float kRampaRoll_ = 0.0f;
-    float quanto_ = 0.0f;   // DUB ROLL: quanto si sente il filtro (1 − consumo, lisciato)
-    float consumo_ = 1.0f;       // DUB ROLL: livello del pezzo che si consuma a ogni giro
-    FiltroSVF rollLp_[2], rollHp_[2];
+    float consumo_ = 1.0f;       // SLIP ROLL: livello del pezzo (lasciato sfuma in ~10 ms)
     float wL_[kPezzo], wR_[kPezzo];
 };
 

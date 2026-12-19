@@ -758,6 +758,18 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Spia LIM** (19/12, richiesta dell'utente): sotto i meter del MASTER (tablet e telefono) la scritta LIM diventa rossa
   quando il limitatore del master abbassa il volume (`Mixer::limita` = guadagno minimo del blocco, stato[41] < 0,98).
   Col mixer esterno non c'è (niente limitatore, la sezione mixer sparisce).
+- **Lista del 16/12 fatta** (19/12, "parti"):
+  - Filtro un'ora prima: `quanto` → √quanto (manopola da 270°: ore 2 = 0,43 → 0,66 = la vecchia ore 3), quindi HP
+    20·250^(q^0,9), LP 20000·0,006^q; stessi estremi e compenso. Risonanza Q 1,6 sopra 400 Hz (≈ +4 dB sul taglio,
+    prima 1,13 = +2 dB), Butterworth sotto 200 Hz come prima.
+  - Dry/wet di ECHO / TAPE / REVERB: la manopola vale × 0,85 (in fondo = la vecchia 85%: traccia sempre piena sotto);
+    tolti l'abbassamento della traccia per questi tre e `kSeccoMinRev`. ROLL invariato.
+  - **TAPE ECHO** (ex TAPE, `kDub`): ripetizioni nel giro passa-alto 120 Hz e passa-basso 3,5 kHz (scure), wow 0,5 Hz
+    ±0,3% + flutter 6,5 Hz ±0,05%, saturazione come prima; knob come prima (QUANTITÀ, TEMPO 10…1000 ms).
+  - **SLIP ROLL** (ex DUB ROLL): tenuto ripete, lasciato sfuma in ~10 ms e si sente il brano dove è arrivato (il deck
+    scorre sotto); tolti consumo a giro e filtri della coda. Knob DRY/WET · TONO ±12 st + barra **LUNGHEZZA**
+    1/32…1/1 (`DescrizioneFx.voci`, `scelta[3]`, di base 1/2) sotto il trackpad quando il roll è scelto; MIDI
+    `FX_TEMPO` = lunghezza dello Slip Roll (qualunque effetto sia scelto).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
@@ -766,15 +778,6 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   firma scade ogni 7 giorni (o 99 €/anno). L'utente ha deciso: **per ora resta solo Android**.
 - Prossimo: prova vera dell'utente (MIDI con l'X-Session, DVS con scheda USB), poi pre-ascolto in cuffia
   (scheda multicanale), playlist.
-
-## Da fare SOLO quando l'utente dice di partire (lista del 16/12)
-
-1. **Filtro**: SOLO spostare le ore (HP: il taglio di ora a ore 3 già a ore 2; LP: quello di ore 9 già a ore 10),
-   tenendo la curva non lineare che c'è fino agli estremi; risonanza più importante, "come il filtro di djay pro".
-2. **Dry/wet**: tutti gli effetti tranne il ROLL a 100% devono suonare come ora all'85% (traccia sempre sotto, mai
-   solo effetto).
-3. **TAPE → TAPE ECHO** (eco a nastro). **ROLL → SLIP ROLL** (lasciato, il brano riprende dove sarebbe arrivato) con
-   tono ±12 semitoni (come ora; l'utente ha tolto i ±24) e un parametro in più per la lunghezza della ripetizione.
 
 ## Da ricordare (scelte tecniche)
 

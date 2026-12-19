@@ -535,7 +535,7 @@ class Controllore(
     /**
      * Knob `k` (0 = knob 1, 1 = knob 2) dell'effetto `t` (trackpad: X = knob 1, Y = knob 2; MIDI). Cosa comanda:
      * BEAT ECHO dry/wet · tempo a scatti, TAPE quantità (livello + feedback + filtro insieme) · tempo 10…1000 ms,
-     * REVERB dry/wet · stanza, DUB ROLL dry/wet · tono ±12 st (centro = normale). Vale per A e B.
+     * REVERB dry/wet · stanza, SLIP ROLL dry/wet · tono ±12 st (centro = normale). Vale per A e B.
      */
     fun fxKnob(@Suppress("UNUSED_PARAMETER") d: Int, t: Int, k: Int, valore: Float) {
         val v = valore.coerceIn(0f, 1f)
@@ -545,7 +545,7 @@ class Controllore(
             0, 4, 6 -> dw(v)
             1 -> sceltaFx(t, scatto(v, BATTUTE_ECHO.size))
             2 -> { dw(v); fxTutti(ParFx.PARAM2, t, v) { it.param2[t] = v } }
-            else -> fxTutti(ParFx.PARAM1, t, v) { it.param1[t] = v }  // TAPE tempo, REVERB stanza, DUB ROLL tono
+            else -> fxTutti(ParFx.PARAM1, t, v) { it.param1[t] = v }  // TAPE tempo, REVERB stanza, SLIP ROLL tono
         }
     }
 
@@ -562,7 +562,7 @@ class Controllore(
         fxTutti(ParFx.SCELTA, t, indice.toFloat()) { it.scelta[t] = indice }
     }
 
-    /** Barra in basso (ora nessun effetto ne ha una): `voce` = posizione nella barra. */
+    /** Barra in basso (solo lo SLIP ROLL: lunghezza): `voce` = posizione nella barra. */
     fun fxScelta(d: Int, voce: Int) {
         val t = stato.deck[d].fx.tipo
         val indici = EFFETTI[t].indici
@@ -1040,7 +1040,7 @@ class Controllore(
             AzioneMidi.FX_PARAM2 -> fxManopola(d, 2, v)
             in AZIONI_KNOB_FX -> AZIONI_KNOB_FX.indexOf(a.azione).let { fxKnob(d, it / 2, it % 2, v) }
             // potenziometro: la corsa divisa in parti uguali, una per voce della barra (nessun effetto ora)
-            AzioneMidi.FX_TEMPO -> fxScelta(d, (v * EFFETTI[stato.deck[d].fx.tipo].voci.size).toInt())
+            AzioneMidi.FX_TEMPO -> sceltaFx(3, scatto(v, EFFETTI[3].voci.size))  // lunghezza dello SLIP ROLL
             AzioneMidi.MIX_CUFFIE -> mixCuffie(v)
             AzioneMidi.VOLUME_CUFFIE -> volumeCuffie(v)
             // FX: tocco = acceso/spento, tenuto = finché premuto; i tasti degli effetti scelgono anche l'effetto

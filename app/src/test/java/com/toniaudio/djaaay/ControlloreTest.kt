@@ -642,11 +642,13 @@ class ControlloreTest {
     fun barraDelTempoFxDaPotenziometro() {
         stato.midi.assegnazioni += Assegnazione(SorgenteMidi(false, 0, 12), AzioneMidi.FX_TEMPO, 0)
         val fx = stato.deck[0].fx
-        // nessun effetto ha più la barra (la coda del reverb segue la stanza): non cambia niente
-        cc(0, 12, 0); assertEquals(2, fx.scelta[0])
+        // la barra è la lunghezza dello SLIP ROLL (1/32…1/1), qualunque effetto sia scelto; gli altri non cambiano
+        assertEquals(4, fx.scelta[3])
+        cc(0, 12, 0); assertEquals(0, fx.scelta[3])
         c.fxTipo(0, 2)
-        cc(0, 12, 127); assertEquals(0, fx.scelta[2])
-        assertTrue(EFFETTI.all { it.voci.isEmpty() })
+        cc(0, 12, 127); assertEquals(5, fx.scelta[3])
+        assertEquals(2, fx.scelta[0])
+        assertEquals(1, EFFETTI.count { it.voci.isNotEmpty() })
     }
 
     @Test

@@ -78,7 +78,8 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
     s.volume = avvicina(s.volume, v * v, k);
 
     // Filtro: a sinistra passa-basso (20 kHz → 120 Hz), a destra passa-alto (20 Hz → 5 kHz). Curva lenta come i mixer
-    // professionali: all'inizio si sente appena, a ore 3 (quanto 0,6) ~3 kHz / ~180 Hz, la parte drastica in fondo
+    // professionali, anticipata di un'ora (richiesta dell'utente 19/12): quello che era a ore 3 / ore 9 (~3 kHz /
+    // ~180 Hz) arriva a ore 2 / ore 10 (quanto^0,5: manopola da 270°, ore 2 = 0,43 → 0,66 = la vecchia ore 3)
     const float f = std::clamp(c.filtro.load(), -1.0f, 1.0f);
     float fc0 = s.fc;
     const float q0 = s.q;
@@ -94,13 +95,13 @@ void Mixer::canaleRender(int n, float* l, float* r, int frame) {
         s.passaAlto = vuoleAlto;  // stesso filtro: cambia solo l'uscita usata, a volume zero
         // frequenza lisciata (in scala logaritmica, come la manopola) e non a scalini: sui bassi pieni (medi e alti
         // in kill) ogni scalino del taglio a ogni blocco/fotogramma si sentiva come un gracchio
-        const float fcVuole = vuoleAlto ? 20.0f * std::pow(250.0f, std::pow(quanto, 1.8f))
-                                        : 20000.0f * std::pow(0.006f, quanto * quanto);
+        const float fcVuole = vuoleAlto ? 20.0f * std::pow(250.0f, std::pow(quanto, 0.9f))
+                                        : 20000.0f * std::pow(0.006f, quanto);
         const float fcLog = avvicina(std::log(s.fc), std::log(fcVuole), k);
         s.fc = std::fabs(fcLog - std::log(fcVuole)) < 1e-4f ? fcVuole : std::exp(fcLog);  // arrivato: filtro fermo
-        // risonanza leggera (Q 1,13: bozzo di +2 dB appena sotto il taglio) sopra 400 Hz; sotto 200 Hz Butterworth:
-        // sui bassi farebbe "suonare" il filtro e il kick arriverebbe tardi (fino a 30 ms: sembra fuori SYNC)
-        s.q = 0.7071f + 0.42f * std::clamp((s.fc - 200.0f) / 200.0f, 0.0f, 1.0f);
+        // risonanza (Q 1,6: bozzo di ~+4,5 dB sul taglio, 19/12 "più importante"; prima 1,13 = +2 dB) sopra 400 Hz;
+        // sotto 200 Hz Butterworth: sui bassi farebbe "suonare" il filtro e il kick arriverebbe tardi (sembra fuori SYNC)
+        s.q = 0.7071f + 0.89f * std::clamp((s.fc - 200.0f) / 200.0f, 0.0f, 1.0f);
         obiettivoMix = quanto > 0.0f ? 1.0f : 0.0f;
     }
     const bool passaAlto = s.passaAlto;
