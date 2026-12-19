@@ -65,7 +65,7 @@ val BATTUTE_ECHO = listOf("1/8", "3/16", "1/4", "1/2", "1/1")
 /** I quattro effetti, nello stesso ordine di TipoEffetto in engine/Effetti.h. */
 val EFFETTI = listOf(
     DescrizioneFx("BEAT ECHO", "ECHO", listOf("DRY/WET", "TEMPO")),
-    DescrizioneFx("TAPE ECHO", "TAPE", listOf("QUANTITÀ", "TEMPO")),
+    DescrizioneFx("TAPE ECHO", "TAPE", listOf("DRY/WET", "TEMPO")),
     DescrizioneFx("REVERB", "VERB", listOf("DRY/WET", "STANZA")),  // la coda segue la stanza
     DescrizioneFx("SLIP ROLL", "ROLL", listOf("DRY/WET", "TONO"), "LUNGHEZZA",
         listOf("1/32", "1/16", "1/8", "1/4", "1/2", "1/1"), listOf(0, 1, 2, 3, 4, 5)),  // come kBattitiRoll
