@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -102,6 +103,9 @@ fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, gra
             Assegnabile(app, c, AzioneMidi.FX_TEMPO, 0, Modifier.fillMaxWidth()) {
                 BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(0, it) }
             }
+        } else {
+            // stesso spazio della barra del roll (invisibile): i trackpad non cambiano misura scegliendo un altro effetto
+            Box(Modifier.alpha(0f)) { BarraVoci(EFFETTI[3].voci, -1, grande) {} }
         }
     }
 }

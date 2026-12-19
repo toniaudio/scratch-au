@@ -58,9 +58,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Crossfader corto** (curva taglio = netta: canale muto solo col crossfader in fondo dall'altra parte, appena si
   sposta di un passo è pieno; ~1 ms anti-click), lettere A/B ai lati, sotto SOLO il simbolo della curva (taglio ⊓, lineare ×, morbida) in grigio,
   stile scritte EQ; tocco = cambia curva. Inverti (hamster) nelle Opzioni / MIDI.
-- **FX**: un pannello solo (dal 15/12): ogni effetto ha i tasti A e B (anche insieme) e un solo paio di knob per i due canali: **BEAT ECHO, TAPE, REVERB, ROLL** (12/12, prima ECHO, DUB DELAY…),
+- **FX**: un pannello solo (dal 15/12): ogni effetto ha i tasti A e B (anche insieme) e un solo paio di knob per i due canali: **BEAT ECHO, TAPE ECHO, REVERB, SLIP ROLL** (19/12; prima TAPE, DUB ROLL),
   trackpad che regola soltanto i 2 knob; si accende coi tasti A e B (tocco = acceso/spento con la coda, tenuto = finché premuto).
-  X = knob 1, Y = knob 2 (REVERB: Y da stanza piccola ad ampia; vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori (nessuna barra: la coda del reverb segue la stanza).
+  X = knob 1, Y = knob 2 (REVERB: Y da stanza piccola ad ampia; vedi "4 effetti 1 tasto + 2 knob" in Stato); sotto i valori; barra LUNGHEZZA solo per lo SLIP ROLL (19/12).
   **Effetti indipendenti** (richiesta 28/10): ognuno ha acceso e HOLD suoi, possono suonare insieme. **4 trackpad per
   deck** sempre presenti (telefono: in fila; tablet: 2×2), un dito per effetto; sopra ognuno il nome (pieno = suona,
   tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
@@ -762,14 +762,16 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   - Filtro un'ora prima: `quanto` → √quanto (manopola da 270°: ore 2 = 0,43 → 0,66 = la vecchia ore 3), quindi HP
     20·250^(q^0,9), LP 20000·0,006^q; stessi estremi e compenso. Risonanza Q 1,6 sopra 400 Hz (≈ +4 dB sul taglio,
     prima 1,13 = +2 dB), Butterworth sotto 200 Hz come prima.
-  - Dry/wet di ECHO / TAPE / REVERB: la manopola vale × 0,85 (in fondo = la vecchia 85%: traccia sempre piena sotto);
-    tolti l'abbassamento della traccia per questi tre e `kSeccoMinRev`. ROLL invariato.
+  - Dry/wet di ECHO / TAPE / REVERB: tabella dell'effetto come prima (0·20·50·100·100%), ma la traccia resta sempre
+    piena (in fondo = la vecchia 85%); tolti l'abbassamento della traccia per questi tre e `kSeccoMinRev`. ROLL invariato.
+    Con Q 1,6 + compenso il filtro alza un po' il volume: la spia LIM può accendersi di più.
   - **TAPE ECHO** (ex TAPE, `kDub`): ripetizioni nel giro passa-alto 120 Hz e passa-basso 3,5 kHz (scure), wow 0,5 Hz
-    ±0,3% + flutter 6,5 Hz ±0,05%, saturazione come prima; knob come prima (QUANTITÀ, TEMPO 10…1000 ms).
-  - **SLIP ROLL** (ex DUB ROLL): tenuto ripete, lasciato sfuma in ~10 ms e si sente il brano dove è arrivato (il deck
+    ±0,3% + flutter 6,5 Hz ±0,05% come velocità (scarto fisso del ritardo, uguale a ogni tempo), saturazione come
+    prima; knob come prima (QUANTITÀ = livello + feedback, TEMPO 10…1000 ms).
+  - **SLIP ROLL** (ex DUB ROLL): tenuto ripete, lasciato sfuma in 10 ms a coseno rialzato (`livelloRoll`) e si sente il brano dove è arrivato (il deck
     scorre sotto); tolti consumo a giro e filtri della coda. Knob DRY/WET · TONO ±12 st + barra **LUNGHEZZA**
-    1/32…1/1 (`DescrizioneFx.voci`, `scelta[3]`, di base 1/2) sotto il trackpad quando il roll è scelto; MIDI
-    `FX_TEMPO` = lunghezza dello Slip Roll (qualunque effetto sia scelto).
+    1/32…1/1 (`DescrizioneFx.voci`, `scelta[3]`, di base 1/2) sotto il trackpad quando il roll è scelto (con gli altri
+    lo spazio resta, invisibile); MIDI `FX_TEMPO` = lunghezza dello Slip Roll (comando comune, qualunque effetto sia scelto).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

@@ -460,7 +460,7 @@ class ControlloreTest {
         assertEquals("100 ms", testoFx(1, 1, 0.5f))
         assertEquals("1000 ms", testoFx(1, 1, 1f))
         assertEquals("50%", testoFx(1, 0, 0.5f))
-        // dub roll: tono ±12 st, centro normale
+        // slip roll: tono ±12 st, centro normale
         assertEquals("-12 st", testoFx(3, 1, 0f))
         assertEquals("normale", testoFx(3, 1, 0.5f))
         assertEquals("+12 st", testoFx(3, 1, 1f))
@@ -664,9 +664,9 @@ class ControlloreTest {
         cc(1, 24, 0); assertEquals(0f, fx.dryWet[2])                           // reverb dry/wet
         cc(1, 25, 127); assertEquals(1f, fx.param1[2])                         // reverb stanza
         cc(1, 26, 0); assertEquals(0f, fx.dryWet[3])                           // roll dry/wet
-        cc(1, 27, 0); assertEquals(0f, fx.param1[3])                           // dub roll tono -12
+        cc(1, 27, 0); assertEquals(0f, fx.param1[3])                           // slip roll tono -12
         cc(1, 27, 127); assertEquals(1f, fx.param1[3])                         // tono +12
-        assertEquals(4, fx.scelta[3])                                          // lunghezza fissa 1/2
+        assertEquals(4, fx.scelta[3])                                          // lunghezza di base 1/2
         assertEquals(0, fx.tipo)  // le manopole non cambiano l'effetto scelto
     }
 
@@ -907,7 +907,7 @@ class ControlloreTest {
         assertEquals(0.2f, ponte.fx[Triple(1, ParFx.PARAM1, 1)])
         c.fxTrackpadSu(1)
         assertEquals(false, stato.deck[0].fx.toccati[1])
-        // DUB ROLL: X = dry/wet, Y = tono
+        // SLIP ROLL: X = dry/wet, Y = tono
         c.fxTrackpadGiu(3, 0.6f, 0.375f)
         assertEquals(0.6f, stato.deck[1].fx.dryWet[3])
         assertEquals(0.375f, stato.deck[1].fx.param1[3])

@@ -49,13 +49,13 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     // tasti degli effetti: tocco = acceso/spento (con la coda), tenuto = suona finché premuto.
     // I nomi delle voci restano (FX_DUB = TAPE): le assegnazioni salvate usano il nome.
     FX_ECHO("Beat Echo (tocco = acceso/spento, tenuto = finché premuto)", true, false),
-    FX_DUB("Tape (tocco = acceso/spento, tenuto = finché premuto)", true, false),
+    FX_DUB("Tape Echo (tocco = acceso/spento, tenuto = finché premuto)", true, false),
     FX_REVERB("Reverb (tocco = acceso/spento, tenuto = finché premuto)", true, false),
     FX_ROLL("Slip Roll (tocco = acceso/spento, tenuto = finché premuto)", true, false),
     FX_ECHO_1("Beat Echo · knob 1 (dry/wet)", false, true),
     FX_ECHO_2("Beat Echo · knob 2 (tempo 1/8…1/1)", false, true),
-    FX_TAPE_1("Tape · knob 1 (quantità: livello + feedback + filtro)", false, true),
-    FX_TAPE_2("Tape · knob 2 (tempo 10…1000 ms)", false, true),
+    FX_TAPE_1("Tape Echo · knob 1 (quantità: livello + feedback)", false, true),
+    FX_TAPE_2("Tape Echo · knob 2 (tempo 10…1000 ms)", false, true),
     FX_REVERB_1("Reverb · knob 1 (dry/wet)", false, true),
     FX_REVERB_2("Reverb · knob 2 (da stanza ad ampia)", false, true),
     FX_ROLL_1("Slip Roll · knob 1 (dry/wet)", false, true),
@@ -63,7 +63,7 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     FX_DRY_WET("FX scelto · knob 1", true, true),
     FX_PARAM1("FX scelto · knob 2", true, true),
     FX_PARAM2("FX scelto · damp (reverb) / al contrario (roll)", true, true),
-    FX_TEMPO("Slip Roll · lunghezza (1/32…1/1)", true, true),
+    FX_TEMPO("Slip Roll · lunghezza (1/32…1/1)", false, true),
     LIB_APRI("Libreria apri/chiudi", false, false),
     LIB_SU("Libreria su", false, false),
     LIB_GIU("Libreria giù", false, false),
@@ -353,17 +353,17 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.FX_HOLD -> "Tasto: l'effetto resta acceso anche quando lasci il suo tasto A/B o il tasto MIDI."
     AzioneMidi.FX_SCELTA -> "Sceglie l'effetto. Tasto: il successivo; encoder: uno a scatto; manopola: dove la metti."
     AzioneMidi.FX_ECHO -> "Tasto del Beat Echo su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
-    AzioneMidi.FX_DUB -> "Tasto del Tape su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
+    AzioneMidi.FX_DUB -> "Tasto del Tape Echo su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
     AzioneMidi.FX_REVERB -> "Tasto del Reverb su questo deck: tocco = acceso/spento (con la coda), tenuto = suona finché lo tieni."
-    AzioneMidi.FX_ROLL -> "Tasto del Slip Roll su questo deck: tocco = acceso/spento, tenuto = ripete finché lo tieni."
+    AzioneMidi.FX_ROLL -> "Tasto dello Slip Roll su questo deck: tocco = acceso/spento, tenuto = ripete finché lo tieni."
     AzioneMidi.FX_ECHO_1 -> "Manopola: dry/wet del Beat Echo (quanto si sente l'eco)."
     AzioneMidi.FX_ECHO_2 -> "Manopola: tempo del Beat Echo, a scatti da 1/8 a 1/1 di battito."
-    AzioneMidi.FX_TAPE_1 -> "Manopola: quantità del Tape (livello, ripetizioni e filtro insieme)."
-    AzioneMidi.FX_TAPE_2 -> "Manopola: tempo del Tape da 10 a 1000 ms (girandola mentre suona fa il glissato)."
+    AzioneMidi.FX_TAPE_1 -> "Manopola: quantità del Tape Echo (livello e ripetizioni insieme)."
+    AzioneMidi.FX_TAPE_2 -> "Manopola: tempo del Tape Echo da 10 a 1000 ms (girandola mentre suona fa il glissato)."
     AzioneMidi.FX_REVERB_1 -> "Manopola: dry/wet del Reverb."
     AzioneMidi.FX_REVERB_2 -> "Manopola: Reverb da stanza piccola e corta (sinistra) ad ampia, senza bassi e più lunga (destra)."
-    AzioneMidi.FX_ROLL_1 -> "Manopola: dry/wet del Slip Roll."
-    AzioneMidi.FX_ROLL_2 -> "Manopola: tono del Slip Roll, ±12 semitoni (al centro normale)."
+    AzioneMidi.FX_ROLL_1 -> "Manopola: dry/wet dello Slip Roll."
+    AzioneMidi.FX_ROLL_2 -> "Manopola: tono dello Slip Roll, ±12 semitoni (al centro normale)."
     AzioneMidi.FX_DRY_WET -> "Manopola: knob 1 dell'effetto scelto (comando di prima, vale ancora)."
     AzioneMidi.FX_PARAM1 -> "Manopola: knob 2 dell'effetto scelto (comando di prima, vale ancora)."
     AzioneMidi.FX_PARAM2 -> "Manopola: damp del Reverb, o roll al contrario."

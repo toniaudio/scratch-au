@@ -2014,7 +2014,7 @@ static void testEffetti() {
         const float tra = piccoTra(y, 0.06, 0.05 + 0.1875 * 0.5 - 0.006, sr);
         verifica(prima > 0.3f && tra < 0.02f, "beat echo: 3/16 di battito");
     }
-    {  // dry/wet Pioneer: a ore 12 traccia piena ed eco quasi a metà, al massimo traccia ancora piena (= 85%)
+    {  // dry/wet Pioneer: a ore 12 traccia piena ed eco a metà, al massimo traccia ancora piena (= come prima all'85%)
         float secco[2], eco[2];
         int k = 0;
         for (const float dw : {0.5f, 1.0f}) {
@@ -2032,8 +2032,8 @@ static void testEffetti() {
             eco[k++] = piccoTra(y, 0.33, 0.43, sr);
         }
         char testo[120];
-        std::snprintf(testo, sizeof testo, "dry/wet: ore 12 traccia %.2f ed eco %.2f (~0,4), massimo traccia %.3f ed eco %.2f", secco[0], eco[0], secco[1], eco[1]);
-        verifica(secco[0] > 0.48f && eco[0] > 0.33f * eco[1] && eco[0] < 0.5f * eco[1] && secco[1] > 0.48f && eco[1] > 0.4f, testo);
+        std::snprintf(testo, sizeof testo, "dry/wet: ore 12 traccia %.2f ed eco %.2f (metà), massimo traccia %.3f ed eco %.2f", secco[0], eco[0], secco[1], eco[1]);
+        verifica(secco[0] > 0.48f && eco[0] > 0.4f * eco[1] && eco[0] < 0.6f * eco[1] && secco[1] > 0.48f && eco[1] > 0.4f, testo);
     }
     {  // BEAT ECHO: il passa-banda nel giro lascia fuori i bassi (una cassa a 50 Hz quasi non si ripete)
         float eco[2];
@@ -2358,7 +2358,7 @@ static void testEffetti() {
             uguale.add(y[t], in[inizio - lung + dentro]);
         }
         verifica(tuttiFiniti(y) && uguale.r() > 0.99 && piccoTra(y, 24.0, 25.0, sr) > 0.3f * piccoTra(y, 1.2, 2.2, sr),
-                 "dub roll tenuto 25 s: ancora lo stesso pezzo, continuo");
+                 "slip roll tenuto 25 s: ancora lo stesso pezzo, continuo");
         Somiglia nuovo;
         for (size_t t = secondo + lung; t < secondo + 3 * lung; ++t) {
             const size_t dentro = (t - secondo) % lung;
@@ -2494,7 +2494,7 @@ static void testEffetti() {
             for (size_t i = i0; i < i1; ++i) q += v[i] * v[i];
             return std::sqrt(q / static_cast<double>(i1 - i0));
         };
-        // il dub roll si consuma: si confronta ogni pezzetto da 4 ms col volume medio dei 30 ms attorno
+        // si confronta ogni pezzetto da 4 ms col volume medio dei 30 ms attorno
         double minimo = 1.0;
         for (double t = 0.55; t < 0.85; t += 0.004) minimo = std::min(minimo, rms(y, t, t + 0.004) / rms(y, t - 0.013, t + 0.017));
         char testo[80];

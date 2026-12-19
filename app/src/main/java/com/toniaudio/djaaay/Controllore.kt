@@ -534,7 +534,7 @@ class Controllore(
 
     /**
      * Knob `k` (0 = knob 1, 1 = knob 2) dell'effetto `t` (trackpad: X = knob 1, Y = knob 2; MIDI). Cosa comanda:
-     * BEAT ECHO dry/wet · tempo a scatti, TAPE quantità (livello + feedback + filtro insieme) · tempo 10…1000 ms,
+     * BEAT ECHO dry/wet · tempo a scatti, TAPE ECHO quantità (livello + feedback insieme) · tempo 10…1000 ms,
      * REVERB dry/wet · stanza, SLIP ROLL dry/wet · tono ±12 st (centro = normale). Vale per A e B.
      */
     fun fxKnob(@Suppress("UNUSED_PARAMETER") d: Int, t: Int, k: Int, valore: Float) {

@@ -52,7 +52,7 @@ public:
     std::atomic<bool> acceso[4];
     std::atomic<float> dryWet[4];  // bagnatoDi/seccoDi (anche il ROLL); TAPE: + feedback
     std::atomic<float> param1[4];  // TAPE: tempo (secondiTape) · REVERB: stanza (anche la coda) · ROLL: tono (semitoniRoll)
-    std::atomic<float> param2[4];  // TAPE: macro feedback + passa-alto · REVERB: damp
+    std::atomic<float> param2[4];  // TAPE ECHO: feedback · REVERB: damp
     std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll
     std::atomic<float> secondiBattito{0.5f};  // durata di un battito (dal BPM e dal pitch del deck)
 
@@ -214,7 +214,7 @@ private:
     bool rollPremuto_ = false;   // per riconoscere una nuova pressione (anche durante la coda)
     float seccoRoll_ = 1.0f;     // quanta traccia passa sotto il roll (lisciato, ~3 ms)
     float kRampaRoll_ = 0.0f;
-    float consumo_ = 1.0f;       // SLIP ROLL: livello del pezzo (lasciato sfuma in ~10 ms)
+    float consumo_ = 1.0f;       // SLIP ROLL: avanzamento della sfumata di rilascio (1 = pieno, 0 = finito)
     float wL_[kPezzo], wR_[kPezzo];
 };
 

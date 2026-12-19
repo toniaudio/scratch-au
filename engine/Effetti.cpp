@@ -264,6 +264,9 @@ void Effetto::render(float* l, float* r, int frame, bool insert, bool mandate) {
         pezzo(l + fatti, r + fatti, std::min(kPezzo, frame - fatti), insert, mandate);
 }
 
+// SLIP ROLL: livello del pezzo dalla sfumata di rilascio (1 → 0 in 10 ms), a coseno rialzato: niente spigoli
+static float livelloRoll(float c) { return 0.5f - 0.5f * std::cos(kPi * c); }
+
 void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
     bool on[4];
     for (int k = 0; k < 4; ++k) on[k] = acceso[k].load(std::memory_order_relaxed);
@@ -271,8 +274,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
     for (int k = 0; k < 4; ++k) {
         p1[k] = std::clamp(param1[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
         p2[k] = std::clamp(param2[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
-        // ECHO, TAPE, REVERB: la manopola in fondo suona come prima all'85% (traccia sempre piena sotto, 19/12)
-        w[k] = std::clamp(dryWet[k].load(std::memory_order_relaxed), 0.0f, 1.0f) * (k == kRoll ? 1.0f : 0.85f);
+        w[k] = std::clamp(dryWet[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
     }
     const float battito = std::clamp(secondiBattito.load(std::memory_order_relaxed), 0.05f, 4.0f);
     auto ritardoDi = [&](int e) {
@@ -311,12 +313,12 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
         if (on[kRoll] && !rollPremuto_ && rollVivo_) {
             // ripresa durante la coda: la voce che suonava (e quelle che già sfumavano) sfumano al livello che avevano,
             // perché da qui il consumo torna a 1
-            for (auto& u : uscenti_) u.g0 *= consumo_;
+            for (auto& u : uscenti_) u.g0 *= livelloRoll(consumo_);
             Uscente* posto = &uscenti_[0];
             for (auto& u : uscenti_) if (u.resto <= 0) { posto = &u; break; }
             posto->v = voce_;
             posto->resto = posto->durata = incrocioMax_;
-            posto->g0 = consumo_ * (entrata_ > 0 ? std::sin(0.5f * kPi * (1.0f - static_cast<float>(entrata_) / static_cast<float>(lungEntrata_))) : 1.0f);
+            posto->g0 = livelloRoll(consumo_) * (entrata_ > 0 ? std::sin(0.5f * kPi * (1.0f - static_cast<float>(entrata_) / static_cast<float>(lungEntrata_))) : 1.0f);
             rollVivo_ = false;
             daCoda = true;
         }
@@ -338,8 +340,9 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             const double lunghezza = lunghezzaRoll(battito);
             const bool indietro = p2[kRoll] >= 0.5f;
             const double bersaglioRapporto = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
-            // tenuto il pezzo si ripete uguale; lasciato sfuma in ~10 ms (si sente subito il brano dove è arrivato)
-            const float calo = on[kRoll] ? 1.0f : std::exp(-1.0f / (0.0015f * static_cast<float>(sr_)));
+            // tenuto il pezzo si ripete uguale; lasciato sfuma in 10 ms a coseno rialzato (si sente subito il brano dove
+            // è arrivato)
+            const float calo = on[kRoll] ? 0.0f : 1.0f / (0.01f * static_cast<float>(sr_));
             // tenuto: traccia sotto come gli altri effetti (piena fino a ore 12, poi sfuma); lasciato, torna subito
             // e la coda sfuma sopra
             const float seccoBersaglio = on[kRoll] ? seccoDi(w[kRoll]) : 1.0f;
@@ -399,15 +402,16 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                         voce_.pos = std::fmod(voce_.pos, lunghezza);
                     }
                 }
-                consumo_ *= calo;
-                const float xl = sl * consumo_, xr = sr * consumo_;
+                consumo_ = std::max(0.0f, consumo_ - calo);
+                const float g = livelloRoll(consumo_);
+                const float xl = sl * g, xr = sr * g;
                 wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
                 seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampaRoll_);
                 const float bagnato = bagnatoDi(wet_[kRoll]);
                 l[i] = l[i] * seccoRoll_ + xl * bagnato;
                 r[i] = r[i] * seccoRoll_ + xr * bagnato;
             }
-            if (!on[kRoll] && consumo_ < 1e-3f && seccoRoll_ > 0.999f) {  // coda finita, traccia tornata
+            if (!on[kRoll] && consumo_ <= 0.0f && seccoRoll_ > 0.999f) {  // coda finita, traccia tornata
                 rollVivo_ = false;
                 seccoRoll_ = 1.0f;
                 for (auto& u : uscenti_) u.resto = 0;
@@ -480,11 +484,12 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     ritardoDub_ += std::clamp((bersaglioR - ritardoDub_) * (1.0 - static_cast<double>(kNastro_)), -0.8, 0.8);
                     faseWow_ += 0.5 / sr_;
                     if (faseWow_ >= 1.0) faseWow_ -= 1.0;
-                    // wow (0,5 Hz, ±0,3%) e flutter (6,5 Hz, ±0,05%) del motore del nastro
-                    const double wow = 1.0 + 0.003 * std::sin(2.0 * 3.14159265358979 * faseWow_) +
-                                       0.0005 * std::sin(2.0 * 3.14159265358979 * 13.0 * faseWow_);
-                    const float dl = dub_.leggiHermite(dub_.l, ritardoDub_ * wow);
-                    const float dr = dub_.leggiHermite(dub_.r, ritardoDub_ * wow * 1.007);
+                    // wow (0,5 Hz) e flutter (6,5 Hz) del motore: velocità ±0,3% / ±0,05% qualunque sia il tempo, cioè
+                    // scarto del ritardo ±0,95 ms / ±12 µs (ampiezza = velocità / 2πf)
+                    const double wow = sr_ * (0.00095 * std::sin(2.0 * 3.14159265358979 * faseWow_) +
+                                              0.0000122 * std::sin(2.0 * 3.14159265358979 * 13.0 * faseWow_));
+                    const float dl = dub_.leggiHermite(dub_.l, ritardoDub_ + wow);
+                    const float dr = dub_.leggiHermite(dub_.r, ritardoDub_ * 1.007 + wow);
                     const float fb = 0.95f * macroDub_;
                     float lp, hp, fl, fr, scarto;
                     // saturazione morbida solo sul giro (col feedback alto niente esplosioni; la traccia resta pulita)
@@ -571,7 +576,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
         }
     }
 
-    // la traccia passa sempre piena sotto echo / tape / reverb (manopola al massimo = 85%, 19/12)
+    // la traccia passa sempre piena sotto echo / tape / reverb: in fondo alla manopola suona come prima all'85% (effetto
+    // pieno + traccia piena, 19/12); la tabella dell'effetto (bagnatoDi) resta quella di prima
     for (int i = 0; i < n; ++i) {
         l[i] += wL_[i];
         r[i] += wR_[i];
