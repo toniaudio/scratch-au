@@ -24,6 +24,10 @@ Non c'è streaming (Spotify ecc.): suona solo i file che hai nel telefono o su u
 
 ## 2. La schermata
 
+
+![Vista DECK sul telefono: waveform in alto, dischi, CUE / Play / SYNC, pad, pitch e, al centro, filtri, volumi e crossfader](manuale/1-principale.png)
+*Vista DECK sul telefono: waveform in alto, dischi, CUE / Play / SYNC, pad, pitch e, al centro, filtri, volumi e crossfader*
+
 **Barra in alto:** pulsante libreria a sinistra (A) e a destra (B), titolo, artista, BPM e tempo che manca.
 Al centro c'è il nome **DVS**: **toccandolo si aprono le Opzioni**.
 
@@ -41,11 +45,19 @@ Al centro c'è il nome **DVS**: **toccandolo si aprono le Opzioni**.
 
 Su un **tablet** il layout è tutto insieme, con le schede MIXER / FX / SAMPLER al centro.
 
+
+![Layout tablet: tutto sulla stessa schermata](manuale/0-tablet.png)
+*Layout tablet: tutto sulla stessa schermata*
+
 **Colori:** il resto è grigio. Il colore c'è solo nelle waveform e al centro dei dischi: **deck A rosso, deck B blu**.
 
 ---
 
 ## 3. Caricare un brano
+
+
+![La libreria: cerca, schede Tutti / Cartelle / Playlist / Recenti, tasti A e B per caricare](manuale/2-libreria.png)
+*La libreria: cerca, schede Tutti / Cartelle / Playlist / Recenti, tasti A e B per caricare*
 
 1. Tocca il pulsante **libreria** in alto (A a sinistra, B a destra): si apre la stessa finestra per entrambi.
 2. Cerca per nome oppure usa le schede **Tutti · Cartelle · Playlist · Recenti**. Vedi anche BPM e durata.
@@ -54,6 +66,10 @@ Su un **tablet** il layout è tutto insieme, con le schede MIXER / FX / SAMPLER 
 
 **Chiavetta USB o scheda SD:** nella scheda *Cartelle* compare una riga per ogni archivio; ci entri e navighi per
 cartelle (◂ = torna su). *(Da provare sul tuo telefono con la chiavetta.)*
+
+
+![Scheda Cartelle](manuale/3-libreria-cartelle.png)
+*Scheda Cartelle*
 
 Al caricamento il brano **suona già dopo il primo secondo**, mentre il resto si decodifica. La waveform cresce man
 mano; BPM e griglia arrivano a fine analisi (la prima volta per ogni brano; le volte dopo sono subito pronti).
@@ -122,6 +138,10 @@ Tasto **DVS** accanto al pitch: il deck segue il vinile timecode. Vedi la sezion
 
 ## 6. Hot cue, loop, griglia
 
+
+![Vista PAD: hot cue e loop in grande](manuale/1c-telefono-pad.png)
+*Vista PAD: hot cue e loop in grande*
+
 ### Hot cue (3, colori giallo / verde / viola)
 - **Pad vuoto, tocco:** salva il punto.
 - **Tocco su pad pieno:** salta lì (in play continua a suonare).
@@ -136,6 +156,10 @@ allunga subito. L'inizio e la fine si agganciano al colpo vero (kick/snare). Spe
 **continua da lì**.
 
 ### Griglia a mano (scheda GRIGLIA nei pad del deck)
+
+
+![Scheda GRIGLIA, con SLIP e Q attivi](manuale/1d-griglia-slip.png)
+*Scheda GRIGLIA, con SLIP e Q attivi*
 - **◀ ▶** spostano la griglia di 5 ms.
 - **QUI** = la battuta più vicina va sulla puntina e diventa la "1". Tenuto = torna alla griglia dell'analisi.
 - **÷2 ×2** correggono un BPM trovato a metà o a doppio.
@@ -144,6 +168,10 @@ allunga subito. L'inizio e la fine si agganciano al colpo vero (kick/snare). Spe
 ---
 
 ## 7. Mixer
+
+
+![Vista MIXER: gain, EQ, filtri, volumi, master, cuffie, REC](manuale/1b-telefono-mixer.png)
+*Vista MIXER: gain, EQ, filtri, volumi, master, cuffie, REC*
 
 Per ogni canale (dal centro verso l'esterno):
 
@@ -177,6 +205,10 @@ Ogni effetto ha i tasti **A** e **B** (uno per deck, anche insieme):
 
 Sul trackpad muovi i **2 knob** dell'effetto (valgono per entrambi i deck): **X = knob 1, Y = knob 2**.
 
+
+![Pannello FX: un trackpad per effetto, tasti A e B sotto, valori in basso](manuale/6b-fx-trackpad.png)
+*Pannello FX: un trackpad per effetto, tasti A e B sotto, valori in basso*
+
 | Effetto | Knob 1 (X) | Knob 2 (Y) |
 |---|---|---|
 | **BEAT ECHO** | DRY/WET | TEMPO a scatti: 1/8 · 3/16 · 1/4 · 1/2 · 1/1 battito |
@@ -195,12 +227,20 @@ piena sotto** (non senti mai solo l'effetto). Le code (eco, riverbero) dopo il f
 
 ## 9. Campionatore e One Deck
 
+
+![Vista SAMPLER: 8 pad](manuale/11e-telefono-sampler.png)
+*Vista SAMPLER: 8 pad*
+
 Il **campionatore** ha **8 pad**. Pad vuoto: ti si apre la stessa libreria, tocca un brano per assegnarlo.
 Ogni pad ha un modo: **UNA VOLTA · LOOP · TIENI**. Con **MODIFICA** cambi suono/modo o togli il suono.
 
 - **EDIT:** mostra la forma d'onda con le maniglie **INIZIO** e **FINE** (trascina o tocca, la più vicina si
   muove), − / + di 10 ms, ▶ tenuto per ascoltare, TUTTO, FATTO. Il tasto **GRIGLIA** fa agganciare le maniglie
   alle battute del suono. Il file originale non viene toccato.
+
+
+![EDIT del campionatore](manuale/11g-sampler-edit.png)
+*EDIT del campionatore*
 - **A TEMPO** (per pad): il pad aspetta la prossima battuta di un deck e suona alla velocità del brano che gira
   (il tono cambia come col pitch). Serve il BPM del suono.
 - **Volume:** manopola VOL nel pannello.
@@ -213,11 +253,19 @@ Ogni pad ha un modo: **UNA VOLTA · LOOP · TIENI**. Con **MODIFICA** cambi suon
 ## 10. Cuffie e uscite audio
 
 ### Pre-ascolto in cuffia
+
+
+![Mixer con le cuffie attive](manuale/12-mixer-cuffie.png)
+*Mixer con le cuffie attive*
 Serve una **scheda audio USB con almeno 4 uscite** (1-2 = master, 3-4 = cuffie). Si attiva in
 **Opzioni › Audio**. Poi usi i tasti cuffia del mixer, la manopola **CUE/MASTER** (solo pre-ascolto … solo master)
 e il volume cuffie.
 
 ### Mixer esterno
+
+
+![Con il mixer esterno la parte mixer sparisce](manuale/12c-mixer-esterno.png)
+*Con il mixer esterno la parte mixer sparisce*
 Sempre in Opzioni › Audio: **MIXER interno / esterno**. Con il mixer esterno (scheda a 4 uscite) il deck A esce
 su 1-2 e il deck B su 3-4; **la parte mixer dell'app sparisce** (restano FX e meter), il gain lo fai sul tuo mixer
 e **REC è bloccato**. Se hai più schede a 4 uscite compare la riga **Scheda** per sceglierla.
@@ -228,12 +276,20 @@ sola con la scheda (chiede un permesso USB). Con la Flow 8 funziona. Il MIDI del
 il collegamento diretto è attivo.
 
 ### Diagnostica
+
+
+![Opzioni › Audio](manuale/5-opzioni-audio.png)
+*Opzioni › Audio*
 In Opzioni › Audio c'è la **Diagnostica** (ritardo, interruzioni, carico, eventi audio) e il tasto **COPIA** per
 incollare il testo in chat se qualcosa non va.
 
 ---
 
 ## 11. DVS — vinili timecode
+
+
+![Opzioni › DVS: scope del segnale, taratura, timecode, modalità](manuale/10-opzioni-dvs.png)
+*Opzioni › DVS: scope del segnale, taratura, timecode, modalità*
 
 Per suonare i brani con un giradischi e un vinile **Serato** o **Traktor MK2** serve una scheda audio con ingresso.
 
@@ -258,12 +314,19 @@ assoluta dove dice il vinile).
 
 ## 12. Controller MIDI
 
+
+![Opzioni › MIDI: controller, mappature, assegnazioni](manuale/9-opzioni-midi.png)
+*Opzioni › MIDI: controller, mappature, assegnazioni*
+
 Collega il controller via USB (anche con un hub). Opzioni › **MIDI**:
 
 - **CONTROLLER:** i controller collegati (pallino verde) o con assegnazioni salvate. Ne puoi usare **più insieme**.
 - **LEARN:** scegli un comando, poi muovi il controllo sul controller. Sulla schermata principale puoi anche usare
   la **modalità LEARN** (barra verde in alto, comandi bordati di verde): tocchi un comando sullo schermo e muovi il
   controllo.
+
+![Modalità LEARN](manuale/8-midi-learn.png)
+*Modalità LEARN sulla schermata principale*
 - **Configurazione completa:** una procedura guidata, un controllo alla volta (si salta quello che manca).
 - **Assegnazioni:** schede **DECK A · DECK B · COMUNI**. Un pallino verde = comando già assegnato. Il riquadro in
   alto mostra il comando scelto, i controlli assegnati (✕ per toglierli) e il tasto **ASSEGNA**.
@@ -277,6 +340,10 @@ Collega il controller via USB (anche con un hub). Opzioni › **MIDI**:
 ---
 
 ## 13. Opzioni
+
+
+![Le Opzioni (si aprono toccando DVS)](manuale/4-opzioni.png)
+*Le Opzioni (si aprono toccando DVS)*
 
 Si aprono **toccando DVS in alto al centro**. Schede:
 - **Generale:** frizione slipmat, avvio, frenata, sensibilità del piatto, escursione pitch ±8/16/50, curva e
