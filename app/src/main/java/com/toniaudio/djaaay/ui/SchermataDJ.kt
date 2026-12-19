@@ -97,6 +97,7 @@ private fun Corpo(app: StatoApp, c: Controllore, telefono: Boolean) {
                 if (app.libreriaAperta) Libreria(app, c, Modifier.fillMaxSize())
             }
         }
+        if (app.grigliaDeck >= 0) PannelloGriglia(app, app.grigliaDeck, c, if (telefono) 44.dp else 38.dp)
         if (app.midi.learn || app.midi.procedura != null) BarraLearn(app, c)
         if (app.opzioniAperte) FinestraOpzioni(app, c)
         Messaggio(app)
@@ -167,4 +168,28 @@ private fun PillolaLearn(testo: String, onTocco: () -> Unit) {
             .pointerInput(Unit) { detectTapGestures { onTocco() } }
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) { Text(testo, color = Colori.Verde, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+}
+
+/** Pannello della griglia (tocco lungo sul BPM): ◀ ▶ ±5 ms, QUI, ÷2, ×2. Un tocco fuori lo chiude. */
+@Composable
+private fun PannelloGriglia(app: StatoApp, d: Int, c: Controllore, barra: androidx.compose.ui.unit.Dp) {
+    val m = LocalMisure.current
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { app.grigliaDeck = -1 } })
+    Box(Modifier.fillMaxSize().padding(top = barra + 4.dp, start = 8.dp, end = 8.dp), contentAlignment = if (d == 0) Alignment.TopStart else Alignment.TopEnd) {
+        Column(
+            Modifier.width(300.dp).background(Colori.Pannello, RoundedCornerShape(10.dp)).padding(10.dp)
+                .pointerInput(Unit) { detectTapGestures { } },
+        ) {
+            Etichetta("GRIGLIA ${if (d == 0) "A" else "B"}", Colori.Testo, m.testoTasto)
+            Row(Modifier.fillMaxWidth().height(if (m.telefono) 44.dp else 38.dp).padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                val t = Modifier.weight(1f).fillMaxSize()
+                Tasto(t, onTocco = { c.grigliaSposta(d, -0.005) }) { Freccia(sinistra = true) }
+                Tasto(t, onTocco = { c.grigliaSposta(d, +0.005) }) { Freccia(sinistra = false) }
+                Tasto(Modifier.weight(1.3f).fillMaxSize(), onTocco = { c.grigliaQui(d) }, onTieni = { c.grigliaRipristina(d) }) { Etichetta("QUI", Colori.Testo, m.testoTasto) }
+                Tasto(t, onTocco = { c.grigliaTempo(d, doppio = false) }) { Etichetta("÷2", Colori.Testo, m.testoTasto) }
+                Tasto(t, onTocco = { c.grigliaTempo(d, doppio = true) }) { Etichetta("×2", Colori.Testo, m.testoTasto) }
+            }
+            Etichetta("QUI tenuto = torna all'analisi", Colori.Spento, 8.sp, Modifier.padding(top = 6.dp))
+        }
+    }
 }

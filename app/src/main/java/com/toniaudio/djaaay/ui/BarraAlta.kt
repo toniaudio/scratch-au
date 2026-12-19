@@ -147,7 +147,11 @@ private fun InfoDeck(app: StatoApp, deck: StatoDeck, c: Controllore, modifier: M
             }
         }
         val tempo = @Composable {
-            Column(horizontalAlignment = if (b) Alignment.Start else Alignment.End) {
+            // tocco lungo sul BPM = pannello della griglia (◀ ▶, QUI, ÷2, ×2)
+            Column(
+                Modifier.pointerInput(deck.indice) { detectTapGestures(onLongPress = { if (deck.brano != null) app.grigliaDeck = deck.indice }) },
+                horizontalAlignment = if (b) Alignment.Start else Alignment.End,
+            ) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     // col SYNC si mostra lo stesso BPM della guida (come djay): i due numeri coincidono e non ballano
                     val guida = app.deck[1 - deck.indice]

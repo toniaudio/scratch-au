@@ -95,7 +95,7 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                         }
                     }
                 }
-                Schede(listOf("HOT CUE", "LOOP", "GRIGLIA"), deck.tabPad, { deck.tabPad = it }, Modifier.fillMaxWidth(), m.schede)
+                Schede(listOf("HOT CUE", "LOOP"), deck.tabPad, { deck.tabPad = it }, Modifier.fillMaxWidth(), m.schede)
                 Pad(app, d, c)
             }
             if (d == 0) ColonnaPitch(app, d, c)
@@ -169,16 +169,6 @@ private fun Pad(app: StatoApp, d: Int, c: Controllore) {
                         }
                     }
                 }
-            }
-            // GRIGLIA: ◀ ▶ spostano le righe di 5 ms, QUI = la battuta 1 è qui (tenuto: torna quella dell'analisi)
-            2 -> {
-                Tasto(altezza.weight(1f), onTocco = { c.grigliaSposta(d, -0.005) }) { Freccia(sinistra = true) }
-                Tasto(altezza.weight(1f), onTocco = { c.grigliaSposta(d, +0.005) }) { Freccia(sinistra = false) }
-                Tasto(altezza.weight(1.3f), onTocco = { c.grigliaQui(d) }, onTieni = { c.grigliaRipristina(d) }) {
-                    Etichetta("QUI", Colori.Testo, m.testoTasto)
-                }
-                Tasto(altezza.weight(1f), onTocco = { c.grigliaTempo(d, doppio = false) }) { Etichetta("÷2", Colori.Testo, m.testoTasto) }
-                Tasto(altezza.weight(1f), onTocco = { c.grigliaTempo(d, doppio = true) }) { Etichetta("×2", Colori.Testo, m.testoTasto) }
             }
             else -> {
                 Assegnabile(app, c, AzioneMidi.LOOP_MEZZO, d, altezza.weight(1f)) {

@@ -155,7 +155,7 @@ class StatoDeck(val indice: Int) {
     var loopInizio by mutableDoubleStateOf(0.0)
     var loopBattuta by mutableDoubleStateOf(0.0)  // battuta (della griglia) dove parte il loop
     var loopIndice by mutableIntStateOf(7)  // 4 battute
-    var tabPad by mutableIntStateOf(0)  // 0 hot cue, 1 loop, 2 griglia
+    var tabPad by mutableIntStateOf(0)  // 0 hot cue, 1 loop (la griglia sta nel pannello del tocco lungo sul BPM)
     val fx = StatoFx()  // accensione per deck; i knob sono uguali sui due deck (Controllore.fxKnob li copia)
     var dvs by mutableStateOf(false)  // il deck segue il vinile timecode
 
@@ -396,6 +396,7 @@ class StatoDvs {
 
 class StatoApp {
     // libreria unica per i due deck (finestra sotto le waveform; il brano va nel deck col tasto A / B)
+    var grigliaDeck by mutableIntStateOf(-1)  // pannello della griglia aperto per questo deck (tocco lungo sul BPM), -1 = chiuso
     var libreriaAperta by mutableStateOf(false)
     var libCerca by mutableStateOf("")
     var libScheda by mutableIntStateOf(0)  // 0 tutti, 1 cartelle, 2 playlist, 3 recenti
