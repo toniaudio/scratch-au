@@ -97,7 +97,7 @@ private fun Corpo(app: StatoApp, c: Controllore, telefono: Boolean) {
                 if (app.libreriaAperta) Libreria(app, c, Modifier.fillMaxSize())
             }
         }
-        if (app.grigliaDeck >= 0) PannelloGriglia(app, app.grigliaDeck, c, if (telefono) 44.dp else 38.dp)
+        if (app.grigliaDeck >= 0 && app.deck[app.grigliaDeck].brano != null) PannelloGriglia(app, app.grigliaDeck, c, if (telefono) 44.dp else 38.dp)
         if (app.midi.learn || app.midi.procedura != null) BarraLearn(app, c)
         if (app.opzioniAperte) FinestraOpzioni(app, c)
         Messaggio(app)
