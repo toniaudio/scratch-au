@@ -263,6 +263,7 @@ class StatoMixer {
     var master by mutableFloatStateOf(0.8f)
     var livelloL by mutableFloatStateOf(0f)
     var livelloR by mutableFloatStateOf(0f)
+    var limita by mutableStateOf(false)  // spia LIM: il limitatore del master sta abbassando
     var rec by mutableStateOf(false)
     var recSecondi by mutableDoubleStateOf(0.0)
     var tab by mutableIntStateOf(0)  // 0 mixer, 1 fx, 2 sampler (non in One Deck)

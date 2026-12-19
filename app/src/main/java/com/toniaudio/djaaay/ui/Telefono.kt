@@ -182,6 +182,7 @@ private fun MixerTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
                         Meter(m.livelloL, Modifier.width(6.dp).fillMaxHeight())
                         Meter(m.livelloR, Modifier.width(6.dp).fillMaxHeight())
                     }
+                    Etichetta("LIM", if (m.limita) Colori.RossoMeter else Colori.Scuro, 8.sp)
                     // cuffie: CUE/MASTER e volume
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {

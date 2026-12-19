@@ -782,6 +782,10 @@ static void testMixer() {
     const Esito e = gira(m, 1.0);
     verifica(e.picco <= 1.0f && !e.nan, "limitatore: niente oltre ±1 e nessun NaN");
     verifica(m.mixer.livelloL.load() > 0.5f, "il meter del master si muove");
+    verifica(m.mixer.limita.load() < 0.9f, "spia LIM: il limitatore lavora coi deck al massimo");
+    m.mixer.master = 0.2f;
+    gira(m, 1.0);
+    verifica(m.mixer.limita.load() > 0.98f, "spia LIM spenta col master basso");
 }
 
 static void testWaveform() {

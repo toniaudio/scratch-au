@@ -161,6 +161,7 @@ private fun ColonnaMaster(app: StatoApp, c: Controllore) {
             Meter(m.livelloL, Modifier.width(5.dp).fillMaxHeight())
             Meter(m.livelloR, Modifier.width(5.dp).fillMaxHeight())
         }
+        Etichetta("LIM", if (m.limita) Colori.RossoMeter else Colori.Scuro, 8.sp)
         // cuffie: CUE/MASTER e volume
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Assegnabile(app, c, AzioneMidi.MIX_CUFFIE, 0) {

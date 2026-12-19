@@ -84,7 +84,7 @@ class Controllore(
     private val piattaforma: Piattaforma,
     private val scope: CoroutineScope,
 ) {
-    private val istantanea = DoubleArray(41)
+    private val istantanea = DoubleArray(42)
     // usati già nell'init (caricaCampionatore): vanno dichiarati prima
     private var campionatoreRipristinato = false
     private val campioniSalvati = arrayOfNulls<Long>(8)
@@ -142,6 +142,7 @@ class Controllore(
         }
         stato.mixer.livelloL = istantanea[16].toFloat()
         stato.mixer.livelloR = istantanea[17].toFloat()
+        stato.mixer.limita = istantanea[41] < 0.98
         stato.mixer.rec = istantanea[18] > 0.5
         stato.mixer.recSecondi = istantanea[19]
         for ((i, p) in stato.campionatore.pad.withIndex()) {

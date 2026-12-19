@@ -205,7 +205,7 @@ void Mixer::somma(const float* aL, const float* aR, const float* bL, const float
     master_ = avvicina(master_, m * m, kMaster);
     const float inv = 1.0f / static_cast<float>(frame);
 
-    float pL = 0.0f, pR = 0.0f;
+    float pL = 0.0f, pR = 0.0f, rMin = 1.0f;
     const float soglia = 0.95f;
     for (int i = 0; i < frame; ++i) {
         const float gm = master0 + (master_ - master0) * static_cast<float>(i + 1) * inv;
@@ -222,6 +222,7 @@ void Mixer::somma(const float* aL, const float* aR, const float* bL, const float
         const float picco = std::max(std::fabs(l), std::fabs(r));
         const float vorrei = picco > soglia ? soglia / picco : 1.0f;
         riduzione_ = std::min(vorrei, riduzione_ + (1.0f - riduzione_) * rilascio_);
+        rMin = std::min(rMin, riduzione_);
         l = std::clamp(l * riduzione_, -1.0f, 1.0f);
         r = std::clamp(r * riduzione_, -1.0f, 1.0f);
 
@@ -232,6 +233,7 @@ void Mixer::somma(const float* aL, const float* aR, const float* bL, const float
     }
     livelloL.store(pL, std::memory_order_relaxed);
     livelloR.store(pR, std::memory_order_relaxed);
+    limita.store(rMin, std::memory_order_relaxed);
     if (cuffie == nullptr) return;
     if (frame > kMaxCuffie) {
         std::fill(cuffie, cuffie + 2 * frame, 0.0f);

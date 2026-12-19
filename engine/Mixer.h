@@ -55,6 +55,7 @@ public:
     std::atomic<bool> inverti{false};
     std::atomic<float> master{0.8f};
     std::atomic<float> livelloL{0.0f}, livelloR{0.0f};
+    std::atomic<float> limita{1.0f};  // guadagno minimo del limitatore nel blocco (1 = non lavora)
     std::atomic<float> mixCuffie{0.0f};     // 0 = solo pre-ascolto … 1 = solo master
     std::atomic<float> volumeCuffie{0.8f};
     std::atomic<bool> esterno{false};  // mixer esterno: il Motore usa senzaMixer al posto di render (con 4 uscite)

@@ -755,6 +755,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     fermo = 0 (niente movimenti col rumore); lenti 0,03–0,07× letti fluidi (±2–5% su 20 ms); scratch: la posizione
     riletta dopo combacia con la velocità entro ~10 ms; backspin a −3,5× velocità giusta, i salti di ~2 s erano la
     puntina che salta un solco (1 giro = 1,8 s; conteggio dei cicli del segnale). Strumenti: `strumenti/tcpos`, `tcvel`.
+- **Spia LIM** (19/12, richiesta dell'utente): sotto i meter del MASTER (tablet e telefono) la scritta LIM diventa rossa
+  quando il limitatore del master abbassa il volume (`Mixer::limita` = guadagno minimo del blocco, stato[41] < 0,98).
+  Col mixer esterno non c'è (niente limitatore, la sezione mixer sparisce).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
