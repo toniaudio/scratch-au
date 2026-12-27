@@ -156,8 +156,8 @@ private:
     float kNastro_ = 0.0f;
     FiltroSVF dubLp_[2], dubHp_[2];
     double faseWow_ = 0.0;
-    // REVERB: due piastre di Dattorro fisse (15/12, scelta dell'utente): "stanza piccola" e "ampia", la Y sfuma l'entrata
-    // dall'una all'altra (le code già partite finiscono da sole; la grandezza di una piastra non può cambiare mentre
+    // REVERB: due piastre di Dattorro fisse (15/12, scelta dell'utente): "stanza piccola" e "ampia", la Y sfuma l'uscita
+    // dall'una all'altra (ricevono sempre entrambe il suono, così girando cambia anche la coda già partita; la grandezza di una piastra non può cambiare mentre
     // suona senza far scivolare il tono)
     struct Piastra {
         float scala = 1.0f;          // frequenza / 29761 Hz × grandezza

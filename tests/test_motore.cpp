@@ -2236,7 +2236,51 @@ static void testEffetti() {
             verifica(std::fabs(lr) / std::sqrt(ll * rr) < 0.3, "reverb: stereo largo");
             if (std::fabs(lr) / std::sqrt(ll * rr) >= 0.3) std::printf("     correlazione %.3f\n", lr / std::sqrt(ll * rr));
         }
-        verifica(energia[0] < energia[1] && energia[1] < energia[2], "reverb: coda corta (stanza piccola) < media < lunga (stanza grande)");
+        verifica(energia[0] < 0.5 * energia[1] && energia[0] < 0.5 * energia[2], "reverb: coda corta con la stanza, lunga da metà corsa in su");
+    }
+    {  // REVERB: girando la Y a traccia ferma la coda passa subito all'altro motore, senza cali né scalini di volume
+        std::vector<float> in(static_cast<size_t>(10 * sr), 0.0f);
+        uint32_t x = 7;
+        for (size_t i = 0; i < in.size(); ++i) {
+            const double t = static_cast<double>(i) / sr, b = std::fmod(t, 0.5);
+            x = x * 1664525u + 1013904223u;
+            in[i] = static_cast<float>(0.2 * std::exp(-b * 20) * (static_cast<float>(x >> 8) / 8388608.0f - 1.0f) +
+                                       0.08 * (std::sin(2 * M_PI * 440 * t) + std::sin(2 * M_PI * 1320 * t)));
+        }
+        for (size_t i = static_cast<size_t>(6 * sr); i < in.size(); ++i) in[i] = 0.0f;  // la traccia si ferma, poi si gira
+        auto coda = [&](float prima, float dopo) {
+            Effetto e;
+            e.prepara(sr);
+            e.param1[kReverb] = prima;
+            e.param2[kReverb] = 0.5f;
+            e.dryWet[kReverb] = 0.6f;
+            e.acceso[kReverb] = true;
+            auto y = passaEffetto(e, in, [&](size_t i) { if (i >= static_cast<size_t>(6 * sr)) e.param1[kReverb] = dopo; });
+            for (size_t i = 0; i < y.size(); ++i) y[i] -= in[i];
+            return y;
+        };
+        auto db = [&](const std::vector<float>& v, double a, double b) {
+            double s = 0;
+            for (size_t i = static_cast<size_t>(a * sr); i < static_cast<size_t>(b * sr); ++i) s += double(v[i]) * v[i];
+            return 10 * std::log10(s + 1e-20);
+        };
+        const auto stanza = coda(0, 0), ampia = coda(1, 1), giro = coda(0, 1);
+        const double diff = db(stanza, 3, 6) - db(ampia, 3, 6);
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "reverb: stanza e ampia con volume vicino (%.1f dB)", diff);
+        verifica(std::fabs(diff) < 5.0, testo);
+        verifica(std::fabs(db(giro, 6.4, 7.0) - db(ampia, 6.4, 7.0)) < 1.0, "reverb: girata la Y la coda cambia subito");
+        // pad lasciato sulla stanza, Y girata sull'ampia 1,5 s dopo: la coda lunga c'è ancora
+        Effetto e;
+        e.prepara(sr);
+        e.param1[kReverb] = 0.0f;
+        e.dryWet[kReverb] = 0.6f;
+        e.acceso[kReverb] = true;
+        const auto y = passaEffetto(e, in, [&](size_t i) {
+            if (i >= static_cast<size_t>(6 * sr)) e.acceso[kReverb] = false;
+            if (i >= static_cast<size_t>(7.5 * sr)) e.param1[kReverb] = 1.0f;
+        });
+        verifica(piccoTra(y, 7.7, 8.2, sr) > 1e-4f, "reverb: girata la Y dopo il rilascio, la coda ampia suona ancora");
     }
     {  // REVERB: la coda non ha bassi (100 Hz almeno 30 dB sotto i 2 kHz), così non impasta il mix
         auto coda = [&](double hz) {

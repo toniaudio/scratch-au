@@ -172,8 +172,8 @@ void Effetto::prepara(double sampleRate) {
     eco_.prepara(linea);
     dub_.prepara(linea);
     // stanza piccola: corta, vicina, prime riflessioni; ampia: bassi tolti da 1 kHz, larga, coda lunga (scelte dell'utente 15/12)
-    stanza_.prepara(sampleRate, 0.6, 0.5f, 0.003f, 300.0f, 11000.0f, 7000.0f, 0.9f, 0.5f, 0.6f, 1.3f);
-    ampia_.prepara(sampleRate, 1.4, 2.2f, 0.025f, 1000.0f, 14000.0f, 12000.0f, 1.0f, 1.0f, 0.0f, 1.0f);
+    stanza_.prepara(sampleRate, 0.6, 0.5f, 0.003f, 300.0f, 11000.0f, 7000.0f, 0.9f, 0.5f, 0.6f, 0.9f);
+    ampia_.prepara(sampleRate, 1.4, 2.2f, 0.025f, 1000.0f, 14000.0f, 12000.0f, 1.0f, 1.0f, 0.0f, 1.8f);
     const auto cattura = static_cast<size_t>(kCattura * sampleRate);
     catturaL_.assign(cattura, 0.0f);
     catturaR_.assign(cattura, 0.0f);
@@ -504,8 +504,8 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 }
                 break;
             }
-            default: {  // REVERB: due piastre fisse, knob 2 (Y) sfuma l'entrata da "stanza piccola" ad "ampia" (a potenza
-                // costante: a metà le due insieme); DAMP (solo MIDI generico) sposta lo smorzamento di ±1 ottava
+            default: {  // REVERB: due piastre fisse sempre alimentate, knob 2 (Y) sfuma l'USCITA da "stanza piccola" ad "ampia"
+                // (a potenza costante): girando cambia subito anche la coda che sta già suonando. DAMP (solo MIDI generico) sposta lo smorzamento di ±1 ottava
                 const float sr = static_cast<float>(sr_);
                 if (yRev_ < 0.0f) yRev_ = p1[kReverb];
                 const float scalaDamp = std::pow(2.0f, -2.0f * (p2[kReverb] - 0.5f));
@@ -535,9 +535,9 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     modC_ = c2;
                     const float mod[2] = {static_cast<float>(modS_), static_cast<float>(modC_)};
                     float sl, sr2, al, ar;
-                    stanza_.passa(x * gStanza, mod, sr_, sl, sr2);
-                    ampia_.passa(x * gAmpia, mod, sr_, al, ar);
-                    const float yl = sl + al, yr = sr2 + ar;
+                    stanza_.passa(x, mod, sr_, sl, sr2);
+                    ampia_.passa(x, mod, sr_, al, ar);
+                    const float yl = gStanza * sl + gAmpia * al, yr = gStanza * sr2 + gAmpia * ar;
                     const float centro = 0.44f * (yl + yr), lato = 0.5f * kLargo * (yl - yr);
                     const float cl = (centro + lato) * bagnatoDi(wet), cr = (centro - lato) * bagnatoDi(wet);
                     // tetto: la traccia è il deck mentre il reverb è acceso; lasciato il pad il riferimento cala solo
@@ -555,7 +555,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                     duck_ += lisciaDuck * ((1.0f - 0.5f * std::clamp(1.0f - wet / 0.8f, 0.0f, 1.0f) * quota) - duck_);
                     wL_[i] += cl * tettoRev_ * duck_;
                     wR_[i] += cr * tettoRev_ * duck_;
-                    picco = std::max(picco, std::fabs(yl) + std::fabs(yr));
+                    picco = std::max(picco, std::fabs(sl) + std::fabs(sr2) + std::fabs(al) + std::fabs(ar));  // anche la piastra ora muta suona ancora
                 }
                 // l'oscillatore resta sul cerchio (gli arrotondamenti lo farebbero crescere o calare piano piano)
                 const double raggio = std::sqrt(modS_ * modS_ + modC_ * modC_);
