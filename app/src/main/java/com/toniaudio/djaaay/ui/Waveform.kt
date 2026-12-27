@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -202,7 +203,7 @@ private fun DrawScope.disegnaOnda(deck: StatoDeck, wf: com.toniaudio.djaaay.Wave
     }
     pennello.strokeWidth = largo + 0.3f  // un filo di sovrapposizione: niente fessure tra le barre
     val colori = intArrayOf(
-        Colori.deckBassi(deck.indice).toArgb(), Colori.deck(deck.indice).copy(alpha = 0.75f).toArgb(), Colori.Alti.toArgb(),
+        Colori.deckBassi(deck.indice).toArgb(), Colori.deck(deck.indice).copy(alpha = 0.75f).compositeOver(Colori.deckBassi(deck.indice)).toArgb(), Colori.Alti.toArgb(),
     )
     drawIntoCanvas { canvas ->
         for (banda in 0..2) {
