@@ -22,6 +22,7 @@ public:
     double sampleRate() const { return sr_; }
 
     Deck deck[2];
+    std::atomic<float> volumeAuto[2] = {1.0f, 1.0f};  // AUTOGAIN per deck (lineare, 1 = spento), prima di FX e mixer
     Campionatore campionatore;  // One Deck: sul canale B; altrimenti al master (o, mixer esterno, sul canale che si sente)
     Effetto effetto[2];  // FX di ogni deck, prima del mixer
     Mixer mixer;
@@ -52,6 +53,7 @@ private:
     int64_t suonaDa_[2] = {0, 0};  // frame da cui ogni deck suona (con la griglia)
     float aL_[kBlocco], aR_[kBlocco], bL_[kBlocco], bR_[kBlocco];
     float inL_[2 * kBlocco], inR_[2 * kBlocco], velIn_[2 * kBlocco], velTc_[2][kBlocco];
+    float auto_[2] = {1.0f, 1.0f}, kAuto_ = 0.0f;  // AUTOGAIN lisciato (~0,3 s: se arriva a brano in play non salta)
     float tcRec_[4 * kBlocco];  // segnale timecode da registrare, sinistro e destro alternati
     float master_[2 * kBlocco], cuffie_[2 * kBlocco];
     float sL_[kBlocco], sR_[kBlocco];  // campionatore fuori da One Deck

@@ -23,6 +23,7 @@ class BranoCaricato(
     val progresso: Float = 1f,  // parte già decodificata
     val finito: Boolean = true,
     val battiti: DoubleArray? = null,  // istanti delle battute se il tempo cambia (null = griglia fissa)
+    val guadagno: Float = 0f,  // AUTOGAIN: guadagno che porta il brano al volume di riferimento (0 = non ancora noto)
 )
 
 /** Le cose che dipendono da Android (in app: PiattaformaAndroid; nei test: una finta). */
@@ -107,6 +108,11 @@ class Controllore(
         if (stato.opzioni.cuffie) attivaCuffie(true, silenzioso = true)
         stato.permessoLibreria = piattaforma.haPermessoLibreria()
         stato.recenti = piattaforma.leggiPreferenza("recenti")?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
+        volumiNoti = piattaforma.leggiPreferenza("volumi")?.split(';')?.mapNotNull { voce ->
+            val i = voce.lastIndexOf('=')
+            val g = voce.substring(i + 1).toFloatOrNull()
+            if (i > 0 && g != null) voce.substring(0, i) to g else null
+        }?.toMap() ?: emptyMap()
         stato.bpmNoti = piattaforma.leggiPreferenza("bpm")?.split(';')?.mapNotNull { voce ->
             val parti = voce.split('=')
             if (parti.size == 2) parti[1].toDoubleOrNull()?.let { parti[0] to it } else null
@@ -753,6 +759,13 @@ class Controllore(
                         deck.posizione = 0.0
                         deck.hotCue.indices.forEach { deck.hotCue[it] = null }
                         deck.loopAttivo = false
+                        guadagni[d] = volumiNoti[brano.chiave] ?: 1f
+                        inviaAutogain(d)
+                    }
+                    if (c.guadagno > 0f) {
+                        guadagni[d] = c.guadagno
+                        inviaAutogain(d)
+                        ricordaVolume(brano, c.guadagno)
                     }
                     deck.waveform = c.waveform
                     // la griglia corretta a mano (se c'è) prende il posto di quella dell'analisi
@@ -785,6 +798,23 @@ class Controllore(
                 mostra("Non riesco a leggere \"${brano.titolo}\" (${e.message ?: "formato non supportato"})")
             }
         }
+    }
+
+    // ------------------------------------------------------------------ autogain
+    private val guadagni = floatArrayOf(1f, 1f)  // del brano in ogni deck (anche ad autogain spento)
+    private var volumiNoti = emptyMap<String, Float>()  // per brano: la seconda volta vale subito
+
+    private fun inviaAutogain(d: Int) = ponte.impostaDeck(d, ParDeck.AUTOGAIN, if (stato.opzioni.autogain) guadagni[d] else 1f)
+
+    fun autogain(acceso: Boolean) {
+        stato.opzioni.autogain = acceso
+        for (d in 0..1) inviaAutogain(d)
+        salvaOpzioni()
+    }
+
+    private fun ricordaVolume(brano: Brano, g: Float) {
+        volumiNoti = volumiNoti + (brano.chiave to g)
+        piattaforma.salvaPreferenza("volumi", volumiNoti.entries.joinToString(";") { "${it.key}=${it.value}" })
     }
 
     private fun ricordaBrano(brano: Brano, bpm: Double) {
@@ -2026,7 +2056,8 @@ class Controllore(
             // il quinto valore era "scratch sulla waveform" (tolto): resta il posto, così le opzioni salvate si rileggono
             listOf(o.frizione, o.avvio, o.frenata, o.sensibilita, 0f, o.escursione.toFloat(),
                 2f /* v[6]: ex buffer, ora lo regola il motore */, stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
-                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, 0f /* v[12]: ex modo compatibile */, if (o.usbDiretto) 1f else 0f).joinToString(","),
+                if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, 0f /* v[12]: ex modo compatibile */, if (o.usbDiretto) 1f else 0f,
+                if (o.autogain) 1f else 0f).joinToString(","),
         )
     }
 
@@ -2047,6 +2078,7 @@ class Controllore(
         }
         if (v.size >= 12) o.mixerEsterno = v[11] > 0.5f
         if (v.size >= 14) o.usbDiretto = v[13] > 0.5f
+        if (v.size >= 15) o.autogain = v[14] > 0.5f
     }
 }
 

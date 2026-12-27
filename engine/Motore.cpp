@@ -16,6 +16,7 @@ void Motore::prepara(double sampleRate) {
     campionatore.prepara(sampleRate);
     mixer.prepara(sampleRate);
     for (auto& t : timecode) t.prepara(sampleRate);
+    kAuto_ = coeffSmooth(0.3f, static_cast<float>(sampleRate));
     kVolC_ = coeffSmooth(0.01f, static_cast<float>(sampleRate));
     kInstrada_ = coeffSmooth(0.08f, static_cast<float>(sampleRate));  // passaggio da un canale all'altro in ~¼ s
 }
@@ -179,6 +180,16 @@ void Motore::render(float* uscita, int frame, int canali) {
             effetto[d].battutaQui = deck[d].haGriglia() && deck[d].aTempo() ? deck[d].battutaQui() : Effetto::kSenzaGriglia;
         deck[0].render(aL_, aR_, n, dvsA ? velTc_[0] : nullptr);
         deck[1].render(bL_, bR_, n, dvsB ? velTc_[due ? 1 : 0] : nullptr);
+        for (int d = 0; d < 2; ++d) {
+            float* const l = d == 0 ? aL_ : bL_;
+            float* const r = d == 0 ? aR_ : bR_;
+            const float g = volumeAuto[d].load(std::memory_order_relaxed);
+            for (int i = 0; i < n; ++i) {
+                auto_[d] = g + (auto_[d] - g) * kAuto_;
+                l[i] *= auto_[d];
+                r[i] *= auto_[d];
+            }
+        }
         if (suB_ != mixer.campionatoreSuB.load(std::memory_order_relaxed) && campionatore.inSilenzio()) suB_ = !suB_;
         const bool suB = suB_;
         if (suB) campionatore.render(bL_, bR_, n);  // One Deck: si somma al deck B (che è fermo), con gli FX di B

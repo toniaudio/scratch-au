@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "Filtri.h"
@@ -1045,6 +1046,43 @@ Waveform AnalisiProgressiva::waveform() const {
 }
 
 Tempo AnalisiProgressiva::tempo(const Traccia& t) const { return tempoDaCurva(attacchi_, sr_ / passo_, t); }
+
+float guadagnoAutomatico(const Traccia& t) {
+    // energia a finestre di 0,4 s; silenzi (< −60 dB) e parti oltre 10 dB sotto la media non contano (intro, break)
+    const int finestra = std::max(1, static_cast<int>(0.4 * t.sampleRate));
+    std::vector<double> energie;
+    double somma = 0.0;
+    int picco = 0, nella = 0;
+    int64_t fatti = 0, quanti = 0;
+    while (const int16_t* p = t.pezzo(fatti, quanti)) {
+        for (int64_t i = 0; i < quanti; ++i) {
+            const int sx = p[2 * i], dx = p[2 * i + 1];
+            picco = std::max({picco, std::abs(sx), std::abs(dx)});
+            somma += 0.5 * (static_cast<double>(sx) * sx + static_cast<double>(dx) * dx) / (32768.0 * 32768.0);
+            if (++nella == finestra) {
+                if (somma / finestra > 1e-6) energie.push_back(somma / finestra);
+                somma = 0.0;
+                nella = 0;
+            }
+        }
+        fatti += quanti;
+    }
+    if (energie.empty()) return 1.0f;  // silenzio o brano più corto di una finestra
+    double media = 0.0;
+    for (double e : energie) media += e;
+    media /= static_cast<double>(energie.size());
+    double forti = 0.0;
+    int n = 0;
+    for (double e : energie)
+        if (e >= 0.1 * media) {
+            forti += e;
+            ++n;
+        }
+    const double rms = std::sqrt(forti / std::max(1, n));
+    double g = std::clamp(std::pow(10.0, -12.0 / 20.0) / rms, 0.25, 4.0);
+    g = std::min(g, std::max(1.0, 1.41 * 32768.0 / std::max(1, picco)));
+    return static_cast<float>(g);
+}
 
 Waveform analizzaWaveform(const Traccia& t) {
     AnalisiProgressiva a(t.sampleRate);

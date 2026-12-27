@@ -134,6 +134,13 @@ private fun SchedaGenerale(app: StatoApp, c: Controllore) {
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Titolo("VOLUME")
+            Riga("Autogain", "tutti i brani allo stesso volume") {
+                Switch(
+                    o.autogain, { c.autogain(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Colori.Verde, checkedThumbColor = Color.White, uncheckedTrackColor = Colori.Linea),
+                )
+            }
             Titolo("CROSSFADER")
             RigaScelta("Curva", listOf("Taglio", "Lineare", "Morbida"), app.mixer.curva) { c.curva(it) }
             RigaInterruttore("Inverti (hamster)", app.mixer.inverti) { c.inverti(it) }

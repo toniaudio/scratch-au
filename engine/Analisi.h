@@ -75,6 +75,10 @@ private:
     int inFinestra_ = 0;
 };
 
+// AUTOGAIN: il guadagno (lineare) che porta il brano al volume medio di riferimento (−12 dBFS RMS, contando solo le
+// parti che suonano), entro ±12 dB e senza portare il picco oltre +3 dB (lì lavora il limitatore del master).
+float guadagnoAutomatico(const Traccia& t);
+
 // Salvataggio dell'analisi: la seconda volta che si carica un brano la waveform è pronta subito.
 // Si salva solo il livello di dettaglio massimo, gli altri si ricostruiscono al caricamento (è rapidissimo).
 // Nel file c'è anche il tempo, così BPM e griglia non vanno ricalcolati.

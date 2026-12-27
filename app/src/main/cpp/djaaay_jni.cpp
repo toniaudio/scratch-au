@@ -728,7 +728,8 @@ JNIEXPORT jdouble JNICALL Java_com_toniaudio_djaaay_Motore_analizza(JNIEnv*, job
     return static_cast<double>(t.frame()) / t.sampleRate;
 }
 
-// Decodifica finita: analisi completata (e salvata nel file `cache`). Restituisce [bpm, prima battuta, durata in s]
+// Decodifica finita: analisi completata (e salvata nel file `cache`). Restituisce [bpm, prima battuta, durata in s,
+// guadagno dell'autogain]
 JNIEXPORT jdoubleArray JNICALL Java_com_toniaudio_djaaay_Motore_concludi(JNIEnv* env, jobject, jlong h, jstring cache) {
     if (h == 0) return nullptr;
     Caricamento* c = caricamento(h);
@@ -747,9 +748,9 @@ JNIEXPORT jdoubleArray JNICALL Java_com_toniaudio_djaaay_Motore_concludi(JNIEnv*
         }
     }
     c->concluso = true;
-    const jdouble valori[3] = {c->tempo.bpm, c->tempo.primoBattito, t.secondi()};
-    jdoubleArray r = env->NewDoubleArray(3);
-    env->SetDoubleArrayRegion(r, 0, 3, valori);
+    const jdouble valori[4] = {c->tempo.bpm, c->tempo.primoBattito, t.secondi(), djaaay::guadagnoAutomatico(t)};
+    jdoubleArray r = env->NewDoubleArray(4);
+    env->SetDoubleArrayRegion(r, 0, 4, valori);
     return r;
 }
 
@@ -839,7 +840,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_grigliaDeck(JNIEnv* env,
     uscita()->motore.deck[deck].impostaGriglia(g);
 }
 
-// Parametri del deck: 0 pitch, 1 frizione, 2 avvio (s), 3 frenata (s), 4 keylock (0/1), 5 DVS (0/1), 6 SYNC (0/1), 7 SLIP (0/1)
+// Parametri del deck: 0 pitch, 1 frizione, 2 avvio (s), 3 frenata (s), 4 keylock (0/1), 5 DVS (0/1), 6 SYNC (0/1), 7 SLIP (0/1), 8 AUTOGAIN (lineare)
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDeck(JNIEnv*, jobject, jint deck, jint parametro, jfloat v) {
     if (deck < 0 || deck > 1) return;
     djaaay::Deck& d = uscita()->motore.deck[deck];
@@ -852,6 +853,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDeck(JNIEnv*, job
         case 5: d.dvs.store(v >= 0.5f); break;
         case 6: d.sincro.store(v >= 0.5f); break;
         case 7: d.slip.store(v >= 0.5f); break;
+        case 8: uscita()->motore.volumeAuto[deck].store(std::clamp(v, 0.25f, 4.0f)); break;
         default: break;
     }
 }

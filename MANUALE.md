@@ -348,7 +348,8 @@ Collega il controller via USB (anche con un hub). Opzioni › **MIDI**:
 
 Si aprono **toccando DVS in alto al centro**. Schede:
 - **Generale:** frizione slipmat, avvio, frenata, sensibilità del piatto, escursione pitch ±8/16/50, curva e
-  inverti crossfader, One Deck.
+  inverti crossfader, One Deck, **Autogain** (tutti i brani allo stesso volume: il programma misura ogni brano mentre lo
+  carica e alza o abbassa il deck; spento di base, non tocca il campionatore).
 - **Audio:** scheda e uscite, pre-ascolto, mixer interno/esterno, collegamento Android/diretto, diagnostica.
 - **MIDI** e **DVS:** vedi sopra.
 

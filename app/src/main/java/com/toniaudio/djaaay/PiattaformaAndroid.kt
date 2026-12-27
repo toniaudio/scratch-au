@@ -178,7 +178,7 @@ class PiattaformaAndroid(
                     val r = Motore.concludi(h, cache)
                     val wf = Waveform(Motore.waveform(h).toList(), Motore.tempo(h)[2].toInt())
                     val battiti = griglia(h)
-                    withContext(Dispatchers.Main) { aggiorna(BranoCaricato(h, r[0], r[1], r[2], wf, 1f, true, battiti)) }
+                    withContext(Dispatchers.Main) { aggiorna(BranoCaricato(h, r[0], r[1], r[2], wf, 1f, true, battiti, r[3].toFloat())) }
                 }
 
                 val info = MediaCodec.BufferInfo()

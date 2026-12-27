@@ -3131,6 +3131,40 @@ static void testTimecode() {
     }
 }
 
+// AUTOGAIN: brani a volumi diversi finiscono allo stesso volume medio; i silenzi non contano
+static void testAutogain() {
+    auto rumoroso = [](float ampiezza, double silenzio) {
+        auto* t = sinusoide(440.0, 20.0, 48000.0, ampiezza);
+        if (silenzio > 0) {
+            std::vector<int16_t> zeri(static_cast<size_t>(silenzio * 48000.0) * 2, 0);
+            t->aggiungi(zeri.data(), static_cast<int64_t>(zeri.size() / 2), 2);
+        }
+        return t;
+    };
+    const struct { float a; double zitto; } casi[] = {{0.8f, 0}, {0.2f, 0}, {0.2f, 20}};
+    for (const auto& k : casi) {
+        auto* t = rumoroso(k.a, k.zitto);
+        const double dopo = 20.0 * std::log10(guadagnoAutomatico(*t) * k.a / std::sqrt(2.0));
+        char testo[100];
+        std::snprintf(testo, sizeof testo, "autogain: ampiezza %.1f, silenzio %.0f s → %.1f dB", k.a, k.zitto, dopo);
+        verifica(std::fabs(dopo + 12.0) < 0.3, testo);
+        Traccia::rilascia(t);
+    }
+    auto* muto = rumoroso(0.0f, 0);
+    verifica(guadagnoAutomatico(*muto) == 1.0f, "autogain: brano muto invariato");
+    Traccia::rilascia(muto);
+    Motore m;
+    m.prepara(48000.0);
+    m.deck[0].carica(sinusoide(440.0, 30.0));
+    m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+    gira(m, 1.0);  // passato l'avvio
+    const float pieno = gira(m, 0.5).picco;
+    m.volumeAuto[0] = 0.5f;
+    gira(m, 3.0);
+    const float meta = gira(m, 0.5).picco;
+    verifica(vicino(meta / pieno, 0.5, 0.02), "autogain: il motore scala il deck");
+}
+
 // DVS con Tempo = vinile: il tempo del deck (per SYNC, BPM, FX) è quello del vinile, e resta durante una sosta
 static void testTempoDelVinile() {
     Deck d;
@@ -4143,6 +4177,7 @@ int main() {
     testTimecode();
     testMovimentiLentiEVeloci();
     testTempoDelVinile();
+    testAutogain();
     testSlipEKeylockDvs();
     testDvsTempoESlip();
     testPreascolto();

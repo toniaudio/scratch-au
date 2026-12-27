@@ -48,6 +48,7 @@ object ParDeck {
     const val DVS = 5
     const val SINCRO = 6
     const val SLIP = 7
+    const val AUTOGAIN = 8  // guadagno lineare del deck (1 = spento)
 }
 
 /** Parametri di impostaDvs. */
