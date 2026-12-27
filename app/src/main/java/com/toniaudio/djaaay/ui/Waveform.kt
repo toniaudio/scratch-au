@@ -17,14 +17,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.dp
 import com.toniaudio.djaaay.LUNGHEZZE_LOOP
 import com.toniaudio.djaaay.StatoDeck
 import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
 /** Col brano in play, quanto tenere il dito sulla panoramica prima del salto. */
 private const val kAttesaSalto = 2000L
@@ -146,37 +152,64 @@ fun WaveformDeck(
     }
 }
 
+// Altezze: l'analisi salva la radice quadrata del picco; la potenza 1,6 ridà stacco ai colpi senza far sparire il piano.
+private val kAltezza = FloatArray(256) { (it / 255f).pow(1.6f) }
+private const val kCodaSecondi = 0.012f  // bassi e medi scendono in ~12 ms: attacco netto, niente dentini dell'onda
+
+// buffer riusati a ogni fotogramma (solo thread dell'interfaccia; il canvas copia i punti quando disegna)
+private var righe = Array(3) { FloatArray(0) }
+private val pennello = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+private fun riga(v: FloatArray, n: Int, x: Float, centro: Float, mezza: Float) {
+    v[n] = x; v[n + 1] = centro - mezza; v[n + 2] = x; v[n + 3] = centro + mezza
+}
+
+/**
+ * Ogni barra è una colonna dell'analisi (il picco di tutto il suo pezzo di brano) e scorre con lui, anche di frazioni
+ * di pixel: nessun colpo si perde e l'onda non "frigge" mentre si muove.
+ */
 private fun DrawScope.disegnaOnda(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, pxAlSecondo: Float, altezza: Float) {
     val framePerPx = wf.frequenza / pxAlSecondo
-    // il livello più dettagliato le cui colonne non sono più strette di un pixel
+    // il livello più dettagliato con barre larghe almeno un pixel
     var livello = 0
-    while (livello + 1 < wf.livelli.size && wf.framePerColonna(livello + 1) <= framePerPx) livello++
+    while (livello + 1 < wf.livelli.size && wf.framePerColonna(livello) < framePerPx) livello++
     val dati = wf.livelli[livello]
     val colonne = wf.colonne(livello)
-    val fpc = wf.framePerColonna(livello)
-    val passo = 2f  // una barra ogni 2 pixel
+    val secondi = wf.framePerColonna(livello).toDouble() / wf.frequenza  // durata di una colonna
+    val largo = (secondi * pxAlSecondo).toFloat()
+    val mezzo = size.width / 2 / pxAlSecondo
+    val prima = max(0, floor((deck.posizione - mezzo) / secondi).toInt())
+    val dopo = min(colonne, ceil((deck.posizione + mezzo) / secondi).toInt() + 1)
+    if (dopo <= prima) return
+    val coda = exp(-secondi.toFloat() / kCodaSecondi)
+    val inizio = max(0, prima - (3 * kCodaSecondi / secondi).toInt())  // le code cominciano prima del bordo sinistro
+    val punti = (dopo - prima) * 4
+    if (righe[0].size < punti) righe = Array(3) { FloatArray(punti * 2) }
     val centro = altezza / 2
-    val bassi = Path()
-    val medi = Path()
-    val alti = Path()
-    var x = 0f
-    while (x < size.width) {
-        val t = deck.posizione + (x - size.width / 2) / pxAlSecondo
-        val col = (t * wf.frequenza / fpc).toInt()
-        if (t >= 0 && col in 0 until colonne) {
-            val b = (dati[col].toInt() and 0xFF) / 255f * centro * 0.95f
-            val m = (dati[colonne + col].toInt() and 0xFF) / 255f * centro * 0.8f
-            val a = (dati[2 * colonne + col].toInt() and 0xFF) / 255f * centro * 0.7f
-            bassi.moveTo(x, centro - b); bassi.lineTo(x, centro + b)
-            medi.moveTo(x, centro - m); medi.lineTo(x, centro + m)
-            alti.moveTo(x, centro - a); alti.lineTo(x, centro + a)
-        }
-        x += passo
+    var b = 0f
+    var m = 0f
+    var n = 0
+    for (col in inizio until dopo) {
+        b = max(kAltezza[dati[col].toInt() and 0xFF], b * coda)
+        m = max(kAltezza[dati[colonne + col].toInt() and 0xFF], m * coda)
+        if (col < prima) continue
+        val a = kAltezza[dati[2 * colonne + col].toInt() and 0xFF]
+        val x = (size.width / 2 + ((col + 0.5) * secondi - deck.posizione) * pxAlSecondo).toFloat()
+        riga(righe[0], n, x, centro, b * 0.95f * centro)
+        riga(righe[1], n, x, centro, m * 0.8f * centro)
+        riga(righe[2], n, x, centro, a * 0.7f * centro)
+        n += 4
     }
-    val tratto = Stroke(passo)
-    drawPath(bassi, Colori.deckBassi(deck.indice), style = tratto)
-    drawPath(medi, Colori.deck(deck.indice), alpha = 0.75f, style = tratto)
-    drawPath(alti, Colori.Alti, style = tratto)
+    pennello.strokeWidth = largo + 0.3f  // un filo di sovrapposizione: niente fessure tra le barre
+    val colori = intArrayOf(
+        Colori.deckBassi(deck.indice).toArgb(), Colori.deck(deck.indice).copy(alpha = 0.75f).toArgb(), Colori.Alti.toArgb(),
+    )
+    drawIntoCanvas { canvas ->
+        for (banda in 0..2) {
+            pennello.color = colori[banda]
+            canvas.nativeCanvas.drawLines(righe[banda], 0, n, pennello)
+        }
+    }
 }
 
 private fun DrawScope.disegnaGriglia(deck: StatoDeck, pxAlSecondo: Float, altezza: Float) {
