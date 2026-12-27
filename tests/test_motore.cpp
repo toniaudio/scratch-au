@@ -274,6 +274,10 @@ static void testCueLoop() {
     d.impostaGriglia(new Griglia(*g));
     gira(m, 0.05);
     verifica(vicino(d.cueSecondi(), 0.0, 1e-6), "griglia arrivata col deck in play: niente auto cue");
+    gira(m, 1.0);
+    verifica(vicino(m.effetto[0].battutaQui, (d.posizioneSecondi() - 0.3) / 0.5, 0.02) &&
+                 m.effetto[1].battutaQui == Effetto::kSenzaGriglia,
+             "motore: allo slip roll arriva la battuta del deck che suona");
     d.carica(sinusoide(440.0, 30.0));
     d.invia(cmd(ComandoDeck::CueGiu));
     d.invia(cmd(ComandoDeck::CueSu));
@@ -2345,6 +2349,50 @@ static void testEffetti() {
         std::snprintf(testo, sizeof testo, "slip roll lasciato: torna subito il brano dov'è arrivato (%.4f, tenuto %.2f)", dopo, prima);
         verifica(prima > 0.1f && dopo < 1e-3f, testo);
     }
+    {  // SLIP ROLL sulla griglia: tocco in ritardo o in anticipo = stesso suono del tocco preciso
+        const auto in = rumore(4.0, 7);
+        const size_t lung = static_cast<size_t>(0.125 * sr);  // 1/4 di battito a 120 BPM; suddivisione a 2 s
+        const size_t punto = static_cast<size_t>(2 * sr), fine = static_cast<size_t>(3 * sr);
+        auto suona = [&](size_t tocco) {
+            Effetto e;
+            e.prepara(sr);
+            e.secondiBattito = 0.5f;
+            e.scelta[kRoll] = 3;
+            e.dryWet[kRoll] = 1.0f;
+            return passaEffetto(e, in, [&](size_t i) {
+                e.battutaQui = i / (0.5 * sr);
+                e.acceso[kRoll] = i >= tocco && i < fine;
+            });
+        };
+        const auto preciso = suona(punto);
+        for (const double sfasato : {0.04, -0.04}) {
+            const auto y = suona(punto + static_cast<size_t>(static_cast<long>(sfasato * sr)));
+            Somiglia s;
+            for (size_t t = punto + 2 * lung; t < punto + 6 * lung; ++t) s.add(y[t], preciso[t]);
+            char testo[100];
+            std::snprintf(testo, sizeof testo, "slip roll: tocco sfasato di %+.0f ms, agganciato alla griglia (%.3f)", sfasato * 1000, s.r());
+            verifica(tuttiFiniti(y) && s.r() > 0.99, testo);
+        }
+        for (const bool rilascia : {false, true}) {  // loop che non arriva mai alla suddivisione; tocco e via
+            Effetto e;
+            e.prepara(sr);
+            e.secondiBattito = 0.5f;
+            e.scelta[kRoll] = 5;  // un battito
+            e.dryWet[kRoll] = 1.0f;
+            const size_t giu = static_cast<size_t>(sr), su = rilascia ? giu + 2000 : in.size();
+            const auto y = passaEffetto(e, in, [&](size_t i) {
+                e.battutaQui = 3.5 + std::fmod(i / (0.5 * sr), 0.25);
+                e.acceso[kRoll] = i >= giu && i < su;
+            });
+            float diverso = 0.0f;
+            for (size_t t = giu + static_cast<size_t>(0.5 * sr); t < in.size(); ++t) diverso = std::max(diverso, std::fabs(y[t] - in[t]));
+            verifica(rilascia ? diverso < 1e-4f : diverso > 0.1f,
+                     rilascia ? "slip roll: lasciato prima del punto, non parte" : "slip roll in un loop più corto: parte lo stesso");
+        }
+        Somiglia s;  // il pezzo è quello che finisce sulla suddivisione
+        for (size_t t = punto + lung + 600; t < punto + 2 * lung; ++t) s.add(preciso[t], in[t - 2 * lung]);
+        verifica(s.r() > 0.99, "slip roll: ripete il pezzo che finisce sulla griglia");
+    }
     {  // ROLL: manopola a 0 = traccia; a ore 12 traccia piena + loop a metà; al massimo solo loop
         std::vector<float> y[3];
         const float dw[3] = {0.0f, 0.5f, 1.0f};
@@ -3094,6 +3142,7 @@ static void testTempoDelVinile() {
     std::vector<float> l(256), r(256), tc(256, 1.06f);
     for (int i = 0; i < 400; ++i) d.render(l.data(), r.data(), 256, tc.data());
     verifica(vicino(d.rapportoBase(), 1.06, 1e-3), "dvs: il tempo del deck è quello del vinile (+6%)");
+    verifica(d.aTempo() && !d.costante(), "dvs a tempo del vinile: lo slip roll si aggancia comunque alla griglia");
     std::fill(tc.begin(), tc.end(), 0.0f);
     for (int i = 0; i < 100; ++i) d.render(l.data(), r.data(), 256, tc.data());
     verifica(vicino(d.pitchEffettivo(), 0.06, 1e-3), "dvs: vinile fermo, il tempo resta l'ultimo");

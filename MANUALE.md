@@ -216,7 +216,8 @@ Sul trackpad muovi i **2 knob** dell'effetto (valgono per entrambi i deck): **X 
 | **REVERB** | DRY/WET | STANZA da piccola a ampia (cambia anche la coda) |
 | **SLIP ROLL** | DRY/WET | TONO ±12 semitoni (al centro normale) |
 
-**SLIP ROLL:** finché lo tieni ripete un pezzetto del brano, a tempo. Quando lo lasci, in ~10 ms **torna il brano
+**SLIP ROLL:** finché lo tieni ripete un pezzetto del brano, a tempo e **sempre agganciato alla griglia** (se premi un
+filo prima o dopo, parte comunque sul punto giusto; non serve il tasto Q). Quando lo lasci, in ~10 ms **torna il brano
 dal punto dove sarebbe arrivato** (il deck continua a scorrere sotto). Sotto il trackpad c'è la barra
 **LUNGHEZZA** (1/32 … 1/1 battito).
 

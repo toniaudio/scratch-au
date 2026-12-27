@@ -59,11 +59,14 @@ public:
     // Thread audio: elabora sul posto un blocco stereo non interleaved. `insert` = ROLL (e la registrazione che
     // usa), `mandate` = ECHO, TAPE, REVERB. Il motore col mixer interno li chiama separati: il ROLL prima del
     // mixer, le mandate dopo fader e crossfader (le code continuano abbassando il fader: "echo out").
+    // Battuta frazionaria della griglia all'inizio del prossimo render (thread audio): lo SLIP ROLL parte agganciato lì.
+    static constexpr double kSenzaGriglia = -1e12;  // deck fermo, col dito o senza griglia: il roll parte subito
+    double battutaQui = kSenzaGriglia;
     void render(float* l, float* r, int frame, bool insert = true, bool mandate = true);
 
 private:
     static constexpr int kPezzo = 256;
-    void pezzo(float* l, float* r, int n, bool insert, bool mandate);
+    void pezzo(float* l, float* r, int n, bool insert, bool mandate, int fatti);
     void svuota(int e);
 
     // Linea di ritardo stereo con lettura frazionaria
@@ -211,6 +214,7 @@ private:
     double trascorsiRoll_ = 0.0;  // campioni da quando il roll si è acceso
     double rapporto_ = 1.0;    // velocità di lettura (tono) lisciata
     bool rollVivo_ = false;
+    int64_t attesa_ = 0;         // campioni passati ad aspettare la griglia
     bool rollPremuto_ = false;   // per riconoscere una nuova pressione (anche durante la coda)
     float seccoRoll_ = 1.0f;     // quanta traccia passa sotto il roll (lisciato, ~3 ms)
     float kRampaRoll_ = 0.0f;

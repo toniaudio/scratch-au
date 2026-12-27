@@ -100,6 +100,8 @@ public:
     bool suona() const { return motore_; }
     // suona a tempo costante: a motore, o col DVS a tempo dell'app e il vinile che gira regolare
     bool costante() const { return aMotore() || dvsCostante_; }
+    // la puntina avanza regolare (anche col DVS a tempo del vinile): vale la griglia per lo SLIP ROLL
+    bool aTempo() const { return aMotore() || dvsRegolare_; }
     // a velocità piena (finito l'avvio "da giradischi"): solo allora si allinea la fase
     bool aRegime() const {
         return dvsCostante_ || (aMotore() && std::fabs(vel_ - base_ * rapportoMotore()) < 0.002 * base_);
@@ -203,6 +205,7 @@ private:
     double regolareDvs_ = 0.0;
     bool ombraDvs_ = false;       // l'ombra l'ha aperta lo scratch sul vinile
     bool dvsCostante_ = false;
+    bool dvsRegolare_ = false;
     bool senzaSlipDvs_ = false;   // assoluta senza protezione al tempo del vinile
     double altroDvs_ = 0.0;       // ombra aperta: da quanto il vinile gira regolare a un'altra velocità (o è fermo)
     bool tempoVinilePrima_ = false;

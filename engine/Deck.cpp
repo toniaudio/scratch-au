@@ -786,8 +786,8 @@ void Deck::renderBlocco(float* l, float* r, int frame, const float* timecode) {
         r[i] = dcR_.processa(r[i] * inv_[i]);
     }
     keylockInUso_.store(keylockAcceso_ && pesoKey_ > 0.5f, std::memory_order_relaxed);
-    dvsCostante_ = timecode && !tempoVinile.load(std::memory_order_relaxed) && !inOmbra_ && !finitoDvs_ &&
-                   regolareDvs_ >= soglieSlip;
+    dvsRegolare_ = timecode && !inOmbra_ && !finitoDvs_ && regolareDvs_ >= soglieSlip;
+    dvsCostante_ = dvsRegolare_ && !tempoVinile.load(std::memory_order_relaxed);
     if (!timecode) regolareDvs_ = 0.0;
     // DVS: il tempo del vinile (lisciato ~0,5 s, tenuto durante scratch e soste) per SYNC, BPM e tempo degli FX
     if (!timecode) {

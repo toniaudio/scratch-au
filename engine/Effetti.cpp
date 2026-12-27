@@ -188,6 +188,7 @@ void Effetto::prepara(double sampleRate) {
     seccoRoll_ = 1.0f;
     wet_[kRoll] = 0.0f;
     rollPremuto_ = false;
+    attesa_ = 0;
     entrata_ = 0;
     for (auto& u : uscenti_) u.resto = 0;
 }
@@ -261,13 +262,13 @@ void Effetto::svuota(int e) {
 void Effetto::render(float* l, float* r, int frame, bool insert, bool mandate) {
     if (catturaL_.empty()) return;  // non preparato
     for (int fatti = 0; fatti < frame; fatti += kPezzo)
-        pezzo(l + fatti, r + fatti, std::min(kPezzo, frame - fatti), insert, mandate);
+        pezzo(l + fatti, r + fatti, std::min(kPezzo, frame - fatti), insert, mandate, fatti);
 }
 
 // SLIP ROLL: livello del pezzo dalla sfumata di rilascio (1 → 0 in 10 ms), a coseno rialzato: niente spigoli
 static float livelloRoll(float c) { return 0.5f - 0.5f * std::cos(kPi * c); }
 
-void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
+void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fatti) {
     bool on[4];
     for (int k = 0; k < 4; ++k) on[k] = acceso[k].load(std::memory_order_relaxed);
     float p1[4], p2[4], w[4];
@@ -309,8 +310,19 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
         // SLIP ROLL (19/12, prima DUB ROLL): mentre è tenuto il pezzo si ripete; sotto il deck continua a scorrere,
         // quindi lasciato si torna (in ~10 ms) dove il brano sarebbe arrivato. Ripremuto durante la sfumata cattura un
         // pezzo nuovo.
+        // Aggancio fisso alla griglia (27/12): il pezzo finisce sulla suddivisione (lunga quanto il roll) più vicina al
+        // tocco. Tocco in ritardo: si entra già dentro il giro; in anticipo: si aspetta che il brano ci arrivi.
+        double scarto = 0.0;  // campioni passati dalla suddivisione (< 0: deve ancora arrivare)
+        if (battutaQui > kSenzaGriglia) {
+            const double passo = lunghezzaRoll(battito) / (static_cast<double>(battito) * sr_);  // in battute
+            const double x = battutaQui + fatti / (static_cast<double>(battito) * sr_);
+            scarto = (x - std::round(x / passo) * passo) * battito * sr_;
+        }
+        // l'attesa vera è al massimo mezzo giro: oltre (loop più corto del roll, che non arriva mai lì) si parte
+        attesa_ = on[kRoll] && !rollPremuto_ ? attesa_ + n : 0;
+        const bool tenuto = on[kRoll] && (rollPremuto_ || scarto >= 0.0 || attesa_ > 0.6 * lunghezzaRoll(battito));
         bool daCoda = false;
-        if (on[kRoll] && !rollPremuto_ && rollVivo_) {
+        if (tenuto && !rollPremuto_ && rollVivo_) {
             // ripresa durante la coda: la voce che suonava (e quelle che già sfumavano) sfumano al livello che avevano,
             // perché da qui il consumo torna a 1
             for (auto& u : uscenti_) u.g0 *= livelloRoll(consumo_);
@@ -322,30 +334,31 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
             rollVivo_ = false;
             daCoda = true;
         }
-        if (on[kRoll] && !rollVivo_) {
+        if (tenuto && !rollVivo_) {
             rollVivo_ = true;
             consumo_ = 1.0f;
-            rollAncora_ = catturati_ - n;  // il pezzo finisce dove inizia questo blocco
+            const double dentro = std::max(0.0, scarto);
+            rollAncora_ = catturati_ - n - std::llround(dentro);  // il pezzo finisce sulla griglia
             voce_.ancora = rollAncora_;
-            voce_.pos = 0.0;
             voce_.lunghezza = lunghezzaRoll(battito);
-            periodo_ = 0.0;
-            trascorsiRoll_ = 0.0;
+            periodo_ = std::fmod(dentro, voce_.lunghezza);
+            trascorsiRoll_ = dentro;
             entrata_ = lungEntrata_ = incrocioMax_;  // sempre in dissolvenza: niente click all'accensione
             if (!daCoda) for (auto& u : uscenti_) u.resto = 0;
             rapporto_ = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
+            voce_.pos = std::fmod(periodo_ * rapporto_, voce_.lunghezza);
         }
-        rollPremuto_ = on[kRoll];
+        rollPremuto_ = tenuto;
         if (rollVivo_) {
             const double lunghezza = lunghezzaRoll(battito);
             const bool indietro = p2[kRoll] >= 0.5f;
             const double bersaglioRapporto = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
             // tenuto il pezzo si ripete uguale; lasciato sfuma in 10 ms a coseno rialzato (si sente subito il brano dove
             // è arrivato)
-            const float calo = on[kRoll] ? 0.0f : 1.0f / (0.01f * static_cast<float>(sr_));
+            const float calo = tenuto ? 0.0f : 1.0f / (0.01f * static_cast<float>(sr_));
             // tenuto: traccia sotto come gli altri effetti (piena fino a ore 12, poi sfuma); lasciato, torna subito
             // e la coda sfuma sopra
-            const float seccoBersaglio = on[kRoll] ? seccoDi(w[kRoll]) : 1.0f;
+            const float seccoBersaglio = tenuto ? seccoDi(w[kRoll]) : 1.0f;
             for (int i = 0; i < n; ++i) {
                 rapporto_ = bersaglioRapporto + (rapporto_ - bersaglioRapporto) * kRampa_;
                 // dissolvenze a potenza costante (seno in entrata, coseno in uscita)
@@ -411,7 +424,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate) {
                 l[i] = l[i] * seccoRoll_ + xl * bagnato;
                 r[i] = r[i] * seccoRoll_ + xr * bagnato;
             }
-            if (!on[kRoll] && consumo_ <= 0.0f && seccoRoll_ > 0.999f) {  // coda finita, traccia tornata
+            if (!tenuto && consumo_ <= 0.0f && seccoRoll_ > 0.999f) {  // coda finita, traccia tornata
                 rollVivo_ = false;
                 seccoRoll_ = 1.0f;
                 for (auto& u : uscenti_) u.resto = 0;

@@ -175,6 +175,8 @@ void Motore::render(float* uscita, int frame, int canali) {
         if (!due) ingresso[1].svuota();  // tornando a due giradischi niente segnale vecchio rimasto nell'anello
         sincronizza(n);
         tempoPerCampionatore(n);
+        for (int d = 0; d < 2; ++d)  // dove sta la puntina prima del blocco: lo SLIP ROLL si aggancia alla griglia
+            effetto[d].battutaQui = deck[d].haGriglia() && deck[d].aTempo() ? deck[d].battutaQui() : Effetto::kSenzaGriglia;
         deck[0].render(aL_, aR_, n, dvsA ? velTc_[0] : nullptr);
         deck[1].render(bL_, bR_, n, dvsB ? velTc_[due ? 1 : 0] : nullptr);
         if (suB_ != mixer.campionatoreSuB.load(std::memory_order_relaxed) && campionatore.inSilenzio()) suB_ = !suB_;
