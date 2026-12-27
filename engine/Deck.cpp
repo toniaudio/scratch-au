@@ -292,9 +292,9 @@ void Deck::applica(const ComandoDeck& c) {
                 // in play: torna al cue e si ferma
                 fermaSfumando(cue_);
             } else if (!motore_) {
-                // da fermo: qui c'è il nuovo cue (con QUANTIZE sulla battuta più vicina); tenendo premuto si ascolta
+                // da fermo: qui c'è il nuovo cue (con QUANTIZE sul mezzo colpo più vicino); tenendo premuto si ascolta
                 if (c.a > 0.5 && griglia_ != nullptr && traccia_ != nullptr)
-                    salta(std::clamp(griglia_->tempoDi(std::round(griglia_->battutaA(pos_ / sr))) * sr, 0.0,
+                    salta(std::clamp(griglia_->tempoDi(0.5 * std::round(2.0 * griglia_->battutaA(pos_ / sr))) * sr, 0.0,
                                      static_cast<double>(traccia_->lunghezza())));
                 cue_ = ritorno_ = pos_;
                 anteprimaCue_ = true;
@@ -331,10 +331,13 @@ void Deck::applica(const ComandoDeck& c) {
         case ComandoDeck::Vai:
             inOmbra_ = false;
             if (c.b > 0.5 && griglia_ != nullptr) {
-                // QUANTIZE in play: si arriva sulla battuta di `a` con lo stesso scarto dalla battuta che ha la puntina
-                // adesso (calcolato qui, nel blocco in cui il salto avviene: il ritmo non si sposta)
+                // QUANTIZE in play: si arriva sul punto di griglia di `a` (mezzo colpo) con lo stesso scarto che ha la
+                // puntina adesso (calcolato qui, nel blocco del salto). Cue su un colpo intero: scarto contato dai colpi,
+                // il ritmo non si sposta mai; cue a metà colpo: contato dai mezzi colpi.
                 const double x = griglia_->battutaA(pos_ / sr);
-                salta(griglia_->tempoDi(std::round(griglia_->battutaA(c.a)) + x - std::round(x)) * sr);
+                const double arrivo = 0.5 * std::round(2.0 * griglia_->battutaA(c.a));
+                const double passo = arrivo == std::floor(arrivo) ? 1.0 : 0.5;
+                salta(griglia_->tempoDi(arrivo + x - passo * std::round(x / passo)) * sr);
             } else {
                 salta(c.a * sr);
             }

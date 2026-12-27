@@ -115,7 +115,8 @@ correzioni che fa il motore.
 ### Tasti vicino al disco
 - **KEY (keylock):** mantiene il tono quando cambi il pitch. Spento = grigio, acceso = verde.
 - **SLIP:** vedi sopra.
-- **Q (quantize):** gli hot cue nuovi si piazzano sulla battuta più vicina e, in play, i salti tengono la fase.
+- **Q (quantize):** hot cue e CUE nuovi si piazzano sul **mezzo colpo** più vicino (sulla cassa o esattamente in levare)
+  e, in play, i salti restano a tempo.
 
 ### DVS
 Tasto **DVS** accanto al pitch: il deck segue il vinile timecode. Vedi la sezione 11.

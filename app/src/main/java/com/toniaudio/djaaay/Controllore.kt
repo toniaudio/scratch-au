@@ -342,8 +342,8 @@ class Controllore(
         val punto = deck.hotCue[i]
         val q = deck.quantize && deck.bpm > 0
         when {
-            // QUANTIZE: l'hot cue nuovo va sulla battuta più vicina
-            punto == null -> deck.hotCue[i] = if (q) deck.tempoDellaBattuta(round(deck.battutaA(deck.posizione))) else deck.posizione
+            // QUANTIZE: l'hot cue nuovo va sul mezzo colpo più vicino
+            punto == null -> deck.hotCue[i] = if (q) deck.tempoDellaBattuta(round(2 * deck.battutaA(deck.posizione)) / 2) else deck.posizione
             // in play il salto tiene la fase: premendo un attimo prima o dopo la battuta si arriva un attimo prima
             // o dopo l'hot cue, e il ritmo non si sposta
             // (lo scarto lo misura il motore nel blocco del salto: la posizione qui è vecchia di un fotogramma)

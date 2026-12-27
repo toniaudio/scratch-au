@@ -246,7 +246,7 @@ static void testCueLoop() {
     d.invia(cmd(ComandoDeck::Play, 0.0));
     gira(m, 0.05);
 
-    // come i CDJ: auto cue sulla prima battuta al caricamento, CUE con QUANTIZE sulla battuta più vicina
+    // come i CDJ: auto cue sulla prima battuta al caricamento, CUE con QUANTIZE sul mezzo colpo più vicino
     d.carica(sinusoide(440.0, 30.0));
     auto* g = new Griglia();
     g->periodo = 0.5;
@@ -259,8 +259,13 @@ static void testCueLoop() {
     d.invia(cmd(ComandoDeck::CueGiu, 1.0));
     d.invia(cmd(ComandoDeck::CueSu));
     gira(m, 0.05);
-    verifica(vicino(d.cueSecondi(), 1.3, 1e-6) && vicino(d.posizioneSecondi(), 1.3, 1e-3),
-             "CUE con QUANTIZE: il cue va sulla battuta più vicina");
+    verifica(vicino(d.cueSecondi(), 1.05, 1e-6) && vicino(d.posizioneSecondi(), 1.05, 1e-3),
+             "CUE con QUANTIZE: il cue va sul mezzo colpo più vicino");
+    d.invia(cmd(ComandoDeck::Vai, 1.27));
+    d.invia(cmd(ComandoDeck::CueGiu, 1.0));
+    d.invia(cmd(ComandoDeck::CueSu));
+    gira(m, 0.05);
+    verifica(vicino(d.cueSecondi(), 1.3, 1e-6), "CUE con QUANTIZE vicino al colpo: sul colpo");
     d.impostaGriglia(new Griglia(*g));  // griglia rimandata (es. corretta a mano): il cue non si sposta
     gira(m, 0.05);
     verifica(vicino(d.cueSecondi(), 1.3, 1e-6), "griglia rimandata: niente auto cue");
@@ -3315,6 +3320,11 @@ static void testSlipEKeylockDvs() {
         char testo[112];
         std::snprintf(testo, sizeof testo, "quantize in play: dopo il salto a %.4f s (atteso %.4f)", d.posizioneSecondi(), 10.0 + scarto);
         verifica(vicino(d.posizioneSecondi(), 10.0 + scarto, 0.003), testo);
+        const double ora = d.posizioneSecondi();
+        d.invia(cmd(ComandoDeck::Vai, 10.23, 1.0));  // hot cue a metà tra due colpi: 10,25
+        gira(m, 0.004);
+        const double mezzo = ora - 0.25 * std::round(ora / 0.25) + 0.004;
+        verifica(vicino(d.posizioneSecondi(), 10.25 + mezzo, 0.003), "quantize in play: hot cue a metà colpo, si arriva lì");
     }
 
     // keylock col DVS: vinile a +8% → il tono resta quello originale (senza keylock sale)
