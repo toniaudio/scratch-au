@@ -87,6 +87,7 @@ class Controllore(
 ) {
     private val istantanea = DoubleArray(42)
     // usati già nell'init (caricaCampionatore): vanno dichiarati prima
+    private var volumiNoti = emptyMap<String, Float>()  // per brano: la seconda volta vale subito
     private var campionatoreRipristinato = false
     private val campioniSalvati = arrayOfNulls<Long>(8)
     private val aTempoSalvati = BooleanArray(8)  // A TEMPO della volta prima, finché il suono non torna
@@ -802,7 +803,6 @@ class Controllore(
 
     // ------------------------------------------------------------------ autogain
     private val guadagni = floatArrayOf(1f, 1f)  // del brano in ogni deck (anche ad autogain spento)
-    private var volumiNoti = emptyMap<String, Float>()  // per brano: la seconda volta vale subito
 
     private fun inviaAutogain(d: Int) = ponte.impostaDeck(d, ParDeck.AUTOGAIN, if (stato.opzioni.autogain) guadagni[d] else 1f)
 

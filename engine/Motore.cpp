@@ -16,7 +16,7 @@ void Motore::prepara(double sampleRate) {
     campionatore.prepara(sampleRate);
     mixer.prepara(sampleRate);
     for (auto& t : timecode) t.prepara(sampleRate);
-    kAuto_ = coeffSmooth(0.3f, static_cast<float>(sampleRate));
+    kAuto_ = coeffSmooth(1.0f, static_cast<float>(sampleRate));
     kVolC_ = coeffSmooth(0.01f, static_cast<float>(sampleRate));
     kInstrada_ = coeffSmooth(0.08f, static_cast<float>(sampleRate));  // passaggio da un canale all'altro in ~¼ s
 }

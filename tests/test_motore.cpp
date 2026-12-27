@@ -3160,7 +3160,7 @@ static void testAutogain() {
     gira(m, 1.0);  // passato l'avvio
     const float pieno = gira(m, 0.5).picco;
     m.volumeAuto[0] = 0.5f;
-    gira(m, 3.0);
+    gira(m, 7.0);
     const float meta = gira(m, 0.5).picco;
     verifica(vicino(meta / pieno, 0.5, 0.02), "autogain: il motore scala il deck");
 }
