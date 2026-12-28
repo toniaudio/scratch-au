@@ -172,7 +172,6 @@ class StatoDeck(val indice: Int) {
     var slip by mutableStateOf(false)    // lo scratch non sposta il brano (anche nel loop: si riparte da dove sarebbe arrivato)
     var quantize by mutableStateOf(false)  // hot cue sulle battute
     val hotCue = mutableStateListOf<Double?>(null, null, null)  // 3 hot cue (richiesta dell'utente 15/12)
-    var togliHotCue by mutableStateOf(false)  // tasto ✕ acceso: il prossimo hot cue toccato si cancella (anche da fermo)
     var loopAttivo by mutableStateOf(false)
     var loopInizio by mutableDoubleStateOf(0.0)
     var loopBattuta by mutableDoubleStateOf(0.0)  // battuta (della griglia) dove parte il loop

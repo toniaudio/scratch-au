@@ -140,15 +140,6 @@ private fun TastoKey(acceso: Boolean, onTocco: () -> Unit, modifier: Modifier = 
     }
 }
 
-/** ✕ accanto agli hot cue: acceso, il prossimo hot cue toccato si cancella (serve a deck fermo, dove tenerlo = ascoltarlo). */
-@Composable
-fun TogliHotCue(app: StatoApp, d: Int, c: Controllore, modifier: Modifier) {
-    val deck = app.deck[d]
-    Tasto(modifier, acceso = deck.togliHotCue, coloreAcceso = Colori.RossoMeter, onTocco = { c.hotCueTogli(d) }) {
-        Etichetta("✕", if (deck.togliHotCue) Colori.Sfondo else Colori.Spento, LocalMisure.current.testoPad)
-    }
-}
-
 /** SLIP, Q: come KEY ma solo scritta (grigia da spento, verde da acceso). */
 @Composable
 private fun TastoScritta(testo: String, acceso: Boolean, onTocco: () -> Unit) {
@@ -180,7 +171,6 @@ private fun Pad(app: StatoApp, d: Int, c: Controllore) {
                         }
                     }
                 }
-                if (i == deck.hotCue.lastIndex) TogliHotCue(app, d, c, altezza.weight(0.5f))
             }
             else -> {
                 Assegnabile(app, c, AzioneMidi.LOOP_MEZZO, d, altezza.weight(1f)) {

@@ -813,8 +813,8 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     scheda (`StatoApp.libOrdine`, `ordinati`); senza BPM (mai analizzati) o artista in fondo.
   - **Playlist** (preferenza "playlist"): + accanto a ogni brano, − dentro la playlist, ✕ elimina con conferma. Voci
     ritrovate per id o per misura + durata + titolo (id nuovi della chiavetta). Mancano: rinomina e riordino a mano.
-  - **✕ accanto agli hot cue** (deck e vista PAD): acceso, il prossimo hot cue toccato si cancella, anche da fermo
-    (`togliHotCue`); tenuto in play cancella come prima.
+  - **Hot cue: doppio tocco a deck fermo = cancella** (solo schermo, entro 0,3 s, con avviso; `ultimoAscolto`); prima un
+    tasto ✕ accanto, tolto dall'utente. Tenuto in play cancella come prima.
   - **Pitch bend e jog col SYNC**: `Deck::spinta` (ParDeck 9) moltiplica la velocità in `rapportoMotore`, non nel tempo
     dichiarato (`rapportoBase`): chi segue non imita la spinta della guida, BPM e tempo FX non ballano; la fase resta spostata.
   - Test Kotlin anche in locale (senza Android): `revagente2/prova.sh` nello scratchpad (compilatore Kotlin 2.1.0 e Compose

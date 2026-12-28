@@ -378,7 +378,6 @@ class Controllore(
         val deck = stato.deck[d]
         val salvati = piattaforma.leggiPreferenza(chiaveCue(brano))?.split(';')?.map { it.toDoubleOrNull() }
         for (i in deck.hotCue.indices) deck.hotCue[i] = salvati?.getOrNull(i + 1)
-        deck.togliHotCue = false
         cueMosso[d] = false
         val cue = salvati?.getOrNull(0)
         cueBrano[d] = cue
@@ -410,6 +409,7 @@ class Controllore(
 
     private val ascoltoHot = Array(2) { BooleanArray(3) }       // hot cue tenuto che sta suonando
     private val pressioneAscolto = Array(2) { BooleanArray(3) } // l'ultima pressione è stata un ascolto (non un salto)
+    private val ultimoAscolto = Array(2) { LongArray(3) { Long.MIN_VALUE / 2 } }  // quando (per il doppio tocco)
 
     /**
      * Hot cue premuto. Pieno, a deck fermo (o mentre si tiene CUE / un altro hot cue): suona finché è tenuto, lasciato
@@ -417,13 +417,19 @@ class Controllore(
      */
     fun hotCueGiu(d: Int, i: Int, salta: Boolean = true) {
         val deck = stato.deck[d]
-        if (deck.togliHotCue && !salta) {  // tasto ✕ dello schermo: questo tocco cancella e basta
-            cancellaHotCue(d, i)
-            pressioneAscolto[d][i] = true  // il tocco che arriva al rilascio non lo rimette
-            return
-        }
         val punto = deck.hotCue.getOrNull(i)
         val ascolto = punto != null && deck.brano != null && !deck.dvs && (!deck.inPlay || deck.anteprima)
+        // schermo, a deck fermo (dove tenerlo = ascoltarlo): doppio tocco = si cancella
+        if (ascolto && !salta) {
+            val ora = orologio()
+            val doppio = ora - ultimoAscolto[d][i] < 300_000_000L
+            ultimoAscolto[d][i] = if (doppio) Long.MIN_VALUE / 2 else ora
+            if (doppio) {
+                pressioneAscolto[d][i] = true  // il tocco che arriva al rilascio non lo rimette
+                cancellaHotCue(d, i)
+                return mostra("Hot cue ${i + 1} cancellato")
+            }
+        }
         ascoltoHot[d][i] = ascolto
         pressioneAscolto[d][i] = ascolto
         if (ascolto) ponte.comando(d, Cmd.HOT_CUE_GIU, punto!!, i.toDouble()) else if (salta) hotCue(d, i)
@@ -533,14 +539,7 @@ class Controllore(
 
     fun cancellaHotCue(d: Int, i: Int) {
         stato.deck[d].hotCue[i] = null
-        stato.deck[d].togliHotCue = false
         salvaCue(d, i + 1)
-    }
-
-    /** Tasto ✕ accanto agli hot cue: acceso, il prossimo hot cue toccato si cancella (anche a deck fermo). */
-    fun hotCueTogli(d: Int) {
-        val deck = stato.deck[d]
-        deck.togliHotCue = !deck.togliHotCue && deck.hotCue.any { it != null }
     }
 
     fun loopTocco(d: Int) {

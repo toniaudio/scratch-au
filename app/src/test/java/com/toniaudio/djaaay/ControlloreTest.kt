@@ -1496,36 +1496,36 @@ class ControlloreTest {
     }
 
     @Test
-    fun tastoXMentreIlControllerTieneLHotCue() {
-        carica(0, 120.0, 0.0)
-        stato.deck[0].hotCue[0] = 30.0
-        c.hotCueGiu(0, 0)  // dal controller: ascolto
-        c.hotCueTogli(0)
-        c.hotCueGiu(0, 0, salta = false)
-        c.hotCueSu(0, 0)
-        assertEquals(Cmd.HOT_CUE_SU, ponte.comandi.last().tipo)  // il deck non resta a suonare
-    }
-
-    @Test
-    fun tastoXCancellaLHotCueADeckFermo() {
+    fun doppioToccoCancellaLHotCueADeckFermo() {
+        var ora = 1_000_000_000L
+        c.orologio = { ora }
+        fun tocco(dopoMs: Long) {  // schermo: pressione, rilascio, tocco
+            ora += dopoMs * 1_000_000L
+            c.hotCueGiu(0, 1, salta = false)
+            c.hotCueSu(0, 1)
+            c.hotCueTocco(0, 1)
+        }
         carica(0, 120.0, 0.0)
         val deck = stato.deck[0]
-        c.hotCueTogli(0)
-        assertFalse(deck.togliHotCue)  // niente da cancellare: resta spento
-        deck.hotCue[1] = 30.0
         deck.posizione = 50.0
-        c.hotCueTogli(0)
-        assertTrue(deck.togliHotCue)
-        c.hotCueGiu(0, 1, salta = false)  // schermo: pressione, rilascio, tocco
-        c.hotCueSu(0, 1)
-        c.hotCueTocco(0, 1)
-        assertNull(deck.hotCue[1])  // cancellato, non rimesso dal tocco
-        assertFalse(deck.togliHotCue)
-        assertTrue(ponte.comandi.none { it.tipo == Cmd.HOT_CUE_GIU || it.tipo == Cmd.VAI })
-        c.hotCueGiu(0, 1, salta = false)
-        c.hotCueSu(0, 1)
-        c.hotCueTocco(0, 1)
-        assertEquals(50.0, deck.hotCue[1]!!, 0.0)  // dopo si rimette come sempre
+        tocco(0)  // vuoto: si mette
+        tocco(100)  // subito dopo averlo messo: si ascolta, non si cancella
+        assertEquals(50.0, deck.hotCue[1]!!, 0.0)
+        tocco(400)
+        tocco(400)  // due tocchi lontani: ascolti
+        assertEquals(50.0, deck.hotCue[1]!!, 0.0)
+        tocco(200)  // doppio tocco: cancellato, e il tocco non lo rimette
+        assertNull(deck.hotCue[1])
+        assertEquals(Cmd.HOT_CUE_SU, ponte.comandi.last().tipo)  // il deck non resta a suonare
+        // in play due tocchi vicini sono due salti; dal controller non si cancella mai
+        deck.hotCue[1] = 30.0
+        deck.inPlay = true
+        tocco(1000); tocco(100)
+        assertEquals(30.0, deck.hotCue[1]!!, 0.0)
+        deck.inPlay = false
+        ora += 1_000_000_000L
+        repeat(2) { c.hotCueGiu(0, 1); c.hotCueSu(0, 1) }
+        assertEquals(30.0, deck.hotCue[1]!!, 0.0)
     }
 
     @Test
