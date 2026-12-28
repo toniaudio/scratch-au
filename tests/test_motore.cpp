@@ -2356,7 +2356,7 @@ static void testEffetti() {
         Somiglia errore;
         for (size_t t = inizio + lung; t < inizio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
-            if (dentro < 600) continue;  // dissolvenza al giro
+            if (dentro < 600 || dentro > lung - 600) continue;  // dissolvenza al giro
             errore.add(y[t], in[inizio - lung + dentro]);
         }
         verifica(tuttiFiniti(y) && errore.r() > 0.99, "slip roll: si ripete a tempo il pezzo appena prima");
@@ -2377,6 +2377,24 @@ static void testEffetti() {
         char testo[100];
         std::snprintf(testo, sizeof testo, "slip roll lasciato: poi il brano dov'è arrivato (%.4f, tenuto %.2f)", dopo, prima);
         verifica(prima > 0.1f && dopo < 1e-3f, testo);
+    }
+    // tono normale, poco su (circa +3 semitoni) e al contrario
+    for (const auto& [tono, contrario] : {std::pair{0.5f, 0.0f}, std::pair{0.66f, 0.0f}, std::pair{0.5f, 1.0f}}) {  // ai giri non si sente il colpo che viene dopo la fine del pezzo (faceva click a ogni ripetizione)
+        std::vector<float> in(static_cast<size_t>(2 * sr));
+        const size_t inizio = 48000;
+        for (size_t i = 0; i < in.size(); ++i)
+            in[i] = static_cast<float>((i < inizio ? 0.1 : 0.9) * std::sin(2.0 * M_PI * 440.0 * static_cast<double>(i) / sr));
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.scelta[kRoll] = 3;
+        e.dryWet[kRoll] = 1.0f;
+        e.param1[kRoll] = tono;
+        e.param2[kRoll] = contrario;
+        const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= inizio; });
+        float picco = 0.0f;
+        for (size_t t = inizio + 960; t < y.size(); ++t) picco = std::max(picco, std::fabs(y[t]));
+        verifica(picco < 0.16f, "slip roll: ai giri niente pezzo di colpo seguente");
     }
     {  // SLIP ROLL sulla griglia: tocco in ritardo o in anticipo = stesso suono del tocco preciso
         const auto in = rumore(4.0, 7);
@@ -2419,7 +2437,7 @@ static void testEffetti() {
                      rilascia ? "slip roll: lasciato prima del punto, non parte" : "slip roll in un loop più corto: parte lo stesso");
         }
         Somiglia s;  // il pezzo è quello che finisce sulla suddivisione
-        for (size_t t = punto + lung + 600; t < punto + 2 * lung; ++t) s.add(preciso[t], in[t - 2 * lung]);
+        for (size_t t = punto + lung + 600; t < punto + 2 * lung - 600; ++t) s.add(preciso[t], in[t - 2 * lung]);
         verifica(s.r() > 0.99, "slip roll: ripete il pezzo che finisce sulla griglia");
     }
     {  // ROLL: manopola a 0 = traccia; a ore 12 traccia piena + loop a metà; al massimo solo loop
@@ -2475,7 +2493,7 @@ static void testEffetti() {
         Somiglia uguale;
         for (size_t t = static_cast<size_t>(24 * sr); t < static_cast<size_t>(25 * sr); ++t) {
             const size_t dentro = (t - inizio) % lung;
-            if (dentro < 600) continue;
+            if (dentro < 600 || dentro > lung - 600) continue;
             uguale.add(y[t], in[inizio - lung + dentro]);
         }
         verifica(tuttiFiniti(y) && uguale.r() > 0.99 && piccoTra(y, 24.0, 25.0, sr) > 0.3f * piccoTra(y, 1.2, 2.2, sr),
@@ -2483,7 +2501,7 @@ static void testEffetti() {
         Somiglia nuovo;
         for (size_t t = secondo + lung; t < secondo + 3 * lung; ++t) {
             const size_t dentro = (t - secondo) % lung;
-            if (dentro < 600) continue;
+            if (dentro < 600 || dentro > lung - 600) continue;
             nuovo.add(y[t], in[secondo - lung + dentro]);
         }
         verifica(nuovo.r() > 0.99, "slip roll riacceso dopo: ripete il pezzo nuovo");
@@ -2501,7 +2519,7 @@ static void testEffetti() {
         Somiglia errore;
         for (size_t t = inizio + lung; t < inizio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
-            if (dentro < 600) continue;
+            if (dentro < 600 || dentro > lung - 600) continue;
             errore.add(y[t], in[inizio - 1 - dentro]);
         }
         verifica(tuttiFiniti(y) && errore.r() > 0.99, "roll al contrario: il pezzo prima, letto all'indietro");
@@ -2594,7 +2612,7 @@ static void testEffetti() {
         Somiglia errore;
         for (size_t t = cambio + lung; t < cambio + 3 * lung; ++t) {
             const size_t dentro = (t - inizio) % lung;
-            if (dentro < 600) continue;
+            if (dentro < 600 || dentro > lung - 600) continue;
             errore.add(y[t], in[inizio - lung + dentro]);
         }
         char testo[96];
@@ -2628,11 +2646,10 @@ static void testEffetti() {
         e.secondiBattito = 0.5f;
         e.dryWet[kRoll] = 1.0f;
         e.dryWet[kEcho] = 1.0f;
-        e.acceso[kRoll] = true;
         e.acceso[kEcho] = true;
         std::vector<float> in(static_cast<size_t>(3 * sr), 0.0f);
         for (size_t i = 0; i < static_cast<size_t>(1.2 * sr); ++i) in[i] = 0.4f * static_cast<float>(std::sin(2.0 * M_PI * 300.0 * i / sr));
-        const auto y = passaEffetto(e, in, [&](size_t i) { if (i >= static_cast<size_t>(1.5 * sr)) e.acceso[kRoll] = false; });
+        const auto y = passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= static_cast<size_t>(0.5 * sr) && i < static_cast<size_t>(1.5 * sr); });
         // il deck tace da 1,2 s: il roll (fino a 1,5 s) suona ancora, poi resta l'eco
         verifica(tuttiFiniti(y) && piccoTra(y, 1.3, 1.45, sr) > 0.2f, "effetti insieme: il roll ripete anche col deck muto");
         verifica(piccoTra(y, 1.6, 2.0, sr) > 0.05f, "effetti insieme: spento il roll, l'echo continua per conto suo");

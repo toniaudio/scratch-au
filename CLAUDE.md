@@ -787,6 +787,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Slip Roll morbido e tempo rosso** (28/12, richiesta dell'utente): lasciato lo Slip Roll il loop sfuma in 40 ms
   (prima 10; l'utente: "appena appena, solo per togliere i click") e la traccia tolta dal dry/wet rientra intanto. Negli ultimi 30 s il tempo che manca (barra alta) è rosso e
   lampeggia (250 ms, come CUE). Da provare a orecchio e sul telefono.
+- **Slip Roll, click a ogni giro** (28/12, l'utente): la dissolvenza al giro leggeva oltre la fine del pezzo (il colpo
+  seguente, troncato). Ora comincia PRIMA della fine: la voce nuova parte dalla posizione negativa (audio prima del
+  pezzo) e la vecchia finisce sul bordo; oltre la fine (tono poco su, al contrario) si legge a specchio. Test: ai giri non si sente il colpo dopo il pezzo. Da provare a orecchio.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

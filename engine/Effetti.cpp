@@ -222,7 +222,9 @@ float Effetto::leggiRoll(const VoceRoll& v, double passo, bool indietro, bool si
     const int n = passo > 1.0 ? std::min(4, static_cast<int>(std::ceil(passo))) : 1;
     float somma = 0.0f;
     for (int j = 0; j < n; ++j) {
-        const double o = n == 1 ? pos : pos + passo * ((j + 0.5) / n - 0.5);
+        double o = n == 1 ? pos : pos + passo * ((j + 0.5) / n - 0.5);
+        // mai dopo la fine del pezzo (il colpo seguente): si torna indietro a specchio, senza gradini
+        if (indietro ? o < 0.0 : o > lunghezza) o = indietro ? -o : 2.0 * lunghezza - o;
         double p = indietro ? static_cast<double>(v.ancora) - 1.0 - o : static_cast<double>(v.ancora) - lunghezza + o;
         p = std::clamp(p, vecchio, nuovo);
         const auto k = static_cast<int64_t>(p);
@@ -385,12 +387,14 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
                 // piano (pitch del deck) invece si segue senza ripartire
                 const bool cambiata = std::fabs(voce_.lunghezza - lunghezza) > 0.02 * lunghezza;
                 if (!cambiata) voce_.lunghezza = lunghezza;
-                const bool riparti = periodo_ >= lunghezza || cambiata;
                 // giro del pezzo (tono in su): se la ripartenza è vicina si aspetta lei, così due salti non si
-                // accavallano (la voce legge un attimo oltre la fine: c'è suono anche lì)
+                // accavallano. Ogni giunta comincia PRIMA della fine: la voce nuova parte da poco prima del pezzo
+                // (posizione negativa) e la vecchia finisce di sfumare sul bordo, senza leggere il colpo seguente
+                // (28/12: faceva click a ogni ripetizione)
                 const double spazio = std::min(lunghezza, lunghezza / rapporto_);
                 const int incrocio = std::clamp(static_cast<int>(0.3 * spazio), incrocioMin_, incrocioMax_);
-                const bool giro = voce_.pos >= lunghezza && lunghezza - periodo_ >= 2.0 * incrocio;
+                const bool riparti = periodo_ >= lunghezza - incrocio || cambiata;
+                const bool giro = voce_.pos >= lunghezza - incrocio * rapporto_ && lunghezza - periodo_ >= 2.0 * incrocio;
                 if (riparti || giro) {
                     // la voce che suonava sfuma (in un posto libero, o al posto di quella più bassa)
                     Uscente* posto = &uscenti_[0];
@@ -409,11 +413,11 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
                     entrata_ = lungEntrata_ = incrocio;
                     if (riparti) {
                         // cambio di lunghezza: si resta a tempo (posizione nella griglia del pezzo nuovo dall'accensione)
-                        periodo_ = std::fmod(cambiata ? trascorsiRoll_ : periodo_, lunghezza);
-                        voce_.pos = cambiata ? std::fmod(periodo_ * rapporto_, lunghezza) : 0.0;
+                        periodo_ = cambiata ? std::fmod(trascorsiRoll_, lunghezza) : periodo_ - lunghezza;
+                        voce_.pos = cambiata ? std::fmod(periodo_ * rapporto_, lunghezza) : periodo_ * rapporto_;
                         voce_.lunghezza = lunghezza;
                     } else {
-                        voce_.pos = std::fmod(voce_.pos, lunghezza);
+                        voce_.pos -= lunghezza;
                     }
                 }
                 consumo_ = std::max(0.0f, consumo_ - calo);
