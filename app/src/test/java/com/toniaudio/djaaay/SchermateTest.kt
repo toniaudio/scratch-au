@@ -113,6 +113,7 @@ class SchermateTest {
     @Test fun fx() = foto("6-fx") { s, c ->
         s.vista = 3
         // REVERB su A e su B, ROLL col tono in su solo su B: suonano insieme
+        c.filtroFx(0.45f)
         c.fxTrackpadGiu(2, 0.4f, 0.6f); c.fxTrackpadSu(2)
         c.fxTrackpadGiu(3, 0.7f, 0.8f); c.fxTrackpadSu(3)
         c.fxTasto(0, 2, true); c.fxTasto(0, 2, false)

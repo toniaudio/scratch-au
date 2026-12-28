@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -102,6 +103,20 @@ fun centroScatto(k: Int, n: Int): Float = (k + 0.5f) / n
 fun semitoniRoll(v: Float): Float {
     val d = v.coerceIn(0f, 1f) - 0.5f
     return if (kotlin.math.abs(d) <= 0.04f) 0f else kotlin.math.sign(d) * (kotlin.math.abs(d) - 0.04f) / 0.46f * 12f
+}
+
+/** Filtro unico degli FX: barra −1…+1 → +Hz (effetti solo da lì in su), −Hz (solo da lì in giù), 0 = spento (centro). */
+fun hzFiltroFx(v: Float): Float {
+    val q = (abs(v).coerceAtMost(1f) - 0.04f) / 0.96f  // zona morta al centro
+    return if (q <= 0f) 0f else if (v > 0f) 120f * Math.pow(50.0, q.toDouble()).toFloat()  // 120 Hz…6 kHz (più giù ritarderebbe la cassa sotto lo SLIP ROLL)
+    else -10000f * Math.pow(0.012, q.toDouble()).toFloat()  // 10 kHz…120 Hz
+}
+
+fun testoFiltroFx(v: Float): String {
+    val hz = hzFiltroFx(v)
+    val f = abs(hz)
+    val numero = if (f >= 1000f) "%.1f kHz".format(Locale.ITALY, f / 1000f) else "${(f / 10).roundToInt() * 10} Hz"
+    return if (hz == 0f) "spento" else (if (hz > 0f) "sopra " else "sotto ") + numero
 }
 
 /** Testo del knob `k` (0 o 1) dell'effetto `tipo` con valore `v` (0…1). */
@@ -453,6 +468,7 @@ class StatoApp {
     val dvs = StatoDvs()
     val deck = listOf(StatoDeck(0), StatoDeck(1))
     val mixer = StatoMixer()
+    var filtroFx by mutableFloatStateOf(0f)  // filtro unico di tutti gli effetti, −1…+1 (hzFiltroFx)
     val opzioni = Opzioni()
     var opzioniAperte by mutableStateOf(false)
     var schedaOpzioni by mutableIntStateOf(0)  // 0 generale, 1 audio, 2 midi, 3 dvs

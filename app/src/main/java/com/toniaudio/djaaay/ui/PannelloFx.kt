@@ -22,11 +22,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.toniaudio.djaaay.AzioneMidi
 import com.toniaudio.djaaay.Controllore
 import com.toniaudio.djaaay.AZIONI_PAD_FX
+import com.toniaudio.djaaay.hzFiltroFx
+import com.toniaudio.djaaay.testoFiltroFx
 import com.toniaudio.djaaay.testoFx
 import com.toniaudio.djaaay.EFFETTI
 import com.toniaudio.djaaay.StatoApp
@@ -99,15 +101,50 @@ fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, gra
                 if (descr.voci.isEmpty()) "" else " · ${descr.titoloRiga}",
             Colori.Spento, if (grande) 10.sp else 6.5.sp,
         )
-        if (descr.voci.isNotEmpty()) {
-            Assegnabile(app, c, AzioneMidi.FX_TEMPO, 0, Modifier.fillMaxWidth()) {
-                BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(0, it) }
+        // filtro unico a sinistra (sempre lì: vale per tutti gli effetti), a destra la lunghezza se è scelto lo SLIP ROLL
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (grande) 20.dp else 8.dp)) {
+            Assegnabile(app, c, AzioneMidi.FX_FILTRO, 0, Modifier.weight(1f)) { BarraFiltro(app.filtroFx, grande, c::filtroFx) }
+            Box(Modifier.weight(1f)) {
+                if (descr.voci.isNotEmpty()) {
+                    Assegnabile(app, c, AzioneMidi.FX_TEMPO, 0, Modifier.fillMaxWidth()) {
+                        BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(0, it) }
+                    }
+                }
             }
-        } else {
-            // stesso spazio della barra del roll (invisibile): i trackpad non cambiano misura scegliendo un altro effetto
-            Box(Modifier.alpha(0f)) { BarraVoci(EFFETTI[3].voci, -1, grande) {} }
         }
     }
+}
+
+/** Filtro unico degli effetti: al centro spento, a destra solo da una frequenza in su, a sinistra solo in giù; doppio tocco = centro. */
+@Composable
+private fun BarraFiltro(valore: Float, grande: Boolean, onCambia: (Float) -> Unit) {
+    val cambia by rememberUpdatedState(onCambia)
+    val bordo = if (grande) 14.dp else 9.dp
+    Column(
+        Modifier.fillMaxWidth().pointerInput(bordo) { corsaConCentro(bordo) { cambia(it * 2f - 1f) } },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "FILTRO FX  ${testoFiltroFx(valore)}", color = if (hzFiltroFx(valore) == 0f) Colori.Spento else Colori.Testo,
+            fontSize = if (grande) 11.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+        Canvas(Modifier.fillMaxWidth().height(if (grande) 16.dp else 10.dp)) {
+            val cy = size.height / 2
+            val x0 = bordo.toPx()
+            val x = x0 + (valore + 1f) / 2f * (size.width - 2 * x0)
+            val spessore = (if (grande) 3 else 2).dp.toPx()
+            drawLine(Colori.Linea, Offset(x0, cy), Offset(size.width - x0, cy), spessore, StrokeCap.Round)
+            drawLine(Colori.Linea, Offset(center.x, 0f), Offset(center.x, size.height), spessore * 0.6f)
+            drawLine(Colori.Neutro, Offset(center.x, cy), Offset(x, cy), spessore, StrokeCap.Round)
+            pomello(x)
+        }
+    }
+}
+
+private fun DrawScope.pomello(x: Float) {
+    val r = size.height * 0.42f
+    drawCircle(Color.Black.copy(alpha = 0.5f), r + 0.5.dp.toPx(), Offset(x, center.y + 1.dp.toPx()))
+    drawCircle(Color.White, r, Offset(x, center.y))
 }
 
 /**
@@ -155,9 +192,7 @@ private fun BarraVoci(voci: List<String>, scelta: Int, grande: Boolean, onScegli
             for (k in 0 until n) drawLine(Colori.Linea, Offset(x(k), cy - spessore * 1.6f), Offset(x(k), cy + spessore * 1.6f), spessore * 0.6f)
             if (scelta >= 0) {
                 drawLine(Colori.Neutro, Offset(x(0), cy), Offset(x(scelta), cy), spessore, StrokeCap.Round)
-                val r = size.height * 0.42f
-                drawCircle(Color.Black.copy(alpha = 0.5f), r + 0.5.dp.toPx(), Offset(x(scelta), cy + 1.dp.toPx()))
-                drawCircle(Color.White, r, Offset(x(scelta), cy))
+                pomello(x(scelta))
             }
         }
     }

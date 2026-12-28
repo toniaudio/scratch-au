@@ -978,7 +978,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_statoDvs(JNIEnv* env, jo
     env->SetFloatArrayRegion(dest, 0, 8 + 2 * kPunti, v);
 }
 
-// Effetti del deck (t: 0 beat echo, 1 tape, 2 reverb, 3 roll): 0 acceso (0/1), 1 nulla, 6 secondi per battito;
+// Effetti del deck (t: 0 beat echo, 1 tape, 2 reverb, 3 roll): 0 acceso (0/1), 1 nulla, 6 secondi per battito, 7 filtro;
 // per tipo `t`: 2 dry/wet, 3 parametro 1, 4 parametro 2, 5 scelta della riga in basso (indice)
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaFx(JNIEnv*, jobject, jint deck, jint parametro, jint t, jfloat v) {
     if (deck < 0 || deck > 1 || t < 0 || t > 3) return;
@@ -991,6 +991,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaFx(JNIEnv*, jobje
         case 4: e.param2[t].store(std::clamp(v, 0.0f, 1.0f)); break;
         case 5: e.scelta[t].store(static_cast<int>(v)); break;
         case 6: e.secondiBattito.store(std::clamp(v, 0.05f, 4.0f)); break;
+        case 7: e.filtro.store(std::clamp(v, -20000.0f, 20000.0f)); break;  // filtro unico: +Hz in su, −Hz in giù, 0 spento
         default: break;
     }
 }

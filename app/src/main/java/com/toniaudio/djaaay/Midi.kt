@@ -64,6 +64,7 @@ enum class AzioneMidi(val nome: String, val perDeck: Boolean, val continuo: Bool
     FX_PARAM1("FX scelto · knob 2", true, true),
     FX_PARAM2("FX scelto · damp (reverb) / al contrario (roll)", true, true),
     FX_TEMPO("Slip Roll · lunghezza (1/32…1/1)", false, true),
+    FX_FILTRO("FX · filtro (sotto / spento / sopra)", false, true),
     LIB_APRI("Libreria apri/chiudi", false, false),
     LIB_SU("Libreria su", false, false),
     LIB_GIU("Libreria giù", false, false),
@@ -223,7 +224,7 @@ val PROCEDURA_COMPLETA: List<Pair<AzioneMidi, Int>> = buildList {
             AzioneMidi.FX_DUB, AzioneMidi.FX_TAPE_1, AzioneMidi.FX_TAPE_2,
             AzioneMidi.FX_REVERB, AzioneMidi.FX_REVERB_1, AzioneMidi.FX_REVERB_2,
             AzioneMidi.FX_ROLL, AzioneMidi.FX_ROLL_1, AzioneMidi.FX_ROLL_2,
-            AzioneMidi.FX_HOLD,
+            AzioneMidi.FX_FILTRO, AzioneMidi.FX_HOLD,
             AzioneMidi.VOLUME, AzioneMidi.GAIN, AzioneMidi.ALTI, AzioneMidi.MEDI, AzioneMidi.BASSI,
             AzioneMidi.FILTRO, AzioneMidi.CUFFIA, AzioneMidi.LIB_CARICA,
         )) if (a.perDeck || d == 0) add(a to (if (a.perDeck) d else 0))  // i knob FX sono comuni: una volta sola
@@ -367,6 +368,7 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
     AzioneMidi.FX_DRY_WET -> "Manopola: knob 1 dell'effetto scelto (comando di prima, vale ancora)."
     AzioneMidi.FX_PARAM1 -> "Manopola: knob 2 dell'effetto scelto (comando di prima, vale ancora)."
     AzioneMidi.FX_PARAM2 -> "Manopola: damp del Reverb, o roll al contrario."
+    AzioneMidi.FX_FILTRO -> "Filtro di tutti gli effetti. Al centro spento; a destra l'effetto prende solo le frequenze alte, a sinistra solo le basse."
     AzioneMidi.FX_TEMPO -> "Manopola: lunghezza della ripetizione dello Slip Roll (1/32…1/1 battito, a scatti)."
     AzioneMidi.LIB_APRI -> "Tasto: apre o chiude la libreria (una sola per i due deck)."
     AzioneMidi.LIB_SU -> "Tasto: brano sopra nella libreria."

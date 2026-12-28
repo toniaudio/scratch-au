@@ -652,6 +652,28 @@ class ControlloreTest {
     }
 
     @Test
+    fun filtroUnicoDegliFx() {
+        fun hz(d: Int) = ponte.fx[Triple(d, ParFx.FILTRO, 0)]!!
+        c.filtroFx(0.02f)  // zona morta al centro
+        assertEquals(0f, hz(0)); assertEquals("spento", testoFiltroFx(stato.filtroFx))
+        c.filtroFx(0.52f)  // metà corsa a destra: da 850 Hz in su, per tutti e due i deck
+        assertEquals(848.5f, hz(0), 1f); assertEquals(848.5f, hz(1), 1f)
+        assertEquals("sopra 850 Hz", testoFiltroFx(stato.filtroFx))
+        c.filtroFx(-0.52f)
+        assertEquals(-1095f, hz(1), 1f)
+        assertEquals("sotto 1,1 kHz", testoFiltroFx(stato.filtroFx))
+        c.filtroFx(-3f); assertEquals(-120f, hz(0), 0.1f)
+        c.filtroFx(3f); assertEquals(6000f, hz(0), 1f)
+        // dal controller: manopola (64 = centro) ed encoder
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(false, 0, 13), AzioneMidi.FX_FILTRO, 0)
+        cc(0, 13, 0); assertEquals(-120f, hz(1), 0.1f)
+        cc(0, 13, 64); assertEquals(0f, hz(1))
+        cc(0, 13, 127); assertEquals(6000f, hz(1), 1f)
+        stato.midi.tipi[SorgenteMidi(false, 0, 13)] = TipoControllo.ENCODER
+        cc(0, 13, 127); assertEquals(0.98f, stato.filtroFx, 1e-5f)
+    }
+
+    @Test
     fun knobDiOgniEffettoDalMidi() {
         val fx = stato.deck[1].fx
         for ((n, a) in AZIONI_KNOB_FX.withIndex()) stato.midi.assegnazioni += Assegnazione(SorgenteMidi(false, 1, 20 + n), a, 1)

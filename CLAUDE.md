@@ -821,6 +821,15 @@ PUNTINA, SLIPMAT, DUEPIATTI, TRENTATRÉ, SKRATTA, DROPPA, VYNKO, GROOVA, FUORIGI
     dichiarato (`rapportoBase`): chi segue non imita la spinta della guida, BPM e tempo FX non ballano; la fase resta spostata.
   - Test Kotlin anche in locale (senza Android): `revagente2/prova.sh` nello scratchpad (compilatore Kotlin 2.1.0 e Compose
     desktop da Maven Central, stub di Uri e Robolectric): `ControlloreTest` in ~10 s.
+- **FILTRO FX unico** (28/12, scelta dell'utente: una barra sola per tutti gli effetti e i due deck, non una per effetto):
+  barra sotto i trackpad a sinistra (a destra la LUNGHEZZA dello SLIP ROLL, quando è scelto), sempre lì. Centro =
+  spento (suono identico), destra = effetti solo da quella frequenza in su (120 Hz…6 kHz), sinistra = solo in giù
+  (10 kHz…120 Hz), doppio tocco = centro (`StatoApp.filtroFx` −1…+1, `hzFiltroFx`; al motore va in Hz col segno, ParFx 7).
+  Motore: `Effetto::FiltroFx` (crossover LR4, 24 dB/ottava) sull'uscita degli effetti, quindi agisce anche sulle code già
+  partite; per lo SLIP ROLL la traccia fuori dalla zona resta piena anche col dry/wet in fondo (cassa vera sotto il
+  roll) e, mentre suona, fa lo stesso giro di fase del filtro (`traccia`: senza, buco fino a −25 dB attorno al taglio,
+  trovato dalla revisione; cassa in ritardo ≤ 4 ms coi tagli più bassi). MIDI: `FX_FILTRO` (comune, manopola o encoder). Non salvato: riparte dal centro. Verso sinistra il riverbero quasi
+  sparisce (non ha bassi di suo). Da provare a orecchio e sul telefono.
 - **Meter del MASTER** nella vista MIXER del telefono: non si vedono (manca altezza); proposto (n. 2), non scelto.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.

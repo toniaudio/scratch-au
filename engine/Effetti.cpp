@@ -31,6 +31,32 @@ inline float verso(float attuale, float bersaglio, float k) { return bersaglio +
 
 }  // namespace
 
+bool Effetto::FiltroFx::attivo(float hz, float sr) {
+    if (alti > 0.0f || bassi > 0.0f) return true;
+    if (hz == 0.0f) return false;
+    logFc = std::log(std::fabs(hz));  // si accende: parte già dal taglio giusto, entra sfumando
+    for (auto& c : x) {
+        c.azzera();
+        c.imposta(std::fabs(hz), sr);
+    }
+    return true;
+}
+
+void Effetto::FiltroFx::avanza(float hz, float k, float sr) {
+    alti = verso(alti, hz > 0.0f ? 1.0f : 0.0f, k);
+    bassi = verso(bassi, hz < 0.0f ? 1.0f : 0.0f, k);
+    if (hz == 0.0f) {
+        if (alti < 1e-5f) alti = 0.0f;
+        if (bassi < 1e-5f) bassi = 0.0f;
+        return;
+    }
+    const float bersaglio = std::log(std::fabs(hz));
+    if (std::fabs(bersaglio - logFc) < 1e-3f) return;  // 0,1%: più fine il float non ci arriva mai e si ricalcolerebbe per sempre
+    logFc = verso(logFc, bersaglio, k);
+    x[0].imposta(std::exp(logFc), sr);
+    for (int c = 1; c < 4; ++c) x[c].copiaCoefficienti(x[0]);
+}
+
 void Effetto::Piastra::prepara(double sr, double grandezza, float rt60s, float preS, float hpHz, float lpHz, float damp,
                                float diffusione, float modulazione, float primeRiflessioni, float uscita) {
     scala = static_cast<float>(sr / kFsPiastra * grandezza);
@@ -178,6 +204,7 @@ void Effetto::prepara(double sampleRate) {
     catturaL_.assign(cattura, 0.0f);
     catturaR_.assign(cattura, 0.0f);
     catturati_ = static_cast<int64_t>(cattura);  // come se avesse già registrato silenzio: l'ancora del roll non va mai sotto zero
+    filtroRoll_ = filtroMandate_ = {};
     for (int e = 0; e < 3; ++e) {
         svuota(e);
         mandata_[e] = 0.0f;
@@ -279,6 +306,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
         p2[k] = std::clamp(param2[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
         w[k] = std::clamp(dryWet[k].load(std::memory_order_relaxed), 0.0f, 1.0f);
     }
+    const float hzFiltro = filtro.load(std::memory_order_relaxed);
     const float battito = std::clamp(secondiBattito.load(std::memory_order_relaxed), 0.05f, 4.0f);
     auto ritardoDi = [&](int e) {
         const int bi = std::clamp(scelta[e].load(std::memory_order_relaxed), 0, kNumBattute - 1);
@@ -362,6 +390,12 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
             voce_.pos = std::fmod(periodo_ * rapporto_, voce_.lunghezza);
         }
         rollPremuto_ = tenuto;
+        const bool filtra = filtroRoll_.attivo(hzFiltro, static_cast<float>(sr_));
+        if (filtra) {  // con il roll spento il filtro resta "caldo": accendendolo parte senza buchi
+            std::fill(wL_, wL_ + n, 0.0f);
+            std::fill(wR_, wR_ + n, 0.0f);
+            std::fill(secco_, secco_ + n, 1.0f);
+        }
         if (rollVivo_) {
             const double lunghezza = lunghezzaRoll(battito);
             const bool indietro = p2[kRoll] >= 0.5f;
@@ -436,13 +470,28 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
                 wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
                 seccoRoll_ = tenuto ? verso(seccoRoll_, secco, kRampaRoll_) : std::max(seccoRoll_, 1.0f - (1.0f - secco) * g);
                 const float bagnato = bagnatoDi(wet_[kRoll]);
-                l[i] = l[i] * seccoRoll_ + xl * bagnato;
-                r[i] = r[i] * seccoRoll_ + xr * bagnato;
+                if (filtra) {
+                    wL_[i] = xl * bagnato;
+                    wR_[i] = xr * bagnato;
+                    secco_[i] = seccoRoll_;
+                } else {
+                    l[i] = l[i] * seccoRoll_ + xl * bagnato;
+                    r[i] = r[i] * seccoRoll_ + xr * bagnato;
+                }
             }
             if (!tenuto && consumo_ <= 0.0f && seccoRoll_ > 0.999f) {  // coda finita, traccia tornata
                 rollVivo_ = false;
                 seccoRoll_ = 1.0f;
                 for (auto& u : uscenti_) u.resto = 0;
+            }
+        }
+        if (filtra) {
+            // fuori dalla zona del filtro la traccia resta piena anche con la manopola in fondo (es. la cassa sotto il roll)
+            for (int i = 0; i < n; ++i) {
+                filtroRoll_.avanza(hzFiltro, kRampa_, static_cast<float>(sr_));
+                filtroRoll_.giro = verso(filtroRoll_.giro, rollVivo_ ? 1.0f : 0.0f, kRampa_);
+                l[i] = filtroRoll_.traccia(0, l[i], secco_[i]) + filtroRoll_.dentro(0, wL_[i]);
+                r[i] = filtroRoll_.traccia(1, r[i], secco_[i]) + filtroRoll_.dentro(1, wR_[i]);
             }
         }
     }
@@ -624,6 +673,13 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
         }
     }
 
+    if (filtroMandate_.attivo(hzFiltro, static_cast<float>(sr_))) {
+        for (int i = 0; i < n; ++i) {
+            filtroMandate_.avanza(hzFiltro, kRampa_, static_cast<float>(sr_));
+            wL_[i] = filtroMandate_.dentro(0, wL_[i]);
+            wR_[i] = filtroMandate_.dentro(1, wR_[i]);
+        }
+    }
     // la traccia passa sempre piena sotto echo / tape / reverb: in fondo alla manopola suona come prima all'85% (effetto
     // pieno + traccia piena, 19/12); la tabella dell'effetto (bagnatoDi) resta quella di prima
     for (int i = 0; i < n; ++i) {

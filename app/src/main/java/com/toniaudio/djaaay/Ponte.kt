@@ -108,6 +108,7 @@ object ParFx {
     const val PARAM2 = 4
     const val SCELTA = 5
     const val BATTITO = 6
+    const val FILTRO = 7  // unico per tutti gli effetti: +Hz = da lì in su, −Hz = da lì in giù, 0 = spento
 }
 
 object PonteNativo : Ponte {

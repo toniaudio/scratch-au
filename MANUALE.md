@@ -226,6 +226,11 @@ filo prima o dopo, parte comunque sul punto giusto; non serve il tasto Q). Quand
 dal punto dove sarebbe arrivato** (il deck continua a scorrere sotto). Sotto il trackpad c'è la barra
 **LUNGHEZZA** (1/32 … 1/1 battito).
 
+**FILTRO FX** (barra in basso a sinistra, una sola per tutti gli effetti e per i due deck): al centro è spento. Verso
+destra gli effetti si applicano **solo da quella frequenza in su** ("sopra 600 Hz"), verso sinistra **solo da lì in
+giù**. Il resto della traccia non viene toccato: con lo SLIP ROLL e il filtro verso destra si ripetono voci e piatti
+mentre la cassa continua. Doppio tocco = torna al centro. Verso sinistra il riverbero quasi sparisce: di suo non ha bassi.
+
 **Dry/wet:** a metà manopola l'effetto è circa a metà; in fondo l'effetto è al massimo e **la traccia resta sempre
 piena sotto** (non senti mai solo l'effetto). Le code (eco, riverbero) dopo il fader svaniscono da sole.
 

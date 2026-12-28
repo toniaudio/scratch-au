@@ -4238,6 +4238,114 @@ static void testMovimentiLentiEVeloci() {
     }
 }
 
+// Filtro unico degli FX: > 0 solo da quella frequenza in su, < 0 solo in giù, 0 spento.
+static void testFiltroFx() {
+    const double sr = 48000.0;
+    auto seno = [&](double hz, double secondi, float amp = 0.3f) {
+        std::vector<float> v(static_cast<size_t>(secondi * sr));
+        for (size_t i = 0; i < v.size(); ++i) v[i] = amp * static_cast<float>(std::sin(2.0 * 3.14159265358979 * hz * static_cast<double>(i) / sr));
+        return v;
+    };
+    // quanto effetto si aggiunge alla traccia (dB sulla traccia) con un tono di `hz`
+    auto effetto = [&](int t, double hz, float filtro) {
+        Effetto e;
+        e.prepara(sr);
+        e.acceso[t] = true;
+        e.filtro = filtro;
+        const auto in = seno(hz, 3.0);
+        const auto y = passaEffetto(e, in, [](size_t) {});
+        double d = 0, x = 0;
+        for (size_t i = static_cast<size_t>(1.5 * sr); i < in.size(); ++i) {
+            d += std::pow(static_cast<double>(y[i]) - in[i], 2);
+            x += static_cast<double>(in[i]) * in[i];
+        }
+        return 10.0 * std::log10(d / x + 1e-20);
+    };
+    bool ok = true;
+    for (int t : {kEcho, kDub, kReverb}) {  // toni a due ottave dal taglio (24 dB/ottava); lo SLIP ROLL è qui sotto
+        ok = ok && std::fabs(effetto(t, 4000, 1000) - effetto(t, 4000, 0)) < 1.5 && effetto(t, 250, 1000) - effetto(t, 250, 0) < -40.0;
+        ok = ok && std::fabs(effetto(t, 250, -1000) - effetto(t, 250, 0)) < 1.5 && effetto(t, 4000, -1000) - effetto(t, 4000, 0) < -40.0;
+    }
+    verifica(ok, "filtro FX: echo, tape e reverb solo sopra (o solo sotto) la frequenza scelta");
+
+    {  // SLIP ROLL al massimo (traccia tolta): col filtro in su la cassa della traccia continua, sotto si ripete solo il resto
+        const auto basso = seno(60, 3.0), alto = seno(3000, 3.0, 0.2f);
+        std::vector<float> in(basso.size());
+        const auto meta = static_cast<size_t>(1.5 * sr);
+        // l'alto tace da metà: nel roll (che ripete quello di prima) si continua a sentire
+        for (size_t i = 0; i < in.size(); ++i) in[i] = basso[i] + (i < meta ? alto[i] : 0.0f);
+        auto prova = [&](float filtro) {
+            Effetto e;
+            e.prepara(sr);
+            e.dryWet[kRoll] = 1.0f;
+            e.filtro = filtro;
+            return passaEffetto(e, in, [&](size_t i) { e.acceso[kRoll] = i >= static_cast<size_t>(1.0 * sr); });
+        };
+        auto livello = [&](const std::vector<float>& y, double hz) {  // ampiezza del tono negli ultimi secondi
+            double c = 0, s = 0;
+            const auto da = static_cast<size_t>(2.0 * sr);
+            for (size_t i = da; i < y.size(); ++i) {
+                const double w = 2.0 * 3.14159265358979 * hz * static_cast<double>(i) / sr;
+                c += y[i] * std::cos(w);
+                s += y[i] * std::sin(w);
+            }
+            return 2.0 * std::sqrt(c * c + s * s) / static_cast<double>(y.size() - da);
+        };
+        const auto su = prova(400.0f), giu = prova(-400.0f);
+        verifica(std::fabs(livello(su, 60) - 0.3) < 0.02 && livello(su, 3000) > 0.1, "filtro FX: sopra 400 Hz il roll ripete gli alti, la cassa della traccia resta");
+        verifica(livello(giu, 3000) < 0.01 && livello(giu, 60) > 0.1, "filtro FX: sotto 400 Hz il roll ripete i bassi, gli alti sono quelli della traccia");
+    }
+    {  // ripetizione in fase con la traccia (cassa e basso agganciati alla griglia): attorno al taglio non si annullano
+        float minimo = 9.0f;
+        for (float dw : {0.5f, 0.8f, 0.93f, 1.0f})
+            for (double hz : {300.0, 600.0, 1200.0})
+                for (float f : {600.0f, -600.0f}) {
+                    Effetto e;
+                    e.prepara(sr);
+                    e.dryWet[kRoll] = dw;
+                    e.filtro = f;
+                    const auto y = passaEffetto(e, seno(hz, 2.0), [&](size_t i) { e.acceso[kRoll] = i >= 48000; });
+                    minimo = std::min(minimo, piccoTra(y, 1.6, 1.62, sr));
+                }
+        verifica(minimo > 0.27f, "filtro FX: vicino al taglio il roll non cancella la traccia");
+    }
+    {  // spento = identico a prima, anche dopo essere stato usato; roll spento col filtro acceso = traccia identica
+        const auto in = seno(300, 4.0);
+        Effetto a, b;
+        a.prepara(sr);
+        b.prepara(sr);
+        for (auto* e : {&a, &b}) e->acceso[kEcho] = true;
+        const auto x = passaEffetto(a, in, [](size_t) {});
+        const auto y = passaEffetto(b, in, [&](size_t i) { b.filtro = i >= 48000 && i < 96000 ? 800.0f : 0.0f; });
+        float scarto = 0.0f;
+        for (size_t i = 0; i < in.size(); ++i)
+            if (i < 48000 || i > 120000) scarto = std::max(scarto, std::fabs(x[i] - y[i]));
+        verifica(scarto == 0.0f, "filtro FX: al centro il suono è identico");
+        Effetto c;
+        c.prepara(sr);
+        c.filtro = 500.0f;
+        verifica(passaEffetto(c, in, [](size_t) {}) == in, "filtro FX: senza effetti accesi la traccia non cambia");
+    }
+    {  // girare la barra di colpo da una parte all'altra (anche saltando il centro) non fa click
+        for (int t : {kEcho, kReverb, kRoll}) {
+            Effetto e;
+            e.prepara(sr);
+            e.dryWet[t] = 1.0f;
+            const auto in = seno(200, 6.0);
+            const auto y = passaEffetto(e, in, [&](size_t i) {
+                e.acceso[t] = i >= 48000;
+                const size_t k = i / 9600;
+                e.filtro = i < 96000 ? 0.0f : k % 4 == 0 ? 900.0f : k % 4 == 1 ? -300.0f : k % 4 == 2 ? 0.0f : 3000.0f;
+            });
+            // un tono a 200 Hz ha differenze seconde minuscole: un click spicca
+            float salto = 0.0f;
+            for (size_t i = 96000; i < y.size(); ++i) salto = std::max(salto, std::fabs(y[i] - 2.0f * y[i - 1] + y[i - 2]));
+            verifica(salto < 0.002f, "filtro FX: girandolo di colpo nessun click");
+            verifica(tuttiFiniti(y), "filtro FX: nessun valore non valido");
+        }
+    }
+}
+
 // Casi trovati rileggendo tutto il motore (28/12)
 static void testRevisioneGenerale() {
     const double sr = 48000.0;
@@ -4369,6 +4477,7 @@ static void testRevisioneGenerale() {
 }
 
 int main() {
+    testFiltroFx();
     testRevisioneGenerale();
     testAnticipo();
     testDescrittoriUsb();

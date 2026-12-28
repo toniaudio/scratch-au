@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -210,35 +211,7 @@ fun FaderVerticale(
 fun Crossfader(valore: Float, onCambia: (Float) -> Unit, modifier: Modifier = Modifier) {
     val cambia by rememberUpdatedState(onCambia)
     Canvas(
-        modifier.pointerInput(Unit) {
-            var ultimoTocco = 0L        // quando è finito l'ultimo tocco breve e fermo
-            var dovePrima = Offset.Zero
-            val fermo = 8.dp.toPx()
-            awaitEachGesture {
-                val giu = awaitFirstDown()
-                val margine = kLarghezzaCapX.toPx() / 2
-                fun daX(x: Float) = ((x - margine) / (size.width - 2 * margine)).coerceIn(0f, 1f)
-                cambia(daX(giu.position.x))
-                var mosso = false
-                var fine = giu.uptimeMillis
-                do {
-                    val e = awaitPointerEvent()
-                    val c = e.changes.firstOrNull { it.id == giu.id } ?: break
-                    if ((c.position - giu.position).getDistance() > fermo) mosso = true
-                    fine = c.uptimeMillis
-                    if (c.pressed) cambia(daX(c.position.x))
-                    c.consume()
-                } while (c.pressed)
-                val tocco = !mosso && fine - giu.uptimeMillis < 250
-                if (tocco && giu.uptimeMillis - ultimoTocco < 350 && (giu.position - dovePrima).getDistance() < 3 * fermo) {
-                    cambia(0.5f)
-                    ultimoTocco = 0L
-                } else {
-                    ultimoTocco = if (tocco) fine else 0L
-                    dovePrima = giu.position
-                }
-            }
-        },
+        modifier.pointerInput(Unit) { corsaConCentro(kLarghezzaCapX / 2) { cambia(it) } },
     ) {
         val wCap = kLarghezzaCapX.toPx()
         val cy = size.height / 2
@@ -257,6 +230,37 @@ fun Crossfader(valore: Float, onCambia: (Float) -> Unit, modifier: Modifier = Mo
         fessura(Offset(sx - 3.dp.toPx(), cy), Offset(dx + 3.dp.toPx(), cy))
         val x = sx + valore.coerceIn(0f, 1f) * (dx - sx)
         cappuccioFader(Offset(x, cy), Size(wCap, size.height.coerceAtMost(26.dp.toPx())), verticale = false)
+    }
+}
+
+/** Gesto dei cursori orizzontali con lo zero al centro: tocco o trascinamento = 0…1, doppio tocco = 0,5. */
+suspend fun PointerInputScope.corsaConCentro(bordo: Dp, cambia: (Float) -> Unit) {
+    var ultimoTocco = 0L        // quando è finito l'ultimo tocco breve e fermo
+    var dovePrima = Offset.Zero
+    val fermo = 8.dp.toPx()
+    awaitEachGesture {
+        val giu = awaitFirstDown()
+        val margine = bordo.toPx()
+        fun daX(x: Float) = ((x - margine) / (size.width - 2 * margine)).coerceIn(0f, 1f)
+        cambia(daX(giu.position.x))
+        var mosso = false
+        var fine = giu.uptimeMillis
+        do {
+            val e = awaitPointerEvent()
+            val c = e.changes.firstOrNull { it.id == giu.id } ?: break
+            if ((c.position - giu.position).getDistance() > fermo) mosso = true
+            fine = c.uptimeMillis
+            if (c.pressed) cambia(daX(c.position.x))
+            c.consume()
+        } while (c.pressed)
+        val tocco = !mosso && fine - giu.uptimeMillis < 250
+        if (tocco && giu.uptimeMillis - ultimoTocco < 350 && (giu.position - dovePrima).getDistance() < 3 * fermo) {
+            cambia(0.5f)
+            ultimoTocco = 0L
+        } else {
+            ultimoTocco = if (tocco) fine else 0L
+            dovePrima = giu.position
+        }
     }
 }
 

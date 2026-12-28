@@ -56,6 +56,10 @@ public:
     std::atomic<int> scelta[4];    // ECHO indice in kBattute, ROLL indice in kBattitiRoll
     std::atomic<float> secondiBattito{0.5f};  // durata di un battito (dal BPM e dal pitch del deck)
 
+    // Filtro unico di tutti gli effetti (28/12): > 0 = l'effetto si applica solo da quella frequenza (Hz) in su, < 0 = solo
+    // da lì in giù, 0 = spento (suono identico). La traccia fuori dalla zona resta com'è (anche sotto lo SLIP ROLL).
+    std::atomic<float> filtro{0.0f};
+
     // Thread audio: elabora sul posto un blocco stereo non interleaved. `insert` = ROLL (e la registrazione che
     // usa), `mandate` = ECHO, TAPE, REVERB. Il motore col mixer interno li chiama separati: il ROLL prima del
     // mixer, le mandate dopo fader e crossfader (le code continuano abbassando il fader: "echo out").
@@ -137,6 +141,29 @@ private:
             return d - g * v;
         }
     };
+
+    // Filtro degli effetti: separatore a 24 dB/ottava, si sceglie quale lato passa. Tra spento, "in su" e "in giù" si
+    // sfuma, e il taglio scivola: girando la barra niente click.
+    struct FiltroFx {
+        float alti = 0.0f, bassi = 0.0f;  // quanto è "in su" / "in giù" (tutti e due 0 = spento)
+        float logFc = 0.0f, giro = 0.0f;
+        CrossoverLR4 x[4];                // effetto sinistra/destra, traccia sinistra/destra
+        bool attivo(float hz, float sr);        // all'inizio di ogni pezzo; false = il suono non passa di qui
+        void avanza(float hz, float k, float sr);  // a ogni campione
+        float dentro(int ch, float v) {   // la parte dell'effetto che si sente
+            float b, a;
+            x[ch].separa(v, b, a);
+            return (1.0f - alti - bassi) * v + alti * a + bassi * b;
+        }
+        // SLIP ROLL: la traccia sotto. `secco` = quanta ne passa dentro la zona; fuori è sempre piena. Mentre il roll suona
+        // (giro → 1) fa lo stesso giro di fase del filtro: senza, vicino al taglio traccia e ripetizione si annullavano.
+        float traccia(int ch, float v, float secco) {
+            float b, a;
+            x[2 + ch].separa(v, b, a);
+            return (v + giro * (alti + bassi) * (b + a - v)) * secco + (1.0f - secco) * (alti * b + bassi * a);
+        }
+    };
+    FiltroFx filtroRoll_, filtroMandate_;
 
     double sr_ = 48000.0;
     float kRampa_ = 0.0f;   // smoothing per campione (~15 ms) di mandate e livelli
@@ -221,7 +248,7 @@ private:
     float seccoRoll_ = 1.0f;     // quanta traccia passa sotto il roll (lisciato, ~3 ms)
     float kRampaRoll_ = 0.0f;
     float consumo_ = 1.0f;       // SLIP ROLL: avanzamento della sfumata di rilascio (1 = pieno, 0 = finito)
-    float wL_[kPezzo], wR_[kPezzo];
+    float wL_[kPezzo], wR_[kPezzo], secco_[kPezzo];
 };
 
 }  // namespace djaaay

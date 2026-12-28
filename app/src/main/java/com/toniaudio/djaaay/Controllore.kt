@@ -645,6 +645,12 @@ class Controllore(
         sceltaFx(t, indici[voce.coerceIn(0, indici.size - 1)])
     }
 
+    /** Filtro unico di tutti gli effetti (A e B): −1 solo in basso … 0 spento … +1 solo in alto. */
+    fun filtroFx(valore: Float) {
+        stato.filtroFx = valore.coerceIn(-1f, 1f)
+        for (d in 0..1) ponte.impostaFx(d, ParFx.FILTRO, 0, hzFiltroFx(stato.filtroFx))
+    }
+
     /** Orologio dei tasti FX (si cambia nei test). */
     var orologio: () -> Long = System::nanoTime
     private val fxPremutoDa = Array(2) { LongArray(EFFETTI.size) }
@@ -698,6 +704,7 @@ class Controllore(
 
     /** Manda al motore tutte le regolazioni degli effetti (all'avvio). */
     private fun applicaFx() {
+        filtroFx(stato.filtroFx)
         for (d in 0..1) {
             val fx = stato.deck[d].fx
             for (t in EFFETTI.indices) {
@@ -1203,6 +1210,8 @@ class Controllore(
             in AZIONI_KNOB_FX -> AZIONI_KNOB_FX.indexOf(a.azione).let { fxKnob(d, it / 2, it % 2, v) }
             // potenziometro: la corsa divisa in parti uguali, una per voce della barra (nessun effetto ora)
             AzioneMidi.FX_TEMPO -> sceltaFx(3, scatto(v, EFFETTI[3].voci.size))  // lunghezza dello SLIP ROLL
+            AzioneMidi.FX_FILTRO ->
+                filtroFx(if (tipo == TipoControllo.ENCODER) stato.filtroFx + passiRelativi(a.sorgente, valore) * 0.02f else centro)
             AzioneMidi.MIX_CUFFIE -> mixCuffie(v)
             AzioneMidi.VOLUME_CUFFIE -> volumeCuffie(v)
             // FX: tocco = acceso/spento, tenuto = finché premuto; i tasti degli effetti scelgono anche l'effetto

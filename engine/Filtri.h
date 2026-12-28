@@ -99,7 +99,11 @@ private:
 class CrossoverLR4 {
 public:
     void imposta(float frequenza, float sampleRate) {
-        for (auto* f : {&lp1_, &lp2_, &hp1_, &hp2_}) f->imposta(frequenza, 0.70710678f, sampleRate);
+        lp1_.imposta(frequenza, 0.70710678f, sampleRate);
+        copiaCoefficienti(*this);
+    }
+    void copiaCoefficienti(const CrossoverLR4& o) {
+        for (auto* f : {&lp1_, &lp2_, &hp1_, &hp2_}) f->copiaCoefficienti(o.lp1_);
     }
     void azzera() {
         for (auto* f : {&lp1_, &lp2_, &hp1_, &hp2_}) f->azzera();
