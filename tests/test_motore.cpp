@@ -2367,12 +2367,15 @@ static void testEffetti() {
         };
         const double r6 = rmsGiro(inizio + 6 * lung) / rmsGiro(inizio + 2 * lung);
         verifica(r6 > 0.95 && r6 < 1.05, "slip roll tenuto: si ripete continuo, senza calare");
-        // lasciato: niente coda, dopo ~30 ms si sente solo il deck, dove il brano è arrivato nel frattempo
+        // lasciato: il loop sfuma appena (40 ms), poi solo il deck, dove il brano è arrivato nel frattempo
         float prima = 0.0f, dopo = 0.0f;
         for (size_t t = fine - lung; t < fine; ++t) prima = std::max(prima, std::fabs(y[t] - in[t]));
-        for (size_t t = fine + static_cast<size_t>(0.03 * sr); t < fine + static_cast<size_t>(2 * sr); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
+        float meta = 0.0f;  // a 10-20 ms il loop si sente ancora (non è tagliato di netto)
+        for (size_t t = fine + static_cast<size_t>(0.01 * sr); t < fine + static_cast<size_t>(0.02 * sr); ++t) meta = std::max(meta, std::fabs(y[t] - in[t]));
+        verifica(meta > 0.3f * prima, "slip roll lasciato: il loop sfuma morbido");
+        for (size_t t = fine + static_cast<size_t>(0.06 * sr); t < fine + static_cast<size_t>(2 * sr); ++t) dopo = std::max(dopo, std::fabs(y[t] - in[t]));
         char testo[100];
-        std::snprintf(testo, sizeof testo, "slip roll lasciato: torna subito il brano dov'è arrivato (%.4f, tenuto %.2f)", dopo, prima);
+        std::snprintf(testo, sizeof testo, "slip roll lasciato: poi il brano dov'è arrivato (%.4f, tenuto %.2f)", dopo, prima);
         verifica(prima > 0.1f && dopo < 1e-3f, testo);
     }
     {  // SLIP ROLL sulla griglia: tocco in ritardo o in anticipo = stesso suono del tocco preciso
@@ -2455,8 +2458,8 @@ static void testEffetti() {
             e.acceso[kRoll] = i >= static_cast<size_t>(0.5 * sr) && i < lascia;
             e.render(l.data() + i, r.data() + i, 64, true, false);
         }
-        // il roll di una traccia costante è costante: dopo il rilascio l'uscita torna ≥ traccia entro 20 ms
-        verifica(l[lascia + static_cast<size_t>(0.02 * sr)] > 0.45f, "roll lasciato: la traccia torna subito (entro 20 ms)");
+        // il roll di una traccia costante è costante: lasciato, il volume non cala né raddoppia
+        verifica(l[lascia + static_cast<size_t>(0.02 * sr)] > 0.45f, "roll lasciato: nessun buco (incrocio tra loop e traccia)");
     }
     {  // DUB ROLL tenuto a lungo (25 s, oltre la memoria di 10 s): resta lo stesso pezzo; poi si riparte
         Effetto e;

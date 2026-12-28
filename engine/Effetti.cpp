@@ -354,12 +354,12 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
             const double lunghezza = lunghezzaRoll(battito);
             const bool indietro = p2[kRoll] >= 0.5f;
             const double bersaglioRapporto = std::pow(2.0, semitoniRoll(p1[kRoll]) / 12.0);
-            // tenuto il pezzo si ripete uguale; lasciato sfuma in 10 ms a coseno rialzato (si sente subito il brano dove
-            // è arrivato)
-            const float calo = tenuto ? 0.0f : 1.0f / (0.01f * static_cast<float>(sr_));
-            // tenuto: traccia sotto come gli altri effetti (piena fino a ore 12, poi sfuma); lasciato, torna subito
-            // e la coda sfuma sopra
-            const float seccoBersaglio = tenuto ? seccoDi(w[kRoll]) : 1.0f;
+            // tenuto il pezzo si ripete uguale; lasciato sfuma in 40 ms a coseno rialzato (28/12, prima 10 ms: fade
+            // appena percettibile, solo per togliere i click)
+            const float calo = tenuto ? 0.0f : 1.0f / (0.04f * static_cast<float>(sr_));
+            // tenuto: traccia sotto come gli altri effetti (piena fino a ore 12, poi sfuma); lasciato, quella che mancava
+            // rientra mentre il loop sfuma (incrocio, niente gradino di volume)
+            const float secco = seccoDi(w[kRoll]);
             for (int i = 0; i < n; ++i) {
                 rapporto_ = bersaglioRapporto + (rapporto_ - bersaglioRapporto) * kRampa_;
                 // dissolvenze a potenza costante (seno in entrata, coseno in uscita)
@@ -420,7 +420,7 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
                 const float g = livelloRoll(consumo_);
                 const float xl = sl * g, xr = sr * g;
                 wet_[kRoll] = verso(wet_[kRoll], w[kRoll], kRampa_);
-                seccoRoll_ = verso(seccoRoll_, seccoBersaglio, kRampaRoll_);
+                seccoRoll_ = tenuto ? verso(seccoRoll_, secco, kRampaRoll_) : std::max(seccoRoll_, 1.0f - (1.0f - secco) * g);
                 const float bagnato = bagnatoDi(wet_[kRoll]);
                 l[i] = l[i] * seccoRoll_ + xl * bagnato;
                 r[i] = r[i] * seccoRoll_ + xr * bagnato;

@@ -1,5 +1,9 @@
 package com.toniaudio.djaaay.ui
 
+import kotlinx.coroutines.delay
+import com.toniaudio.djaaay.lampoCue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -160,9 +164,13 @@ private fun InfoDeck(app: StatoApp, deck: StatoDeck, c: Controllore, modifier: M
                         fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                     Text(" BPM", color = Colori.Spento, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                 }
+                // ultimi 30 secondi: rosso che lampeggia
+                val finale = deck.brano != null && deck.durata > 0 && deck.durata - deck.posizione <= 30.0
+                val lampo = if (finale) produceState(true) { while (true) { delay(25); value = lampoCue() } }.value else false
                 Text(
                     if (deck.brano != null) "-" + durata(deck.durata - deck.posizione) else "",
-                    color = Colori.Spento, fontSize = if (telefono) 12.sp else 10.5.sp, fontFamily = FontFamily.Monospace,
+                    color = if (!finale) Colori.Spento else Colori.RossoMeter.copy(alpha = if (lampo) 1f else 0.3f),
+                    fontWeight = if (finale) FontWeight.Bold else null, fontSize = if (telefono) 12.sp else 10.5.sp, fontFamily = FontFamily.Monospace,
                 )
             }
         }

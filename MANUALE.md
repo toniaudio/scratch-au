@@ -28,7 +28,8 @@ Non c'è streaming (Spotify ecc.): suona solo i file che hai nel telefono o su u
 ![Vista DECK sul telefono: waveform in alto, dischi, CUE / Play / SYNC, pad, pitch e, al centro, filtri, volumi e crossfader](manuale/1-principale.png)
 *Vista DECK sul telefono: waveform in alto, dischi, CUE / Play / SYNC, pad, pitch e, al centro, filtri, volumi e crossfader*
 
-**Barra in alto:** pulsante libreria a sinistra (A) e a destra (B), titolo, artista, BPM e tempo che manca.
+**Barra in alto:** pulsante libreria a sinistra (A) e a destra (B), titolo, artista, BPM e tempo che manca (negli ultimi 30 secondi
+diventa rosso e lampeggia).
 Al centro c'è il nome **DVS**: **toccandolo si aprono le Opzioni**.
 
 **Sotto la barra:** le due waveform (deck A sopra, deck B sotto) con la puntina fissa al centro.

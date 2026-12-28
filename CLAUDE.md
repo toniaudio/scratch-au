@@ -784,6 +784,9 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   ricorda lo scorrimento (`StatoApp.libListe`); col controller si sposta solo quando cambia la riga scelta
   (`libSeguita`). Brani **suonati** (almeno 1 s in play, non solo caricati né ascoltati col CUE; DVS col vinile in avanti) più
   scuri fino alla chiusura dell'app (`StatoApp.usati`, non salvato). Da provare sul telefono.
+- **Slip Roll morbido e tempo rosso** (28/12, richiesta dell'utente): lasciato lo Slip Roll il loop sfuma in 40 ms
+  (prima 10; l'utente: "appena appena, solo per togliere i click") e la traccia tolta dal dry/wet rientra intanto. Negli ultimi 30 s il tempo che manca (barra alta) è rosso e
+  lampeggia (250 ms, come CUE). Da provare a orecchio e sul telefono.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
