@@ -1079,8 +1079,8 @@ float guadagnoAutomatico(const Traccia& t) {
             ++n;
         }
     const double rms = std::sqrt(forti / std::max(1, n));
-    double g = std::clamp(std::pow(10.0, -12.0 / 20.0) / rms, 0.25, 4.0);
-    g = std::min(g, std::max(1.0, 1.41 * 32768.0 / std::max(1, picco)));
+    double g = std::clamp(std::pow(10.0, -9.0 / 20.0) / rms, 0.25, 4.0);
+    g = std::min(g, 32768.0 / std::max(1, picco));  // il picco non supera mai il fondo scala: niente distorsione
     return static_cast<float>(g);
 }
 

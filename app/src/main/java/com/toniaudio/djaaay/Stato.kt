@@ -1,6 +1,7 @@
 package com.toniaudio.djaaay
 
 import android.net.Uri
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -404,6 +405,9 @@ class StatoApp {
     var libCartella by mutableStateOf<String?>(null)
     var libArchivio by mutableStateOf<String?>(null)  // dentro una chiavetta USB (libCartella = percorso, "" = radice)
     var libSelezione by mutableIntStateOf(0)  // riga scelta col controller MIDI
+    var libSeguita = 0  // ultima riga scelta a cui l'elenco si è spostato
+    val libListe = HashMap<String, LazyListState>()  // posizione di scorrimento di ogni elenco
+    var usati by mutableStateOf<Set<Long>>(emptySet())  // id dei brani suonati in questa sessione
     var vista by mutableIntStateOf(0)  // telefono: 0 DECK, 1 MIXER, 2 PAD, 3 FX, 4 SAMPLER (non in One Deck)
     val campionatore = StatoCampionatore()
     var cuffieAttive by mutableStateOf(false)  // uscita aperta a 4 canali sulla scheda

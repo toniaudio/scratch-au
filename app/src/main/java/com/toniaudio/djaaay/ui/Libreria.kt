@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -56,7 +57,8 @@ import com.toniaudio.djaaay.sottocartelle
 @Composable
 fun Libreria(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
     val perCampione = app.campionatore.scegliPer
-    val lista = rememberLazyListState()
+    // ogni elenco (scheda, cartella, ricerca) ricorda dove era: chiudendo e riaprendo si ritrova lì
+    val lista = app.libListe.getOrPut("${app.libScheda}|${app.libArchivio}|${app.libCartella}|${app.libCerca}") { LazyListState() }
 
     Column(
         modifier
@@ -114,7 +116,7 @@ fun Libreria(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
                 app.libScheda == 2 -> Avviso("Le playlist arriveranno in un prossimo aggiornamento.")
                 app.libScheda == 1 && app.libCartella == null -> {
                     val cartelle = app.libreria.filter { it.archivio.isEmpty() }.groupBy { it.cartella }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    LazyColumn(Modifier.fillMaxSize(), state = lista) {
                         // ogni chiavetta USB = una voce sola, dentro si naviga per cartelle
                         items(archivi(app.libreria)) { arch ->
                             RigaCartella(nomeArchivio(app.libreria, arch), app.libreria.count { it.archivio == arch }) {
@@ -138,10 +140,18 @@ fun Libreria(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
                     val sotto = if (app.libScheda == 1 && arch != null && cartella != null && app.libCerca.isBlank())
                         sottocartelle(app.libreria, arch, cartella) else emptyList()
                     val sopra = (if (app.libScheda == 1) 1 else 0) + sotto.size  // riga "◂ cartella" e sottocartelle in cima
-                    // il brano scelto col controller resta visibile
-                    // cambiando cartella si riparte dall'alto
-                    LaunchedEffect(cartella, arch) { lista.scrollToItem(0) }
-                    LaunchedEffect(app.libSelezione, brani.size) {
+                    // elenco ritrovato a metà: la riga del controller va su quelle che si vedono
+                    LaunchedEffect(lista) {
+                        val primo = (lista.firstVisibleItemIndex - sopra).coerceAtLeast(0)
+                        if (app.libSelezione !in primo..primo + 4) {
+                            app.libSelezione = primo
+                            app.libSeguita = primo
+                        }
+                    }
+                    // il brano scelto col controller resta visibile (solo quando cambia: riaprendo non si sposta niente)
+                    LaunchedEffect(app.libSelezione) {
+                        if (app.libSelezione == app.libSeguita) return@LaunchedEffect
+                        app.libSeguita = app.libSelezione
                         if (brani.isNotEmpty() && app.libSelezione > 0)
                             lista.animateScrollToItem((app.libSelezione.coerceIn(0, brani.size - 1) + sopra - 3).coerceAtLeast(0))
                     }
@@ -170,12 +180,12 @@ fun Libreria(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
                         itemsIndexed(brani, key = { _, b -> b.id }) { i, b ->
                             val scelto = app.midi.dispositivo != null && i == app.libSelezione
                             if (perCampione != null) {
-                                RigaBrano(b, app.bpmNoti[b.chiave], app.campionatore.pad[perCampione].brano?.id == b.id, scelto, {
+                                RigaBrano(b, app.bpmNoti[b.chiave], app.campionatore.pad[perCampione].brano?.id == b.id, false, scelto, {
                                     c.caricaCampione(perCampione, b)
                                 })
                             } else {
                                 // A / B caricano (in One Deck solo A); la riga da sola non fa niente
-                                RigaBrano(b, app.bpmNoti[b.chiave], false, scelto, {}) {
+                                RigaBrano(b, app.bpmNoti[b.chiave], false, b.id in app.usati, scelto, {}) {
                                     for (d in if (app.opzioni.unDeck) listOf(0) else listOf(0, 1)) {
                                         Spacer(Modifier.width(if (d == 0) 10.dp else 28.dp))  // A e B ben separati (dito sul telefono)
                                         val qui = app.deck[d].brano?.id == b.id
@@ -206,7 +216,7 @@ fun Libreria(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RigaBrano(
-    b: Brano, bpm: Double?, caricato: Boolean, scelto: Boolean, onTocco: () -> Unit,
+    b: Brano, bpm: Double?, caricato: Boolean, usato: Boolean, scelto: Boolean, onTocco: () -> Unit,
     tasti: @Composable () -> Unit = {},
 ) {
     val tocco by rememberUpdatedState(onTocco)  // la riga può cambiare posizione nell'elenco (ricerca)
@@ -226,14 +236,15 @@ private fun RigaBrano(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val colore = if (caricato) Colori.Spento else Colori.Testo
-        Column(Modifier.weight(1f)) {
+        val velo = Modifier.alpha(if (usato) 0.4f else 1f)  // già suonato in questa sessione
+        Column(Modifier.weight(1f).then(velo)) {
             Text(b.titolo, color = colore, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (b.artista.isNotEmpty()) Text(b.artista, color = Colori.Spento, fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(bpm?.let { "%.1f".format(it) } ?: "—", color = colore, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace,
-            modifier = Modifier.width(40.dp), textAlign = TextAlign.End)
+            modifier = Modifier.width(40.dp).then(velo), textAlign = TextAlign.End)
         Text(durata(b.durataMs / 1000.0), color = Colori.Spento, fontSize = 9.sp, fontFamily = FontFamily.Monospace,
-            modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
+            modifier = Modifier.width(36.dp).then(velo), textAlign = TextAlign.End)
         tasti()
     }
 }

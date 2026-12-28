@@ -3173,9 +3173,14 @@ static void testAutogain() {
         const double dopo = 20.0 * std::log10(guadagnoAutomatico(*t) * k.a / std::sqrt(2.0));
         char testo[100];
         std::snprintf(testo, sizeof testo, "autogain: ampiezza %.1f, silenzio %.0f s → %.1f dB", k.a, k.zitto, dopo);
-        verifica(std::fabs(dopo + 12.0) < 0.3, testo);
+        verifica(std::fabs(dopo + 9.0) < 0.3, testo);
         Traccia::rilascia(t);
     }
+    auto* picchi = rumoroso(0.2f, 0);  // volume medio basso ma un colpo a fondo scala: non si alza
+    const std::vector<int16_t> colpo(2, 32767);
+    picchi->aggiungi(colpo.data(), 1, 2);
+    verifica(guadagnoAutomatico(*picchi) <= 1.001f, "autogain: mai oltre il fondo scala");
+    Traccia::rilascia(picchi);
     auto* muto = rumoroso(0.0f, 0);
     verifica(guadagnoAutomatico(*muto) == 1.0f, "autogain: brano muto invariato");
     Traccia::rilascia(muto);

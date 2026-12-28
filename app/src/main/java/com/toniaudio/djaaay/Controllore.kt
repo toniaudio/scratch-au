@@ -109,7 +109,7 @@ class Controllore(
         if (stato.opzioni.cuffie) attivaCuffie(true, silenzioso = true)
         stato.permessoLibreria = piattaforma.haPermessoLibreria()
         stato.recenti = piattaforma.leggiPreferenza("recenti")?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
-        volumiNoti = piattaforma.leggiPreferenza("volumi")?.split(';')?.mapNotNull { voce ->
+        volumiNoti = piattaforma.leggiPreferenza("volumi9")?.split(';')?.mapNotNull { voce ->
             val i = voce.lastIndexOf('=')
             val g = voce.substring(i + 1).toFloatOrNull()
             if (i > 0 && g != null) voce.substring(0, i) to g else null
@@ -122,6 +122,8 @@ class Controllore(
 
     // ------------------------------------------------------------------ fotogramma
     /** A ogni fotogramma: legge posizione, velocità e livelli dal motore. */
+    private val suonaDa = LongArray(2)  // da quando ogni deck suona (0 = fermo)
+
     fun aggiornaDaMotore() {
         ponte.stato(istantanea)
         controllaRegistraDvs()
@@ -146,6 +148,14 @@ class Controllore(
             d.livello = istantanea[o + 6].toFloat()
             d.ombra = istantanea[37 + d.indice].takeIf { it >= 0.0 }
             d.anteprima = istantanea[39 + d.indice] > 0.5
+            // suonato davvero (non solo caricato o ascoltato tenendo CUE): in libreria si scurisce
+            val suonato = d.brano?.id
+            // almeno 1 s di fila: lasciando CUE il motore risulta in play ancora per 8 ms (sfumata)
+            if (!((d.inPlay && !d.anteprima) || (d.dvs && d.velocita > 0.5))) suonaDa[d.indice] = 0L
+            else if (suonaDa[d.indice] == 0L) suonaDa[d.indice] = orologio()
+            else if (suonato != null && suonato !in stato.usati && orologio() - suonaDa[d.indice] > 1_000_000_000L) {
+                stato.usati = stato.usati + suonato
+            }
         }
         stato.mixer.livelloL = istantanea[16].toFloat()
         stato.mixer.livelloR = istantanea[17].toFloat()
@@ -223,6 +233,7 @@ class Controllore(
 
     /** App chiusa: i deck si fermano (il brano resta caricato), il campionatore tace, gli effetti si spengono. */
     fun chiusura() {
+        stato.usati = emptySet()  // chiusa l'app, sessione nuova
         for (d in 0..1) {
             ponte.comando(d, Cmd.PLAY, 0.0)
         }
@@ -814,7 +825,7 @@ class Controllore(
 
     private fun ricordaVolume(brano: Brano, g: Float) {
         volumiNoti = volumiNoti + (brano.chiave to g)
-        piattaforma.salvaPreferenza("volumi", volumiNoti.entries.joinToString(";") { "${it.key}=${it.value}" })
+        piattaforma.salvaPreferenza("volumi9", volumiNoti.entries.joinToString(";") { "${it.key}=${it.value}" })
     }
 
     private fun ricordaBrano(brano: Brano, bpm: Double) {

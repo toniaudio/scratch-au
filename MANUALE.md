@@ -64,6 +64,9 @@ Su un **tablet** il layout è tutto insieme, con le schede MIXER / FX / SAMPLER 
 3. Ogni brano ha i tasti **A** e **B**: toccane uno per caricarlo in quel deck. Il tasto è acceso se il brano è già lì.
    La finestra si chiude da sola.
 
+Riaprendo la libreria la ritrovi **dove l'avevi lasciata** (scheda, cartella, ricerca e punto dell'elenco). I brani già
+**suonati** in questa sessione sono **più scuri**: restano caricabili; chiudendo l'app si azzerano.
+
 **Chiavetta USB o scheda SD:** nella scheda *Cartelle* compare una riga per ogni archivio; ci entri e navighi per
 cartelle (◂ = torna su). *(Da provare sul tuo telefono con la chiavetta.)*
 
@@ -350,7 +353,8 @@ Collega il controller via USB (anche con un hub). Opzioni › **MIDI**:
 Si aprono **toccando DVS in alto al centro**. Schede:
 - **Generale:** frizione slipmat, avvio, frenata, sensibilità del piatto, escursione pitch ±8/16/50, curva e
   inverti crossfader, One Deck, **Autogain** (tutti i brani allo stesso volume: il programma misura ogni brano mentre lo
-  carica e alza o abbassa il deck; spento di base, non tocca il campionatore).
+  carica e alza o abbassa il deck; spento di base, non tocca il campionatore; riferimento −9 dBFS RMS, senza mai distorcere: un brano piano ma con
+  picchi già al massimo resta un po' più basso).
 - **Audio:** scheda e uscite, pre-ascolto, mixer interno/esterno, collegamento Android/diretto, diagnostica.
 - **MIDI** e **DVS:** vedi sopra.
 
