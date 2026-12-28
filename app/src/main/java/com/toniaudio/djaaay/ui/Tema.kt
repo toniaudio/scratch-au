@@ -24,9 +24,9 @@ object Colori {
     val Rec = Color(0xFFFF3B47)
 
     val DeckA = Color(0xFFFF3B47)
-    val DeckABassi = Color(0xFF5C1219)
+    val DeckABassi = Color(0xFF9C1F2B)
     val DeckB = Color(0xFF3D7BFF)
-    val DeckBBassi = Color(0xFF0F2766)
+    val DeckBBassi = Color(0xFF1D46AD)
     val Alti = Color(0xFFE9F6FF)
 
     val HotCue = listOf(Color(0xFFFFB020), Color(0xFF3DDC84), Color(0xFFB07CFF), Color(0xFFFF4FD8))

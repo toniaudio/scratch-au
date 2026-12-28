@@ -36,7 +36,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 ## Grafica decisa (bozze in `design/`, sorgente `design/bozze.html`)
 
 - Tema scuro **neutro** (grigi/bianco). Colore SOLO nelle **waveform** e nel **centro dei dischi**: deck A **rosso**
-  (#FF3B47, bassi #5C1219), deck B **blu** (#3D7BFF, bassi #0F2766); nelle waveform bassi = tono scuro del deck,
+  (#FF3B47, bassi #9C1F2B), deck B **blu** (#3D7BFF, bassi #1D46AD; toni più vivi dal 28/12); nelle waveform bassi = tono scuro del deck,
   medi = colore del deck, alti = bianco. Hot cue (3, dal 15/12): 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF (non bianco: si confonderebbe con la puntina).
   Niente bottoni/scritte colorati per deck (eccezione: KEY acceso in verde).
 - In alto: pulsante **libreria** alle due estremità (stessa libreria unica), titolo, artista, BPM, tempo mancante.
@@ -756,6 +756,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
     riletta dopo combacia con la velocità entro ~10 ms; backspin a −3,5× velocità giusta, i salti di ~2 s erano la
     puntina che salta un solco (1 giro = 1,8 s; conteggio dei cicli del segnale). Strumenti: `strumenti/tcpos`, `tcvel`.
 - **Griglia fuori dai pad** (19/12, richiesta dell'utente: la usa poco): tolta la scheda GRIGLIA dei pad (ora HOT CUE · LOOP); **tocco lungo sul BPM** di un deck nella barra alta apre un pannello piccolo (`StatoApp.grigliaDeck`, `PannelloGriglia` in SchermataDJ.kt) con ◀ ▶ ±5 ms, QUI (tenuto = torna all'analisi), ÷2, ×2; un tocco fuori lo chiude. Da provare sul telefono (gesto).
+- **Waveform, colori pieni** (28/12, scelta dell'utente: "troppo in trasparenza rispetto al bianco"): medi nel colore pieno del deck, bassi più vivi, bianco (alti) alto 0,47 invece di 0,7.
 - **BEAT ECHO, cambio di tempo morbido** (27/12, richiesta dell'utente: niente suono di passaggio): un salto di tempo (> 2%) non fa più scivolare il ritardo, sfuma in 150 ms a potenza costante dalla distanza vecchia alla nuova; i piccoli cambi (pitch del deck) scivolano come prima. TAPE ECHO invariato (lì lo scivolamento è voluto).
 - **Q a mezzo colpo** (27/12, scelta dell'utente dopo pro/contro): hot cue nuovi e CUE da fermo sul mezzo colpo più vicino (fisso, niente opzione). Salto in play: hot cue su un colpo intero = fase contata dai colpi (come prima); a metà colpo = dai mezzi (premendo sul colpo il ritmo si sposta di mezzo). Loop, Slip Roll e auto cue invariati.
 - **AUTOGAIN** (27/12, richiesta dell'utente): Opzioni › Generale › VOLUME, spento di base (`Opzioni.autogain`, v[14]). `guadagnoAutomatico` (Analisi.cpp): RMS a finestre di 0,4 s (senza silenzi né parti oltre 10 dB sotto la media) portato a −12 dBFS, ±12 dB, picco al massimo +3 dB (limitatore del master; col mixer esterno taglio a ±1). Si calcola a fine decodifica (`concludi`, niente cambio del file di analisi), salvato per brano (preferenza "volumi"); `Motore::volumeAuto` scala il deck prima di FX e mixer (ParDeck 8, lisciato 1 s). Il campionatore è escluso. Al primo caricamento, se si fa Play subito, il volume si assesta a fine decodifica.
