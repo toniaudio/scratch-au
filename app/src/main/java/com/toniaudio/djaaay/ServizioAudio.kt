@@ -13,7 +13,7 @@ import androidx.core.app.ServiceCompat
 
 /**
  * Servizio "in primo piano": tiene viva l'app (e la musica) anche a schermo spento o passando ad altre app.
- * Android mostra la notifica fissa "DVS"; toccandola si torna all'app. Chiudendo l'app dalle recenti si ferma tutto.
+ * Android mostra la notifica fissa "WAXO"; toccandola si torna all'app. Chiudendo l'app dalle recenti si ferma tutto.
  */
 class ServizioAudio : Service() {
 
@@ -22,7 +22,7 @@ class ServizioAudio : Service() {
         val gestore = getSystemService(NotificationManager::class.java)
         gestore.createNotificationChannel(
             NotificationChannel(CANALE, "Audio attivo", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Mostrata mentre DVS suona"
+                description = "Mostrata mentre WAXO suona"
                 setShowBadge(false)
             },
         )
@@ -33,7 +33,7 @@ class ServizioAudio : Service() {
         )
         val notifica = NotificationCompat.Builder(this, CANALE)
             .setSmallIcon(R.drawable.ic_notifica)
-            .setContentTitle("DVS")
+            .setContentTitle("WAXO")
             .setContentText("La musica continua anche a schermo spento")
             .setContentIntent(apri)
             .setOngoing(true)

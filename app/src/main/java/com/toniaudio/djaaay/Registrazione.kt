@@ -13,7 +13,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * REC: salva il mix in un file WAV nella cartella Musica/DVS del telefono (visibile dall'app File e dai lettori).
+ * REC: salva il mix in un file WAV nella cartella Musica/WAXO del telefono (visibile dall'app File e dai lettori).
  * Il file resta "in preparazione" (nascosto) finché la registrazione non è chiusa e completa.
  */
 object Registrazione {
@@ -27,7 +27,7 @@ object Registrazione {
     fun avvia(context: Context): String? {
         if (attiva) return nomeFile
         if (uri != null) ferma(context)  // chiusa dal motore (frequenza cambiata): prima si rende visibile quella
-        val nome = "DVS-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ITALY).format(Date()) + ".wav"
+        val nome = "WAXO-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ITALY).format(Date()) + ".wav"
         val resolver = context.contentResolver
         val pfd: ParcelFileDescriptor
         var nuovoUri: Uri? = null
@@ -36,7 +36,7 @@ object Registrazione {
                 val valori = ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, nome)
                     put(MediaStore.Audio.Media.MIME_TYPE, "audio/x-wav")
-                    put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/DVS")
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/WAXO")
                     put(MediaStore.Audio.Media.IS_PENDING, 1)
                 }
                 nuovoUri = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), valori)

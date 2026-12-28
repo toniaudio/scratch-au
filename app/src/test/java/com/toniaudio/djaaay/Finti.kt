@@ -138,7 +138,7 @@ class PiattaformaFinta(var brani: List<Brano> = emptyList()) : Piattaforma {
     override fun scegliFile() {
         sceltaFile = true
     }
-    override fun avviaRec(): String? = "DVS-prova.wav".also { rec = true }
+    override fun avviaRec(): String? = "WAXO-prova.wav".also { rec = true }
     override fun fermaRec() {
         rec = false
     }

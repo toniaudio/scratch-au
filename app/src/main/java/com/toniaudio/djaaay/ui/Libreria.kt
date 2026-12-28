@@ -128,7 +128,7 @@ fun Libreria(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(3.dp))
 
         if (!app.permessoLibreria) {
-            Avviso("DVS ha bisogno del permesso per leggere la musica del telefono.", "Consenti") { c.chiediPermessoLibreria() }
+            Avviso("WAXO ha bisogno del permesso per leggere la musica del telefono.", "Consenti") { c.chiediPermessoLibreria() }
             return@Column
         }
         Box(Modifier.weight(1f)) {
