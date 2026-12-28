@@ -151,6 +151,8 @@ private:
     // ECHO
     Linea eco_;
     double ritardoEco_ = 0.0;
+    double ritardoEcoNuovo_ = 0.0;  // cambiando TEMPO a scatti si sfuma dalla vecchia distanza alla nuova
+    float passaEco_ = 0.0f;         // 0 = nessun passaggio; altrimenti a che punto è (…1)
     FiltroSVF ecoHp_[2], ecoLp_[2];  // passa-banda nel giro: le ripetizioni non impastano i bassi
     // TAPE
     Linea dub_;

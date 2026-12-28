@@ -237,6 +237,7 @@ void Effetto::svuota(int e) {
     if (e == kEcho) {
         eco_.azzera();
         ritardoEco_ = 0.0;
+        passaEco_ = 0.0f;
         for (auto& f : ecoHp_) f.azzera();
         for (auto& f : ecoLp_) f.azzera();
     } else if (e == kDub) {
@@ -455,12 +456,32 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
                 const double ritardo = ritardoDi(kEcho);
                 if (ritardoEco_ <= 0.0) ritardoEco_ = ritardo;
                 constexpr float fb = 0.65f;  // circa 6 ripetizioni udibili, come gli echo dei mixer
+                const float passoEco = 1.0f / (0.15f * static_cast<float>(sr_));  // passaggio in 150 ms
                 for (int i = 0; i < n; ++i) {
                     m = verso(m, bersaglio, kRampa_);
                     wet = verso(wet, w[kEcho], kRampa_);
-                    ritardoEco_ = ritardo + (ritardoEco_ - ritardo) * kTempo_;
-                    const float dl = eco_.leggi(eco_.l, ritardoEco_);
-                    const float dr = eco_.leggi(eco_.r, ritardoEco_);
+                    // un salto di tempo non fa scivolare il ritardo (si sentirebbe il tono che va su o giù): si sfuma
+                    // a potenza costante tra le due distanze. I piccoli cambi (pitch del deck) si seguono piano.
+                    if (passaEco_ <= 0.0f) {
+                        if (std::fabs(ritardo - ritardoEco_) > 0.02 * ritardoEco_) {
+                            ritardoEcoNuovo_ = ritardo;
+                            passaEco_ = passoEco;
+                        } else {
+                            ritardoEco_ = ritardo + (ritardoEco_ - ritardo) * kTempo_;
+                        }
+                    }
+                    float dl = eco_.leggi(eco_.l, ritardoEco_);
+                    float dr = eco_.leggi(eco_.r, ritardoEco_);
+                    if (passaEco_ > 0.0f) {
+                        const float vecchio = std::cos(0.5f * kPi * passaEco_), nuovo = std::sin(0.5f * kPi * passaEco_);
+                        dl = dl * vecchio + eco_.leggi(eco_.l, ritardoEcoNuovo_) * nuovo;
+                        dr = dr * vecchio + eco_.leggi(eco_.r, ritardoEcoNuovo_) * nuovo;
+                        passaEco_ += passoEco;
+                        if (passaEco_ >= 1.0f) {
+                            ritardoEco_ = ritardoEcoNuovo_;
+                            passaEco_ = 0.0f;
+                        }
+                    }
                     // nella linea entra il suono passato dal passa-banda 200 Hz…7 kHz: ogni ripetizione un po' più sottile
                     float lp, hp, bl, br, scarto;
                     ecoHp_[0].processa(l[i] * m + fb * dl, lp, hp);

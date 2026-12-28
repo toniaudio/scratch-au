@@ -2009,6 +2009,27 @@ static void testEffetti() {
         for (size_t i = 0; i < in.size(); ++i) uguale = uguale && y[i] == in[i];
         verifica(uguale, "fx spento: il suono passa identico");
     }
+    {  // BEAT ECHO: cambiando TEMPO (1/4 → 1/2 → 3/16) il tono delle ripetizioni non scivola e non ci sono scatti
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.scelta[kEcho] = 2;
+        e.dryWet[kEcho] = 0.5f;
+        std::vector<float> in(static_cast<size_t>(3 * sr));
+        for (size_t i = 0; i < in.size(); ++i) in[i] = 0.3f * static_cast<float>(std::sin(2.0 * 3.14159265358979 * 1000.0 * i / sr));
+        const auto y = passaEffetto(e, in, [&](size_t i) {
+            e.acceso[kEcho] = true;
+            e.scelta[kEcho] = i < sr ? 2 : i < 2 * sr ? 3 : 1;
+        });
+        // un 1000 Hz resta un 1000 Hz: ogni campione è la somma pesata dei due precedenti (col tono che scivola no)
+        const float k = static_cast<float>(2.0 * std::cos(2.0 * 3.14159265358979 * 1000.0 / sr));
+        float storto = 0.0f;
+        for (size_t t = static_cast<size_t>(0.9 * sr); t < y.size(); ++t)
+            storto = std::max(storto, std::fabs(y[t] - k * y[t - 1] + y[t - 2]));
+        char testo[100];
+        std::snprintf(testo, sizeof testo, "beat echo: cambio di tempo morbido, il tono non scivola (%.4f)", storto);
+        verifica(tuttiFiniti(y) && storto < 0.002f, testo);
+    }
     {  // BEAT ECHO a 3/16 di battito (battito 0,5 s): eco a 93,75 ms dal colpo
         Effetto e;
         e.prepara(sr);
