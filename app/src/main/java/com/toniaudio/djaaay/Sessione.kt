@@ -43,7 +43,7 @@ object Sessione {
         piattaforma.ultimoArresto = arresto
         if (quando > (piattaforma.leggiPreferenza("arrestoVisto")?.toLongOrNull() ?: 0L)) {
             piattaforma.salvaPreferenza("arrestoVisto", quando.toString())
-            avvisoArresto = "WAXO si era chiusa per un errore: Opzioni › Audio › Diagnostica › COPIA, e incollalo in chat"
+            avvisoArresto = "DVS si era chiuso per un errore: Opzioni › Audio › Diagnostica › COPIA, e incollalo in chat"
         }
         stato = s
         controllore = c

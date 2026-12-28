@@ -69,7 +69,7 @@ fun BarraAlta(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
                 .pointerInput(Unit) { detectTapGestures { c.apriOpzioni() } }
                 .padding(horizontal = 14.dp, vertical = 3.dp),
         ) {
-            Text("WAXO", color = Colori.Testo, fontSize = if (telefono) 17.sp else 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+            Text("DVS", color = Colori.Testo, fontSize = if (telefono) 17.sp else 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
         }
         if (app.opzioni.unDeck) InfoCampionatore(app, Modifier.weight(1f)) else InfoDeck(app, app.deck[1], c, Modifier.weight(1f))
     }

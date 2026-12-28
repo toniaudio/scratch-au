@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
     private val chiediNotifiche = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val chiediMusica = registerForActivityResult(ActivityResultContracts.RequestPermission()) { concesso ->
         if (concesso) controllore.aggiornaLibreria()
-        else controllore.mostra("Senza il permesso WAXO non può leggere la musica del telefono")
+        else controllore.mostra("Senza il permesso DVS non può leggere la musica del telefono")
     }
 
     private val chiediAudio = registerForActivityResult(ActivityResultContracts.RequestPermission()) { concesso ->

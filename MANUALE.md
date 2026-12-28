@@ -1,6 +1,6 @@
-# WAXO — Manuale d'uso
+# DVS — Manuale d'uso
 
-WAXO è un'app DJ per telefono Android (pensata per il Pixel, **in orizzontale**): due deck che suonano i tuoi file
+DVS è un'app DJ per telefono Android (pensata per il Pixel, **in orizzontale**): due deck che suonano i tuoi file
 (mp3, wav, m4a, flac…), scratch col dito, mixer, crossfader, SYNC, hot cue, loop, effetti, campionatore, controller
 MIDI e vinili timecode (Serato e Traktor MK2).
 
@@ -13,8 +13,8 @@ Non c'è streaming (Spotify ecc.): suona solo i file che hai nel telefono o su u
 
 ## 1. Installare e aggiornare
 
-1. Dal telefono apri il link: https://github.com/toniaudio/scratch-au/releases/download/ultima/WAXO.apk
-2. Scarica il file `WAXO.apk` e aprilo. Android ti chiede il permesso di installare app da questa fonte: consentilo.
+1. Dal telefono apri il link: https://github.com/toniaudio/scratch-au/releases/download/ultima/DVS.apk
+2. Scarica il file `DVS.apk` e aprilo. Android ti chiede il permesso di installare app da questa fonte: consentilo.
 3. Gli **aggiornamenti si installano sopra** la versione che hai (la firma è sempre la stessa): non perdi brani
    caricati né impostazioni.
 4. Alla prima apertura l'app chiede il permesso di leggere la **musica**. Senza, la libreria resta vuota.
@@ -30,7 +30,7 @@ Non c'è streaming (Spotify ecc.): suona solo i file che hai nel telefono o su u
 
 **Barra in alto:** pulsante libreria a sinistra (A) e a destra (B), titolo, artista, BPM e tempo che manca (negli ultimi 30 secondi
 diventa rosso e lampeggia).
-Al centro c'è il nome **WAXO**: **toccandolo si aprono le Opzioni**.
+Al centro c'è il nome **DVS**: **toccandolo si aprono le Opzioni**.
 
 **Sotto la barra:** le due waveform (deck A sopra, deck B sotto) con la puntina fissa al centro.
 
@@ -190,7 +190,7 @@ Per ogni canale (dal centro verso l'esterno):
 - **MASTER:** manopola con i due meter. Sotto i meter c'è la scritta **LIM**: diventa **rossa** quando il limiter
   di sicurezza sta abbassando il volume = stai andando troppo forte; abbassa GAIN o MASTER.
 - **Cuffie:** tasto cuffia per canale, manopola **CUE/MASTER** e **volume cuffie** (vedi sezione 10).
-- **REC:** registra il mix in un file **WAV** nella cartella *Musica/WAXO*. Tocchi per avviare, tocchi per fermare.
+- **REC:** registra il mix in un file **WAV** nella cartella *Musica/DVS*. Tocchi per avviare, tocchi per fermare.
 
 ### Crossfader
 Corto, con le lettere A/B ai lati. La curva di base è a **taglio netto**: il canale è muto solo col crossfader
@@ -311,7 +311,7 @@ Per suonare i brani con un giradischi e un vinile **Serato** o **Traktor MK2** s
 6. **Tempo App / Vinile:** *App* (di base) = la velocità è quella del vinile × il tempo scelto nell'app (pitch o
    SYNC), e lo SLIP funziona anche col DVS. *Vinile* = vale il tempo del giradischi.
 7. **Punto 0:** metti la puntina all'inizio del disco e premi: quella posizione diventa l'inizio del brano.
-8. **Registra segnale 10 s:** salva in *Musica/WAXO* il segnale grezzo, utile per capire un problema.
+8. **Registra segnale 10 s:** salva in *Musica/DVS* il segnale grezzo, utile per capire un problema.
 
 **Fine brano:** il deck torna a 0:00 e resta fermo; alzi e riabbassi la puntina e riparte (in relativa da 0:00, in
 assoluta dove dice il vinile).
@@ -348,10 +348,10 @@ Collega il controller via USB (anche con un hub). Opzioni › **MIDI**:
 ## 13. Opzioni
 
 
-![Le Opzioni (si aprono toccando WAXO)](manuale/4-opzioni.png)
-*Le Opzioni (si aprono toccando WAXO)*
+![Le Opzioni (si aprono toccando DVS)](manuale/4-opzioni.png)
+*Le Opzioni (si aprono toccando DVS)*
 
-Si aprono **toccando WAXO in alto al centro**. Schede:
+Si aprono **toccando DVS in alto al centro**. Schede:
 - **Generale:** frizione slipmat, avvio, frenata, sensibilità del piatto, escursione pitch ±8/16/50, curva e
   inverti crossfader, One Deck, **Autogain** (tutti i brani allo stesso volume: il programma misura ogni brano mentre lo
   carica e alza o abbassa il deck; spento di base, non tocca il campionatore; riferimento −9 dBFS RMS, senza mai distorcere: un brano piano ma con

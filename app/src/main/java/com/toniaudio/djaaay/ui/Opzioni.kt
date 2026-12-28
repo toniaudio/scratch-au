@@ -67,7 +67,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-/** Opzioni, aperte toccando "WAXO" in alto: Generale · Audio · MIDI · DVS. */
+/** Opzioni, aperte toccando "DVS" in alto: Generale · Audio · MIDI · DVS. */
 @Composable
 fun FinestraOpzioni(app: StatoApp, c: Controllore) {
     Box(
@@ -171,7 +171,7 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
                 c.usbDiretto(it == 1)
             }
             Text(
-                "Diretto = la scheda USB la usa solo WAXO, senza Android: per quando Android non vede i suoi ingressi. " +
+                "Diretto = la scheda USB la usa solo DVS, senza Android: per quando Android non vede i suoi ingressi. " +
                     "Spegnendolo, se la scheda non suona staccala e ricollegala.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )
@@ -412,7 +412,7 @@ private fun SchedaMidi(app: StatoApp, c: Controllore) {
             }
             if (gestisci) {
                 Spacer(Modifier.height(6.dp))
-                Riga("Importa da file", "un file .txt esportato da WAXO") {
+                Riga("Importa da file", "un file .txt esportato da DVS") {
                     PulsanteOpzioni("IMPORTA", acceso = false, larghezza = 66.dp) {
                         chiedi("Importare una mappatura da file e caricarla su $su?") { c.mappaturaImportaScegli() }
                     }

@@ -685,7 +685,7 @@ class ControlloreTest {
         // il file esportato, reimportato, ridà le stesse assegnazioni (anche in un'app appena aperta)
         c.mappaturaEsporta("Zomo MC-1000")
         val (nomeFile, testo) = piattaforma.esportato!!
-        assertEquals("WAXO - Zomo MC-1000.txt", nomeFile)
+        assertEquals("DVS - Zomo MC-1000.txt", nomeFile)
         assertTrue(testo.startsWith(INTESTAZIONE_MAPPATURA))
         c.mappaturaCancella("Zomo MC-1000")
         c.midiAzzera()

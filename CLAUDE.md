@@ -1,4 +1,4 @@
-# WAXO (ex DVS, ex Djaaay) — app DJ per Android (Google Pixel)
+# DVS (ex Djaaay) — app DJ per Android (Google Pixel)
 
 **Parla con l'utente in italiano.** L'utente non è uno sviluppatore: spiega ogni passaggio pratico (GitHub, installazione
 dell'APK, collegamento dell'X-Session) in modo semplice, un passo alla volta.
@@ -30,11 +30,10 @@ Niente streaming (Spotify ecc.: impossibile senza accordi commerciali).
 
 ## Nome
 
-L'app si chiama **WAXO** (28/12/2026, scelta dell'utente; prima "DVS" e "Djaaay"). **DVS** resta solo il nome della
-funzione col vinile timecode (tasto dei deck, scheda delle Opzioni). Non cambiano, per aggiornare sopra senza perdere
-i dati: applicationId `com.toniaudio.dvs`, package Kotlin `com.toniaudio.djaaay` (nomi JNI), secret `DVS_KEYSTORE_B64`.
-APK pubblicato: `WAXO.apk`; registrazioni nuove in Musica/WAXO (quelle vecchie restano in Musica/DVS). Nelle note di
-Stato più vecchie "tocca DVS in alto" e `DVS.apk` valgono per WAXO.
+L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotlin resta `com.toniaudio.djaaay`
+(nomi delle funzioni JNI), l'applicationId è `com.toniaudio.dvs`, l'APK pubblicato è `DVS.apk`.
+Il 28/12/2026 pubblicato come **WAXO** e subito annullato: all'utente non piace, torna DVS. Scartati anche SOLCO, GRAFFIO,
+PUNTINA, SLIPMAT, DUEPIATTI, TRENTATRÉ, SKRATTA, DROPPA, VYNKO, GROOVA, FUORIGIRI (proposti, nessuno scelto).
 
 ## Grafica decisa (bozze in `design/`, sorgente `design/bozze.html`)
 
@@ -43,7 +42,7 @@ Stato più vecchie "tocca DVS in alto" e `DVS.apk` valgono per WAXO.
   medi = colore del deck, alti = bianco. Hot cue (3, dal 15/12): 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF (non bianco: si confonderebbe con la puntina).
   Niente bottoni/scritte colorati per deck (eccezione: KEY acceso in verde).
 - In alto: pulsante **libreria** alle due estremità (stessa libreria unica), titolo, artista, BPM, tempo mancante.
-  Al centro il nome **WAXO**: toccandolo si aprono le **Opzioni** (nessun pulsante ingranaggio).
+  Al centro il nome **DVS**: toccandolo si aprono le **Opzioni** (nessun pulsante ingranaggio).
 - **Waveform alte** (2 strisce, A sopra B), puntina fissa al centro, griglia battute, bandierine hot cue,
   panoramica traccia sotto, **toccabile** (29/10: tocco = vai lì, trascinare = il brano segue il dito; striscia 14 dp,
   zona di tocco +6 dp; **in play il dito va tenuto 2 s** prima del salto, con segno e barretta d'attesa); pinch = zoom. La waveform NON comanda il brano: lo scratch solo sul disco.
@@ -76,7 +75,7 @@ Stato più vecchie "tocca DVS in alto" e `DVS.apk` valgono per WAXO.
   tocco sul brano). MIDI: LIB_APRI/SU/GIU/SCORRI comuni, LIB_CARICA per deck ("carica nel deck A/B", o nel pad che
   aspetta); LIB_NAVIGA → LIB_SCORRI e LIB_CARICA_APERTA → LIB_CARICA A (`AZIONI_VECCHIE`); i comandi comuni salvati
   con deck 1 diventano deck 0.
-- **Opzioni** (si aprono toccando WAXO) a schede:
+- **Opzioni** (si aprono toccando DVS) a schede:
   - *Generale*: frizione slipmat, avvio, frenata, sensibilità piatto, escursione pitch ±8/16/50,
     curva e inverti crossfader, uscita audio, pre-ascolto (scheda USB).
   - *MIDI*: controller collegato, preset di mappatura per controller (X-Session Pro predefinito + personali), LEARN,
@@ -101,7 +100,7 @@ Stato più vecchie "tocca DVS in alto" e `DVS.apk` valgono per WAXO.
 
 ## Tappe
 
-1. Scheletro Android + CI che pubblica `WAXO.apk` nella Release `ultima`. 
+1. Scheletro Android + CI che pubblica `DVS.apk` nella Release `ultima`. 
 2. Motore: 2 deck, scratch con frizione/motore, gain, EQ, filtro, volumi, crossfader, master. Test su Linux.
 3. Caricamento brani, waveform colorata con zoom, libreria, UI come da bozze, opzioni.
 4. BPM + beatgrid + SYNC, keylock. 5. Hot cue, loop. 6. FX (echo, dub delay, reverb, stretch).

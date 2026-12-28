@@ -209,7 +209,7 @@ class Controllore(
             salvaOpzioni()
             if (errore.isNotEmpty()) return@apriUsbDiretto mostra("Collegamento diretto: $errore")
             dopoCambioCollegamento()
-            mostra("Collegamento diretto attivo: la scheda ora la usa solo WAXO")
+            mostra("Collegamento diretto attivo: la scheda ora la usa solo DVS")
         }
     }
 
@@ -767,14 +767,14 @@ class Controllore(
         } else if (stato.mixer.rec) {
             piattaforma.fermaRec()
             stato.mixer.rec = false
-            mostra("Registrazione salvata in Musica/WAXO")
+            mostra("Registrazione salvata in Musica/DVS")
         } else if (stato.mixerEsternoAttivo) {
             mostra("REC: col mixer esterno il mix lo fa il mixer, registra da lì")
         } else {
             val nome = piattaforma.avviaRec()
             if (nome == null) mostra("REC: non riesco a creare il file") else {
                 stato.mixer.rec = true
-                mostra("REC: registro in Musica/WAXO/$nome")
+                mostra("REC: registro in Musica/DVS/$nome")
             }
         }
     }
@@ -1486,7 +1486,7 @@ class Controllore(
 
     fun mappaturaEsporta(nome: String) {
         val voci = stato.midi.mappature.firstOrNull { it.first == nome }?.second ?: return
-        piattaforma.esportaFile("WAXO - ${nomeFileSicuro(nome)}.txt", testoFileMappatura(nome, voci))
+        piattaforma.esportaFile("DVS - ${nomeFileSicuro(nome)}.txt", testoFileMappatura(nome, voci))
     }
 
     fun mappaturaImportaScegli() = piattaforma.scegliFile()
@@ -1494,9 +1494,9 @@ class Controllore(
     /** Il file scelto dall'utente: diventa una mappatura salvata (nome dal file) e viene caricata. */
     fun mappaturaImporta(nomeFile: String, testo: String) {
         val voci = leggiAssegnazioni(testo)
-        if (voci.isEmpty()) return mostra("Il file non contiene una mappatura MIDI di WAXO")
+        if (voci.isEmpty()) return mostra("Il file non contiene una mappatura MIDI di DVS")
         val nome = testo.lineSequence().firstOrNull { it.startsWith("# nome:") }?.substringAfter(':')?.filter { it >= ' ' }?.trim()?.take(40)
-            ?.takeIf { it.isNotEmpty() } ?: nomeFile.substringBeforeLast('.').removePrefix("WAXO - ").removePrefix("DVS - ").trim().take(40).ifEmpty { "Importata" }
+            ?.takeIf { it.isNotEmpty() } ?: nomeFile.substringBeforeLast('.').removePrefix("DVS - ").trim().take(40).ifEmpty { "Importata" }
         aggiungiMappatura(nome, testoAssegnazioni(voci, tipi = leggiTipi(testo)))
         mappaturaCarica(nome, stato.midi.scelto)  // sul controller scelto (il file può venire da un altro)
     }
@@ -1696,7 +1696,7 @@ class Controllore(
         mostra("Calibrazione: lascia girare il disco a velocità normale per un secondo")
     }
 
-    /** 10 s del segnale timecode grezzo in un WAV (Musica/WAXO), da mandare per studiare il disco vero. */
+    /** 10 s del segnale timecode grezzo in un WAV (Musica/DVS), da mandare per studiare il disco vero. */
     private var registraDvsFino = 0L
 
     fun dvsRegistra() {
@@ -1720,7 +1720,7 @@ class Controllore(
         stato.mixer.rec = false
         ponte.impostaDvs(ParDvs.REGISTRA, -1f)
         registraDvsFino = 0L
-        mostra("Segnale salvato in Musica/WAXO: mandamelo in chat")
+        mostra("Segnale salvato in Musica/DVS: mandamelo in chat")
     }
 
     fun dvsAzzera() {

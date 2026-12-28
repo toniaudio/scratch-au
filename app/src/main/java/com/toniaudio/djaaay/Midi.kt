@@ -383,6 +383,6 @@ fun descrizioneMidi(a: AzioneMidi): String = when (a) {
 fun nomeFileSicuro(nome: String) = nome.replace(Regex("[\\\\/:*?\"<>|]"), "_")
 
 /** Prima riga dei file di mappatura esportati. */
-const val INTESTAZIONE_MAPPATURA = "# WAXO mappatura MIDI"
+const val INTESTAZIONE_MAPPATURA = "# DVS mappatura MIDI"
 
 fun nomeComando(azione: AzioneMidi, deck: Int) = Assegnazione(SorgenteMidi(false, 0, 0), azione, deck).nomeComando
