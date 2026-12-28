@@ -840,7 +840,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_grigliaDeck(JNIEnv* env,
     uscita()->motore.deck[deck].impostaGriglia(g);
 }
 
-// Parametri del deck: 0 pitch, 1 frizione, 2 avvio (s), 3 frenata (s), 4 keylock (0/1), 5 DVS (0/1), 6 SYNC (0/1), 7 SLIP (0/1), 8 AUTOGAIN (lineare)
+// Parametri del deck: 0 pitch, 1 frizione, 2 avvio (s), 3 frenata (s), 4 keylock (0/1), 5 DVS (0/1), 6 SYNC (0/1), 7 SLIP (0/1), 8 AUTOGAIN (lineare), 9 spinta
 JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDeck(JNIEnv*, jobject, jint deck, jint parametro, jfloat v) {
     if (deck < 0 || deck > 1) return;
     djaaay::Deck& d = uscita()->motore.deck[deck];
@@ -853,6 +853,7 @@ JNIEXPORT void JNICALL Java_com_toniaudio_djaaay_Motore_impostaDeck(JNIEnv*, job
         case 5: d.dvs.store(v >= 0.5f); break;
         case 6: d.sincro.store(v >= 0.5f); break;
         case 7: d.slip.store(v >= 0.5f); break;
+        case 9: d.spinta.store(std::clamp(v, -0.2f, 0.2f)); break;
         case 8: uscita()->motore.volumeAuto[deck].store(std::clamp(v, 0.25f, 4.0f)); break;
         default: break;
     }

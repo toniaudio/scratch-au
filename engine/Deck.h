@@ -63,6 +63,7 @@ public:
     void raccogliTracceVecchie();      // libera tracce e griglie sostituite (chiamare dal thread dell'interfaccia)
 
     std::atomic<float> pitch{0.0f};          // −0,5…+0,5 (es. 0,08 = +8%)
+    std::atomic<float> spinta{0.0f};         // pitch bend / jog (es. 0,04 = +4%): vale anche col SYNC, chi segue non la imita
     std::atomic<float> frizione{0.35f};      // 0 = il disco scivola a lungo, 1 = riparte subito
     std::atomic<float> avvioSecondi{0.15f};
     std::atomic<float> frenataSecondi{0.40f};

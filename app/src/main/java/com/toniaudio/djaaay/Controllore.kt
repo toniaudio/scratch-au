@@ -109,6 +109,9 @@ class Controllore(
         caricaCampionatore()
         if (stato.opzioni.cuffie) attivaCuffie(true, silenzioso = true)
         stato.permessoLibreria = piattaforma.haPermessoLibreria()
+        caricaPlaylist()
+        piattaforma.leggiPreferenza("libOrdine")?.split(',')?.mapNotNull { it.toIntOrNull()?.takeIf { o -> o in -3..3 } }
+            ?.takeIf { it.size == stato.libOrdine.size }?.forEachIndexed { i, o -> stato.libOrdine[i] = o }
         stato.recenti = piattaforma.leggiPreferenza("recenti")?.split(',')?.mapNotNull { it.toLongOrNull() } ?: emptyList()
         volumiNoti = piattaforma.leggiPreferenza("volumi9")?.split(';')?.mapNotNull { voce ->
             val i = voce.lastIndexOf('=')
@@ -144,6 +147,10 @@ class Controllore(
             d.durata = istantanea[o + 1]
             d.velocita = istantanea[o + 2]
             d.inPlay = istantanea[o + 3] > 0.5
+            if (cueMosso[d.indice] && istantanea[o + 4] != d.cue) {
+                cueBrano[d.indice] = istantanea[o + 4]
+                salvaCue(d.indice, 0)
+            }
             d.cue = istantanea[o + 4]
             d.keylockInUso = istantanea[o + 5] > 0.5
             d.livello = istantanea[o + 6].toFloat()
@@ -253,7 +260,10 @@ class Controllore(
         if (!stato.dvs.aperto && stato.deck.any { it.dvs } && !apriIngressoDvs()) chiudiIngressoDvs()
     }
 
-    fun cueGiu(d: Int) = ponte.comando(d, Cmd.CUE_GIU, if (stato.deck[d].quantize) 1.0 else 0.0)  // Q: cue sulla battuta
+    fun cueGiu(d: Int) {
+        cueMosso[d] = true
+        ponte.comando(d, Cmd.CUE_GIU, if (stato.deck[d].quantize) 1.0 else 0.0)  // Q: cue sulla battuta
+    }
     fun cueSu(d: Int) = ponte.comando(d, Cmd.CUE_SU)
 
     fun toccoInizio(d: Int) = ponte.comando(d, Cmd.TOCCO_INIZIO)
@@ -347,6 +357,37 @@ class Controllore(
 
 
     // ------------------------------------------------------------------ hot cue e loop
+    private val cueMosso = BooleanArray(2)           // CUE premuto su questo brano: se il cue cambia l'ha messo l'utente (non l'auto cue)
+    private val cueBrano = arrayOfNulls<Double>(2)   // il CUE messo dall'utente su questo brano
+
+    private fun chiaveCue(brano: Brano) = "cue:${brano.chiave}"
+
+    /** CUE e hot cue restano col brano: "cue;1;2;3" (vuoto = non messo). Si riscrive solo il campo cambiato (0 = CUE, 1…3 =
+     *  hot cue): con lo stesso brano sui due deck un deck non cancella i punti messi dall'altro. */
+    private fun salvaCue(d: Int, campo: Int) {
+        val deck = stato.deck[d]
+        val brano = deck.brano ?: return
+        val salvati = (piattaforma.leggiPreferenza(chiaveCue(brano)) ?: "").split(';').toMutableList()
+        while (salvati.size < 1 + deck.hotCue.size) salvati += ""
+        salvati[campo] = (if (campo == 0) cueBrano[d] else deck.hotCue[campo - 1])?.toString() ?: ""
+        piattaforma.salvaPreferenza(chiaveCue(brano), salvati.joinToString(";"))
+    }
+
+    /** Brano appena messo nel deck: tornano i suoi hot cue e il CUE, con la puntina lì (in DVS la puntina la porta il vinile). */
+    private fun ritrovaCue(d: Int, brano: Brano) {
+        val deck = stato.deck[d]
+        val salvati = piattaforma.leggiPreferenza(chiaveCue(brano))?.split(';')?.map { it.toDoubleOrNull() }
+        for (i in deck.hotCue.indices) deck.hotCue[i] = salvati?.getOrNull(i + 1)
+        deck.togliHotCue = false
+        cueMosso[d] = false
+        val cue = salvati?.getOrNull(0)
+        cueBrano[d] = cue
+        if (cue != null) {
+            ponte.comando(d, Cmd.IMPOSTA_CUE, cue)
+            if (!deck.dvs) vai(d, cue)
+        }
+    }
+
     /** Tocco su un hot cue: vuoto → lo fissa qui; pieno → ci salta. */
     fun hotCue(d: Int, i: Int) {
         val deck = stato.deck[d]
@@ -355,7 +396,10 @@ class Controllore(
         val q = deck.quantize && deck.bpm > 0
         when {
             // QUANTIZE: l'hot cue nuovo va sul mezzo colpo più vicino
-            punto == null -> deck.hotCue[i] = if (q) deck.tempoDellaBattuta(round(2 * deck.battutaA(deck.posizione)) / 2) else deck.posizione
+            punto == null -> {
+                deck.hotCue[i] = if (q) deck.tempoDellaBattuta(round(2 * deck.battutaA(deck.posizione)) / 2) else deck.posizione
+                salvaCue(d, i + 1)
+            }
             // in play il salto tiene la fase: premendo un attimo prima o dopo la battuta si arriva un attimo prima
             // o dopo l'hot cue, e il ritmo non si sposta
             // (lo scarto lo misura il motore nel blocco del salto: la posizione qui è vecchia di un fotogramma)
@@ -373,6 +417,11 @@ class Controllore(
      */
     fun hotCueGiu(d: Int, i: Int, salta: Boolean = true) {
         val deck = stato.deck[d]
+        if (deck.togliHotCue && !salta) {  // tasto ✕ dello schermo: questo tocco cancella e basta
+            cancellaHotCue(d, i)
+            pressioneAscolto[d][i] = true  // il tocco che arriva al rilascio non lo rimette
+            return
+        }
         val punto = deck.hotCue.getOrNull(i)
         val ascolto = punto != null && deck.brano != null && !deck.dvs && (!deck.inPlay || deck.anteprima)
         ascoltoHot[d][i] = ascolto
@@ -484,6 +533,14 @@ class Controllore(
 
     fun cancellaHotCue(d: Int, i: Int) {
         stato.deck[d].hotCue[i] = null
+        stato.deck[d].togliHotCue = false
+        salvaCue(d, i + 1)
+    }
+
+    /** Tasto ✕ accanto agli hot cue: acceso, il prossimo hot cue toccato si cancella (anche a deck fermo). */
+    fun hotCueTogli(d: Int) {
+        val deck = stato.deck[d]
+        deck.togliHotCue = !deck.togliHotCue && deck.hotCue.any { it != null }
     }
 
     fun loopTocco(d: Int) {
@@ -772,7 +829,7 @@ class Controllore(
                         primoGiro = true
                         deck.brano = brano
                         deck.posizione = 0.0
-                        deck.hotCue.indices.forEach { deck.hotCue[it] = null }
+                        ritrovaCue(d, brano)
                         deck.loopAttivo = false
                         guadagni[d] = volumiNoti[brano.chiave] ?: 1f
                         inviaAutogain(d)
@@ -795,7 +852,8 @@ class Controllore(
                         inviaGriglia(d)
                         grigliaMandata = true
                     }
-                    if (primoGiro) {
+                    // (CUE salvato più avanti: si aspetta che quel punto sia decodificato, altrimenti partirebbe muto)
+                    if (primoGiro && (c.finito || c.progresso * c.durata > (cueBrano[d] ?: -1.0) + 1.0)) {
                         // Play dopo la griglia: così l'auto cue (prima battuta) vale anche premendo Play subito
                         primoGiro = false
                         if (playInAttesa[d] == true) ponte.comando(d, Cmd.PLAY, 1.0)
@@ -838,6 +896,67 @@ class Controllore(
             stato.bpmNoti = stato.bpmNoti + (brano.chiave to bpm)
             piattaforma.salvaPreferenza("bpm", stato.bpmNoti.entries.joinToString(";") { "${it.key}=${it.value}" })
         }
+    }
+
+    /** Titolo · Artista · BPM (1, 2, 3): un tocco ordina, il secondo al contrario, il terzo torna com'era. Ogni scheda ha il suo. */
+    fun libreriaOrdina(per: Int) {
+        val prima = stato.libOrdine[stato.libScheda]
+        stato.libOrdine[stato.libScheda] = when (prima) { per -> -per; -per -> 0; else -> per }
+        stato.libSelezione = 0
+        piattaforma.salvaPreferenza("libOrdine", stato.libOrdine.joinToString(","))
+    }
+
+    // ------------------------------------------------------------------ playlist
+    // una riga per playlist: nome, poi le voci "id-dimensione-durata-titolo", separate da tab
+    private fun caricaPlaylist() {
+        stato.playlist = piattaforma.leggiPreferenza("playlist")?.split('\n')?.filter { it.isNotEmpty() }?.map { riga ->
+            val campi = riga.split('\t')
+            Playlist(campi[0], campi.drop(1).mapNotNull { voce ->
+                val v = voce.split('-', limit = 4)
+                if (v.size < 4) null
+                else VocePlaylist(v[0].toLongOrNull() ?: return@mapNotNull null, v[1].toLongOrNull() ?: 0L, v[2].toLongOrNull() ?: 0L, v[3])
+            })
+        } ?: emptyList()
+    }
+
+    private fun salvaPlaylist(nuove: List<Playlist>) {
+        stato.playlist = nuove
+        piattaforma.salvaPreferenza("playlist", nuove.joinToString("\n") { p ->
+            (listOf(p.nome) + p.voci.map { "${it.id}-${it.dimensione}-${it.durataMs}-${it.titolo}" }).joinToString("\t")
+        })
+    }
+
+    private fun unaRiga(testo: String) = testo.replace(Regex("[\\t\\r\\n]"), " ")
+
+    /** Playlist nuova, con dentro `brano` se dato; false = nome non buono (l'avviso dice perché). */
+    fun playlistNuova(nome: String, brano: Brano? = null): Boolean {
+        val n = unaRiga(nome).trim()
+        if (n.isEmpty()) return false.also { mostra("Scrivi un nome per la playlist") }
+        if (stato.playlist.any { it.nome.equals(n, true) }) return false.also { mostra("C'è già una playlist «$n»") }
+        salvaPlaylist((stato.playlist + Playlist(n)).sortedBy { it.nome.lowercase() })
+        if (brano != null) playlistAggiungi(n, brano)
+        return true
+    }
+
+    fun playlistAggiungi(nome: String, brano: Brano) {
+        val p = stato.playlist.firstOrNull { it.nome == nome } ?: return
+        if (p.brani(stato.libreria).any { it.second?.id == brano.id }) return mostra("«${brano.titolo}» è già in «$nome»")
+        cambiaPlaylist(p, p.voci + VocePlaylist(brano).let { it.copy(titolo = unaRiga(it.titolo)) })
+        mostra("«${brano.titolo}» aggiunto a «$nome»")
+    }
+
+    fun playlistTogli(nome: String, brano: Brano) {
+        val p = stato.playlist.firstOrNull { it.nome == nome } ?: return
+        cambiaPlaylist(p, p.brani(stato.libreria).filter { it.second?.id != brano.id }.map { it.first })
+        mostra("«${brano.titolo}» tolto da «$nome»")
+    }
+
+    private fun cambiaPlaylist(p: Playlist, voci: List<VocePlaylist>) =
+        salvaPlaylist(stato.playlist.map { if (it.nome == p.nome) it.copy(voci = voci) else it })
+
+    fun playlistElimina(nome: String) {
+        if (stato.libPlaylist == nome) stato.libPlaylist = null
+        salvaPlaylist(stato.playlist.filter { it.nome != nome })
     }
 
     // ------------------------------------------------------------------ libreria col controller
@@ -911,10 +1030,10 @@ class Controllore(
         }
     }
 
-    /** Spinta temporanea del pitch (nudge): `quanto` = 0 la toglie. Il fader del pitch non si muove. */
+    /** Spinta temporanea del pitch (nudge), anche col SYNC acceso: `quanto` = 0 la toglie. Il fader del pitch non si muove. */
     private fun spingi(d: Int, quanto: Float) {
         spinta[d] = quanto
-        ponte.impostaDeck(d, ParDeck.PITCH, stato.deck[d].pitch + quanto)
+        ponte.impostaDeck(d, ParDeck.SPINTA, quanto)
     }
 
     /** A ogni fotogramma: fine dello scratch/spinta del jog quando si ferma, LED dei tasti. */
@@ -951,9 +1070,9 @@ class Controllore(
         }
     }
 
-    private fun pitchBendPremuto(d: Int) = stato.midi.assegnazioni.any {
-        it.deck == d && (it.azione == AzioneMidi.PITCH_MENO || it.azione == AzioneMidi.PITCH_PIU) &&
-            (ultimoValore[it.sorgente] ?: 0) > 0
+    private fun pitchBendPremuto(d: Int) = stato.midi.assegnazioni.any { a ->
+        a.deck == d && (a.azione == AzioneMidi.PITCH_MENO || a.azione == AzioneMidi.PITCH_PIU) &&
+            ultimoValore.any { (s, v) -> v > 0 && a.sorgente.corrisponde(s) }
     }
 
     /** LED del tasto: acceso, spento, o null = il comando non ha una luce. */

@@ -301,6 +301,7 @@ private fun PadTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
                             }
                         }
                     }
+                    TogliHotCue(app, d, c, Modifier.weight(0.45f).fillMaxHeight())
                 }
                 Etichetta("LOOP", Colori.Spento, 11.sp)
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

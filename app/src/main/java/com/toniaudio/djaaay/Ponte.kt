@@ -49,6 +49,7 @@ object ParDeck {
     const val SINCRO = 6
     const val SLIP = 7
     const val AUTOGAIN = 8  // guadagno lineare del deck (1 = spento)
+    const val SPINTA = 9    // pitch bend / jog: in più sul tempo del deck, anche col SYNC
 }
 
 /** Parametri di impostaDvs. */

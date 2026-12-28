@@ -1436,4 +1436,171 @@ class ControlloreTest {
         assertTrue(stato.deck[1].sincro)
         assertEquals(0.08f, stato.deck[0].pitch, 1e-6f)
     }
+
+    @Test
+    fun hotCueECueRestanoColBrano() {
+        val brano = branoFinto(5L, "Brano", "", 200)
+        c.caricaBrano(0, brano)
+        ponte.istantanea[4] = 0.37  // auto cue: non è una scelta dell'utente, non si salva
+        c.aggiornaDaMotore()
+        assertNull(piattaforma.preferenze["cue:${brano.chiave}"])
+        stato.deck[0].posizione = 42.0
+        c.hotCue(0, 1)
+        c.cueGiu(0)
+        ponte.istantanea[4] = 30.5  // il motore ha messo il cue dove si è premuto
+        c.aggiornaDaMotore()
+        // sull'altro deck, anche riaprendo l'app: tornano gli hot cue, e cue e puntina vanno lì
+        val altroPonte = PonteFinto()
+        val altro = Controllore(StatoApp(), altroPonte, piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        altro.caricaBrano(1, brano)
+        assertEquals(listOf(null, 42.0, null), altro.stato.deck[1].hotCue.toList())
+        assertEquals(
+            listOf(PonteFinto.Comando(1, Cmd.IMPOSTA_CUE, 30.5, 0.0), PonteFinto.Comando(1, Cmd.VAI, 30.5, 0.0)),
+            altroPonte.comandi.filter { it.deck == 1 && (it.tipo == Cmd.IMPOSTA_CUE || it.tipo == Cmd.VAI) },
+        )
+        // un altro brano: niente di quello prima
+        altro.caricaBrano(1, branoFinto(6L, "Altro", "", 100))
+        assertEquals(listOf(null, null, null), altro.stato.deck[1].hotCue.toList())
+        altro.caricaBrano(1, brano)
+        altro.cancellaHotCue(1, 1)
+        c.caricaBrano(0, brano)
+        assertNull(stato.deck[0].hotCue[1])
+    }
+
+    @Test
+    fun stessoBranoSuiDueDeckICueSiSommano() {
+        val brano = branoFinto(5L, "Brano", "", 200)
+        c.caricaBrano(0, brano)
+        c.caricaBrano(1, brano)
+        stato.deck[0].posizione = 10.0
+        c.hotCue(0, 0)
+        stato.deck[1].posizione = 20.0
+        c.hotCue(1, 1)
+        assertEquals(";10.0;20.0;", piattaforma.preferenze["cue:${brano.chiave}"])
+    }
+
+    @Test
+    fun playDuranteIlCaricamentoAspettaIlPuntoDelCue() {
+        val brano = branoFinto(5L, "Brano", "", 200)
+        piattaforma.preferenze["cue:${brano.chiave}"] = "150.0;;;"
+        val inizio = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val resto = kotlinx.coroutines.CompletableDeferred<Unit>()
+        piattaforma.pausaInizio = inizio
+        piattaforma.pausa = resto
+        c.caricaBrano(0, brano)
+        c.playPausa(0)
+        inizio.complete(Unit)  // pronti i primi 20 s: il CUE è a 150 s
+        assertTrue(ponte.comandi.none { it.tipo == Cmd.PLAY })
+        resto.complete(Unit)
+        assertEquals(PonteFinto.Comando(0, Cmd.PLAY, 1.0, 0.0), ponte.comandi.last())
+    }
+
+    @Test
+    fun tastoXMentreIlControllerTieneLHotCue() {
+        carica(0, 120.0, 0.0)
+        stato.deck[0].hotCue[0] = 30.0
+        c.hotCueGiu(0, 0)  // dal controller: ascolto
+        c.hotCueTogli(0)
+        c.hotCueGiu(0, 0, salta = false)
+        c.hotCueSu(0, 0)
+        assertEquals(Cmd.HOT_CUE_SU, ponte.comandi.last().tipo)  // il deck non resta a suonare
+    }
+
+    @Test
+    fun tastoXCancellaLHotCueADeckFermo() {
+        carica(0, 120.0, 0.0)
+        val deck = stato.deck[0]
+        c.hotCueTogli(0)
+        assertFalse(deck.togliHotCue)  // niente da cancellare: resta spento
+        deck.hotCue[1] = 30.0
+        deck.posizione = 50.0
+        c.hotCueTogli(0)
+        assertTrue(deck.togliHotCue)
+        c.hotCueGiu(0, 1, salta = false)  // schermo: pressione, rilascio, tocco
+        c.hotCueSu(0, 1)
+        c.hotCueTocco(0, 1)
+        assertNull(deck.hotCue[1])  // cancellato, non rimesso dal tocco
+        assertFalse(deck.togliHotCue)
+        assertTrue(ponte.comandi.none { it.tipo == Cmd.HOT_CUE_GIU || it.tipo == Cmd.VAI })
+        c.hotCueGiu(0, 1, salta = false)
+        c.hotCueSu(0, 1)
+        c.hotCueTocco(0, 1)
+        assertEquals(50.0, deck.hotCue[1]!!, 0.0)  // dopo si rimette come sempre
+    }
+
+    @Test
+    fun pitchBendConIlSyncAcceso() {
+        stato.midi.assegnazioni += Assegnazione(SorgenteMidi(true, 0, 5), AzioneMidi.PITCH_PIU, 1)
+        carica(0, 100.0, 0.0)
+        carica(1, 98.0, 0.2)
+        c.sync(1)
+        val pitch = ponte.deck[1 to ParDeck.PITCH]
+        // assegnazione vecchia "per tutti i controller", messaggio col nome del controller: tenuto resta acceso
+        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 5, "Zomo"), 127))
+        c.aggiornaDaMotore()
+        assertEquals(0.04f, ponte.deck[1 to ParDeck.SPINTA])
+        c.midi(MessaggioMidi(SorgenteMidi(true, 0, 5, "Zomo"), 0))
+        assertEquals(0f, ponte.deck[1 to ParDeck.SPINTA])
+        assertTrue(stato.deck[1].sincro)
+        assertEquals(pitch, ponte.deck[1 to ParDeck.PITCH])  // il pitch non si tocca
+    }
+
+    @Test
+    fun libreriaOrdinataPerScheda() {
+        val a = branoFinto(1L, "beta", "Zed", 100)
+        val b = branoFinto(2L, "Alfa", "", 100)
+        val z = branoFinto(3L, "Gamma", "Ada", 100)
+        stato.libreria = listOf(a, b, z)
+        stato.recenti = listOf(3L, 1L, 2L)
+        stato.bpmNoti = mapOf(a.chiave to 128.0, z.chiave to 96.0)
+        fun ordine() = braniVisibili(stato).map { it.id }
+        c.libreriaOrdina(1)
+        assertEquals(listOf(2L, 1L, 3L), ordine())  // maiuscole e minuscole uguali
+        c.libreriaOrdina(1)
+        assertEquals(listOf(3L, 1L, 2L), ordine())  // secondo tocco: al contrario
+        c.libreriaOrdina(2)
+        assertEquals(listOf(3L, 1L, 2L), ordine())  // senza artista in fondo
+        c.libreriaOrdina(3)
+        assertEquals(listOf(3L, 1L, 2L), ordine())
+        c.libreriaOrdina(3)
+        assertEquals(listOf(1L, 3L, 2L), ordine())  // BPM non noto in fondo anche al contrario
+        stato.libScheda = 3
+        assertEquals(listOf(3L, 1L, 2L), ordine())  // Recenti ha il suo ordine
+        val altro = Controllore(StatoApp(), PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(listOf(-3, 0, 0, 0), altro.stato.libOrdine.toList())
+        stato.libScheda = 0
+        c.libreriaOrdina(3)
+        assertEquals(listOf(1L, 2L, 3L), ordine())  // terzo tocco: com'era
+    }
+
+    @Test
+    fun playlist() {
+        val a = branoFinto(1L, "Uno - due", "", 100)
+        val b = branoFinto(2L, "Tre\tquattro", "", 200)
+        stato.libreria = listOf(a, b)
+        assertFalse(c.playlistNuova("  "))
+        assertTrue(c.playlistNuova("Sera", b))
+        assertFalse(c.playlistNuova("sera"))
+        c.playlistAggiungi("Sera", a)
+        c.playlistAggiungi("Sera", a)  // già dentro: non due volte
+        c.playlistNuova("Altra")
+        val s = StatoApp()
+        val altro = Controllore(s, PonteFinto(), piattaforma, CoroutineScope(Dispatchers.Unconfined))
+        assertEquals(listOf("Altra", "Sera"), s.playlist.map { it.nome })
+        s.libScheda = 2
+        assertEquals(emptyList<Brano>(), braniVisibili(s))  // elenco delle playlist
+        s.libPlaylist = "Sera"
+        // la chiavetta torna con id diversi: il brano si ritrova da misura, durata e titolo; l'altro manca ma resta segnato
+        val a2 = a.copy(id = 77L)
+        s.libreria = listOf(a2)
+        assertEquals(listOf(77L), braniVisibili(s).map { it.id })
+        assertEquals(2, s.playlist[1].voci.size)
+        s.libreria = listOf(a2, b)
+        assertEquals(listOf(2L, 77L), braniVisibili(s).map { it.id })  // nell'ordine in cui sono stati messi
+        altro.playlistTogli("Sera", a2)
+        assertEquals(listOf(2L), braniVisibili(s).map { it.id })
+        altro.playlistElimina("Sera")
+        assertNull(s.libPlaylist)
+        assertEquals(listOf("Altra"), s.playlist.map { it.nome })
+    }
 }

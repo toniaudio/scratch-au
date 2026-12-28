@@ -90,6 +90,19 @@ class SchermateTest {
 
     @Test fun libreriaCartelle() = foto("3-libreria-cartelle") { s, _ -> s.libreriaAperta = true; s.libScheda = 1; s.deck[1].inPlay = false }
 
+    @Test fun libreriaPlaylist() = foto("3b-libreria-playlist") { s, c ->
+        c.playlistNuova("Hip hop", brani[0])
+        for (i in listOf(2, 5, 3)) c.playlistAggiungi("Hip hop", brani[i])
+        s.messaggio = null
+        s.libreriaAperta = true; s.libScheda = 2; s.libPlaylist = "Hip hop"; c.libreriaOrdina(3)
+    }
+
+    @Test fun libreriaElencoPlaylist() = foto("3c-libreria-elenco-playlist") { s, c ->
+        c.playlistNuova("Hip hop", brani[0]); c.playlistNuova("Scratch")
+        s.messaggio = null
+        s.libreriaAperta = true; s.libScheda = 2
+    }
+
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun libreriaTablet() = foto("2t-libreria-tablet") { s, _ -> s.libreriaAperta = true }
 

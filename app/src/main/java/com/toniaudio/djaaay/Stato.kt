@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Un brano della libreria del telefono. */
@@ -26,6 +27,25 @@ data class Brano(
 ) {
     /** Identifica il file così com'è: se viene modificato l'analisi si rifà. */
     val chiave: String get() = "$id-$dimensione-$modificato"
+}
+
+/**
+ * Un brano dentro una playlist. Android può ridare un altro id allo stesso file (chiavetta USB tolta a lungo, libreria
+ * rifatta): allora lo si ritrova da misura, durata e titolo.
+ */
+data class VocePlaylist(val id: Long, val dimensione: Long, val durataMs: Long, val titolo: String) {
+    constructor(b: Brano) : this(b.id, b.dimensione, b.durataMs, b.titolo)
+}
+
+data class Playlist(val nome: String, val voci: List<VocePlaylist> = emptyList()) {
+    /** Ogni voce col suo brano (null = adesso non c'è: file cancellato o chiavetta staccata). */
+    fun brani(libreria: List<Brano>): List<Pair<VocePlaylist, Brano?>> {
+        val perId = libreria.associateBy { it.id }
+        return voci.map { v ->
+            v to (perId[v.id]?.takeIf { it.dimensione == v.dimensione || it.titolo == v.titolo }
+                ?: libreria.firstOrNull { it.dimensione == v.dimensione && it.durataMs == v.durataMs && it.titolo == v.titolo })
+        }
+    }
 }
 
 /** Waveform di un brano: per livello di zoom [bassi…, medi…, alti…] (0…255), colonne di 64·2^livello frame. */
@@ -152,6 +172,7 @@ class StatoDeck(val indice: Int) {
     var slip by mutableStateOf(false)    // lo scratch non sposta il brano (anche nel loop: si riparte da dove sarebbe arrivato)
     var quantize by mutableStateOf(false)  // hot cue sulle battute
     val hotCue = mutableStateListOf<Double?>(null, null, null)  // 3 hot cue (richiesta dell'utente 15/12)
+    var togliHotCue by mutableStateOf(false)  // tasto ✕ acceso: il prossimo hot cue toccato si cancella (anche da fermo)
     var loopAttivo by mutableStateOf(false)
     var loopInizio by mutableDoubleStateOf(0.0)
     var loopBattuta by mutableDoubleStateOf(0.0)  // battuta (della griglia) dove parte il loop
@@ -228,9 +249,23 @@ fun braniVisibili(app: StatoApp): List<Brano> {
                 else -> app.libreria.filter { it.archivio == arch && it.cartella == c }
             }
         }
-        3 -> app.recenti.mapNotNull { id -> app.libreria.firstOrNull { it.id == id } }
-        else -> emptyList()
-    }.filter(::corrisponde)
+        2 -> app.playlist.firstOrNull { it.nome == app.libPlaylist }?.brani(app.libreria)?.mapNotNull { it.second }?.distinct() ?: emptyList()
+        else -> app.recenti.mapNotNull { id -> app.libreria.firstOrNull { it.id == id } }
+    }.filter(::corrisponde).let { ordinati(it, app.libOrdine[app.libScheda], app.bpmNoti) }
+}
+
+/** `ordine`: 0 = com'è, ±1 titolo, ±2 artista, ±3 BPM (− = al contrario). Chi non ha artista o BPM va sempre in fondo. */
+fun ordinati(brani: List<Brano>, ordine: Int, bpm: Map<String, Double>): List<Brano> {
+    fun <T : Comparable<T>> per(valore: (Brano) -> T?): List<Brano> {
+        val (con, senza) = brani.partition { valore(it) != null }
+        return (if (ordine > 0) con.sortedBy { valore(it)!! } else con.sortedByDescending { valore(it)!! }) + senza
+    }
+    return when (abs(ordine)) {
+        1 -> per { it.titolo.lowercase() }
+        2 -> per { b -> b.artista.lowercase().ifEmpty { null } }
+        3 -> per { bpm[it.chiave] }
+        else -> brani
+    }
 }
 
 /** Scheda Cartelle: gli archivi esterni (chiavette USB) presenti, ognuno una voce sola. */
@@ -403,6 +438,9 @@ class StatoApp {
     var libCerca by mutableStateOf("")
     var libScheda by mutableIntStateOf(0)  // 0 tutti, 1 cartelle, 2 playlist, 3 recenti
     var libCartella by mutableStateOf<String?>(null)
+    var libPlaylist by mutableStateOf<String?>(null)  // playlist aperta (null = l'elenco delle playlist)
+    val libOrdine = mutableStateListOf(0, 0, 0, 0)  // ordine di ogni scheda, vedi ordinati()
+    var playlist by mutableStateOf<List<Playlist>>(emptyList())
     var libArchivio by mutableStateOf<String?>(null)  // dentro una chiavetta USB (libCartella = percorso, "" = radice)
     var libSelezione by mutableIntStateOf(0)  // riga scelta col controller MIDI
     var libSeguita = 0  // ultima riga scelta a cui l'elenco si è spostato

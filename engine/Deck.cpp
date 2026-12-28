@@ -71,7 +71,8 @@ double Deck::rapportoBase() const {
 }
 
 double Deck::rapportoMotore() const {
-    return rapportoSincro_ > 0.0 ? rapportoSincro_ : 1.0 + static_cast<double>(pitch.load(std::memory_order_relaxed));
+    return (1.0 + static_cast<double>(spinta.load(std::memory_order_relaxed))) *
+           (rapportoSincro_ > 0.0 ? rapportoSincro_ : 1.0 + static_cast<double>(pitch.load(std::memory_order_relaxed)));
 }
 
 bool Deck::loopCorto() const {
@@ -296,6 +297,7 @@ void Deck::applica(const ComandoDeck& c) {
             break;
         case ComandoDeck::ImpostaCue:
             cue_ = c.a * sr;
+            cueToccato_ = true;  // CUE salvato del brano: niente auto cue
             break;
         case ComandoDeck::Loop: {
             // il keylock legge in anticipo: riparte solo se la lettura anticipata ha già passato la fine del loop

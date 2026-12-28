@@ -291,6 +291,15 @@ static void testCueLoop() {
     d.impostaGriglia(new Griglia(*g));
     gira(m, 0.05);
     verifica(vicino(d.cueSecondi(), 0.0, 1e-6), "CUE messo a 0:00 prima della griglia: l'auto cue non lo sposta");
+    for (double salvato : {0.0, 12.5}) {  // CUE salvato del brano: la griglia che arriva dopo non lo sposta
+        d.carica(sinusoide(440.0, 30.0));
+        d.invia(cmd(ComandoDeck::ImpostaCue, salvato));
+        d.invia(cmd(ComandoDeck::Vai, salvato));
+        d.impostaGriglia(new Griglia(*g));
+        gira(m, 0.05);
+        verifica(vicino(d.cueSecondi(), salvato, 1e-6) && vicino(d.posizioneSecondi(), salvato, 1e-3) && !d.inPlay(),
+                 "CUE salvato: cue e puntina lì, niente auto cue");
+    }
 }
 
 static void testRevisione() {
@@ -1689,6 +1698,21 @@ static void testSincroFaseLibera() {
     std::snprintf(testo, sizeof testo, "SYNC fase libera: dopo uno scratch resta spostato (%.1f ms) anche ripartendo (%.1f ms)",
                   dopo * 1000.0, fase() * 1000.0);
     verifica(dopo > 0.02 && fase() > 0.02, testo);
+
+    // pitch bend col SYNC acceso: sposta le battute (su chi segue e sulla guida) e il tempo torna quello di prima
+    for (int d = 0; d < 2; ++d) {
+        m.deck[1].invia(cmd(ComandoDeck::Allinea));
+        gira(m, 0.1);
+        m.deck[d].spinta = 0.04f;
+        gira(m, 1.0);
+        m.deck[d].spinta = 0.0f;
+        gira(m, 0.3);
+        const double spinto = fase();
+        gira(m, 2.0);
+        std::snprintf(testo, sizeof testo, "SYNC: pitch bend +4%% per 1 s sul deck %c sposta di %.1f ms e poi resta lì (%.1f ms)",
+                      d == 0 ? 'A' : 'B', spinto * 1000.0, fase() * 1000.0);
+        verifica(std::fabs(spinto - 0.04) < 0.003 && std::fabs(fase() - spinto) < 0.002, testo);
+    }
 
     // con SLIP lo scratch non sposta: lasciato il disco si torna dove il brano sarebbe arrivato, in battuta
     m.deck[1].invia(cmd(ComandoDeck::Allinea));

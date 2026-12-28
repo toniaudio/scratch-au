@@ -246,9 +246,9 @@ private fun PreAscolto(app: StatoApp, c: Controllore) {
     }
 }
 
-/** Domanda di conferma (mappature, AZZERA). */
+/** Domanda di conferma (mappature, AZZERA, playlist). */
 @Composable
-private fun Conferma(domanda: String, si: () -> Unit, annulla: () -> Unit) {
+internal fun Conferma(domanda: String, si: () -> Unit, annulla: () -> Unit) {
     Dialog(onDismissRequest = annulla) {
         Column(
             Modifier.width(320.dp).background(Colori.Pannello, RoundedCornerShape(10.dp))

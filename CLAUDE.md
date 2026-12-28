@@ -66,7 +66,7 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   tocco = sue regolazioni nella riga in basso, che segue l'ultimo effetto toccato).
   Niente FX nei deck (29/10: pad del deck solo HOT CUE · LOOP). Valori comandabili da MIDI. Keylock è separato (tasto KEY).
 - **Libreria unica** (13/12, prima una per deck): i pulsanti libreria della barra (A a sinistra, B a destra) aprono
-  la STESSA finestra, sotto le waveform, che copre deck e mixer (tablet e telefono, ogni vista). Ricerca, tab Tutti /
+  la STESSA finestra, sotto le waveform, che copre deck e mixer (tablet e telefono, ogni vista). Ricerca, ordine, tab Tutti /
   Cartelle / Playlist / Recenti, BPM e durata; ogni brano ha i tasti **A** e **B** (One Deck: solo A) che lo caricano
   in quel deck e sono accesi se il brano è già lì; caricando la finestra si chiude. Stato in `StatoApp.lib*`
   (`braniVisibili(app)`). Pad vuoto del campionatore → la stessa finestra per il pad (`campionatore.scegliPer`, un
@@ -804,6 +804,22 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
   - Fluidità: meter, luci CUE/Play e tempo che manca non ricompongono più i pannelli a ogni fotogramma, panoramica e solchi
     del disco in cache.
   - Test completi veloci: divisi in gruppi paralleli (ASan/UBSan) con uno script nello scratchpad (`rev/tutti.sh`).
+- **Cinque migliorie scelte dall'utente** (28/12, proposte 1, 3, 5, 6, 8 della rilettura):
+  - **Hot cue e CUE per brano** (preferenza `cue:<chiave>` = "cue;1;2;3"): al caricamento tornano, con la puntina sul CUE
+    (`IMPOSTA_CUE` + `VAI`; niente auto cue; in DVS la puntina non si sposta). Il CUE si salva solo se l'ha messo l'utente
+    (`cueMosso`), non l'auto cue. Si riscrive solo il campo cambiato (stesso brano sui due deck). Play durante il
+    caricamento aspetta che il punto del CUE sia decodificato.
+  - **Ordine della libreria** Titolo · Artista · BPM accanto alla ricerca (tocco ▲, ancora ▼, ancora com'era), uno per
+    scheda (`StatoApp.libOrdine`, `ordinati`); senza BPM (mai analizzati) o artista in fondo.
+  - **Playlist** (preferenza "playlist"): + accanto a ogni brano, − dentro la playlist, ✕ elimina con conferma. Voci
+    ritrovate per id o per misura + durata + titolo (id nuovi della chiavetta). Mancano: rinomina e riordino a mano.
+  - **✕ accanto agli hot cue** (deck e vista PAD): acceso, il prossimo hot cue toccato si cancella, anche da fermo
+    (`togliHotCue`); tenuto in play cancella come prima.
+  - **Pitch bend e jog col SYNC**: `Deck::spinta` (ParDeck 9) moltiplica la velocità in `rapportoMotore`, non nel tempo
+    dichiarato (`rapportoBase`): chi segue non imita la spinta della guida, BPM e tempo FX non ballano; la fase resta spostata.
+  - Test Kotlin anche in locale (senza Android): `revagente2/prova.sh` nello scratchpad (compilatore Kotlin 2.1.0 e Compose
+    desktop da Maven Central, stub di Uri e Robolectric): `ControlloreTest` in ~10 s.
+- **Meter del MASTER** nella vista MIXER del telefono: non si vedono (manca altezza); proposto (n. 2), non scelto.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,
