@@ -25,26 +25,25 @@ Non c'è streaming (Spotify ecc.): suona solo i file che hai nel telefono o su u
 ## 2. La schermata
 
 
-![Vista DECK sul telefono: waveform in alto, dischi, CUE / Play / SYNC, pad, pitch e, al centro, filtri, volumi e crossfader](manuale/1-principale.png)
-*Vista DECK sul telefono: waveform in alto, dischi, CUE / Play / SYNC, pad, pitch e, al centro, filtri, volumi e crossfader*
+![La schermata sul telefono: tutto in una pagina, le due onde in piedi al centro](manuale/1-principale.png)
+*La schermata sul telefono: tutto in una pagina, le due onde in piedi al centro*
 
 **Barra in alto:** pulsante libreria a sinistra (A) e a destra (B), titolo, artista, BPM e tempo che manca (negli ultimi 30 secondi
 diventa rosso e lampeggia).
-Al centro c'è il nome **DVS**: **toccandolo si aprono le Opzioni**.
+Al centro c'è il nome **DVS**: toccandolo si apre una finestrella con **REC** e **OPZIONI**. Mentre registri, al posto di
+DVS vedi il tempo in rosso: toccalo e premi **STOP**.
 
-**Sotto la barra:** le due waveform (deck A sopra, deck B sotto) con la puntina fissa al centro.
+Sul **telefono** è tutto in una pagina, senza viste da cambiare:
 
-**Sotto le waveform**, sul **telefono** c'è una vista alla volta, che scegli con i tasti di vista:
-
-| Vista | Cosa c'è |
+| Dove | Cosa c'è |
 |---|---|
-| **DECK** | i due dischi, CUE / Play / SYNC, pad hot cue e loop; al centro filtri, volumi, crossfader |
-| **MIXER** | gain, EQ (HI/MID/LOW), filtri, volumi, master, cuffie, REC |
-| **PAD** | hot cue e loop in grande |
-| **FX** | i 4 effetti con i trackpad |
-| **SAMPLER** | il campionatore a 8 pad |
+| **Al centro** | le due onde in piedi (A a sinistra, B a destra) con la puntina ferma a metà: qui fai scratch |
+| **Accanto a ogni onda** | il mixer di quel deck: GAIN, HI, MID, LOW, FILTRO, volume e meter |
+| **All'esterno** | i comandi del deck: KEY · SLIP · Q · DVS, CUE, Play, SYNC, cuffia, hot cue, loop, pitch, 4 pad del campionatore e gli effetti (BEAT · TAPE · VERB · ROLL) |
+| **In basso** | i 4 trackpad degli effetti; in mezzo LIM, FILTRO FX, curva e crossfader |
 
-Su un **tablet** il layout è tutto insieme, con le schede MIXER / FX / SAMPLER al centro.
+Su un **tablet** le waveform sono sdraiate in alto, ci sono i dischi e al centro le schede MIXER / FX / SAMPLER; lì DVS
+apre subito le Opzioni.
 
 
 ![Layout tablet: tutto sulla stessa schermata](manuale/0-tablet.png)
@@ -84,12 +83,12 @@ mano; BPM e griglia arrivano a fine analisi (la prima volta per ogni brano; le v
 
 ## 4. Il deck
 
-### Disco (scratch)
-Il disco risponde al dito: **trascinalo per fare scratch** (avanti, indietro, piano, veloce). Se lo tieni fermo con
-il dito il brano si ferma, se lo lasci riparte.
+### Scratch
+Sul telefono si fa **sull'onda del deck**: appoggia il dito e trascina, **giù = avanti, su = indietro**. Se lo tieni fermo il
+brano si ferma, se lo lasci riparte. Sul tablet si fa sul disco.
 
 - **Dito lento:** il suono è a banda limitata, quindi anche i trascinamenti lentissimi suonano puliti.
-- **SLIP** (tasto sotto KEY): durante lo scratch il brano continua a scorrere "nell'ombra"; lasciato il disco si
+- **SLIP** (tasto accanto a KEY): durante lo scratch il brano continua a scorrere "nell'ombra"; tolto il dito si
   torna dov'è arrivato. Sulla waveform vedi una **linea verde** dove sarebbe il brano.
 
 ### CUE, Play, SYNC
@@ -116,36 +115,33 @@ Fader verticale con il valore. L'escursione (±8 / ±16 / ±50%) si sceglie solo
 **Doppio tocco** sul fader = torna al centro. Il fader mostra il pitch che hai impostato, non le piccole
 correzioni che fa il motore.
 
-### Tasti vicino al disco
+### Tasti KEY, SLIP, Q
 - **KEY (keylock):** mantiene il tono quando cambi il pitch. Spento = grigio, acceso = verde.
 - **SLIP:** vedi sopra.
 - **Q (quantize):** hot cue e CUE nuovi si piazzano sul **mezzo colpo** più vicino (sulla cassa o esattamente in levare)
   e, in play, i salti restano a tempo.
 
 ### DVS
-Tasto **DVS** accanto al pitch: il deck segue il vinile timecode. Vedi la sezione 11.
+Tasto **DVS** del deck: il deck segue il vinile timecode. Vedi la sezione 11.
 
 ---
 
 ## 5. Waveform
 
 - Puntina fissa al centro, griglia delle battute, bandierine degli hot cue, riga bianca col triangolino per il CUE.
-- Sotto c'è la **panoramica dell'intero brano**.
-- **Tocco:** salta in quel punto. **Trascina:** il brano segue il dito.
+- Sul bordo esterno (sul tablet: sotto) c'è la **panoramica dell'intero brano**, con i segni degli hot cue; in piedi va dal
+  basso (inizio) all'alto (fine).
+- **Tocco sulla panoramica:** salta in quel punto. **Trascina:** il brano segue il dito.
   **In play** il dito va **tenuto 2 secondi** prima del salto (c'è un segno e una barretta che si riempie): serve
   a non saltare per sbaglio.
-- **Pinch (due dita):** zoom.
+- **Due dita sull'onda:** zoom. Sul telefono funziona **a deck fermo** (in play le dita fanno scratch); lo zoom vale per
+  tutti e due i deck.
 - Il **loop** attivo è velato di verde con i bordi.
-- La waveform non fa scratch: lo scratch si fa solo sul disco.
 - I due deck a tempo hanno battiti larghi uguali: waveform e griglia si "stirano" col pitch.
 
 ---
 
 ## 6. Hot cue, loop, griglia
-
-
-![Vista PAD: hot cue e loop in grande](manuale/1c-telefono-pad.png)
-*Vista PAD: hot cue e loop in grande*
 
 ### Hot cue (3, colori giallo / verde / viola)
 - **Pad vuoto, tocco:** salva il punto.
@@ -160,11 +156,11 @@ Selettore **◀ [ N ] ▶**: le frecce dimezzano o raddoppiano la lunghezza da *
 allunga subito. L'inizio e la fine si agganciano al colpo vero (kick/snare). Spegnendo il loop il brano
 **continua da lì**.
 
-### Griglia a mano (scheda GRIGLIA nei pad del deck)
+### Griglia a mano (tocco lungo sul BPM in alto)
 
 
-![Scheda GRIGLIA, con SLIP e Q attivi](manuale/1d-griglia-slip.png)
-*Scheda GRIGLIA, con SLIP e Q attivi*
+![Pannello della griglia, con SLIP e Q attivi](manuale/1d-griglia-slip.png)
+*Pannello della griglia, con SLIP e Q attivi*
 - **◀ ▶** spostano la griglia di 5 ms.
 - **QUI** = la battuta più vicina va sulla puntina e diventa la "1". Tenuto = torna alla griglia dell'analisi.
 - **÷2 ×2** correggono un BPM trovato a metà o a doppio.
@@ -174,45 +170,42 @@ allunga subito. L'inizio e la fine si agganciano al colpo vero (kick/snare). Spe
 
 ## 7. Mixer
 
+Per ogni canale (sul telefono accanto alla sua onda):
 
-![Vista MIXER: gain, EQ, filtri, volumi, master, cuffie, REC](manuale/1b-telefono-mixer.png)
-*Vista MIXER: gain, EQ, filtri, volumi, master, cuffie, REC*
-
-Per ogni canale (dal centro verso l'esterno):
-
-- **GAIN:** manopola piccola.
+- **GAIN:** il livello del brano prima di tutto il resto.
 - **EQ HI / MID / LOW:** centro = nessun cambio, a destra fino a +6 dB, a sinistra scende fino a −26 dB e **negli
   ultimi 10% della corsa l'intera banda si taglia (kill)**.
-- **FILTRO:** manopola grande con arco. **A sinistra passa-basso (LP), a destra passa-alto (HP), al centro è spento.**
+- **FILTRO:** manopola con arco. **A sinistra passa-basso (LP), a destra passa-alto (HP), al centro è spento.**
   Il filtro è "anticipato": già verso ore 2 e ore 10 senti ciò che prima sentivi a ore 3 e ore 9, con una risonanza
   ben udibile. Il volume è compensato così non "si svuota". Gli estremi sono LP 120 Hz e HP 5 kHz.
-- **Volumi:** al centro, ai lati del MASTER. **Doppio tocco** = torna a 0 dB.
-- **MASTER:** manopola con i due meter. Sotto i meter c'è la scritta **LIM**: diventa **rossa** quando il limiter
-  di sicurezza sta abbassando il volume = stai andando troppo forte; abbassa GAIN o MASTER.
-- **Cuffie:** tasto cuffia per canale, manopola **CUE/MASTER** e **volume cuffie** (vedi sezione 10).
-- **REC:** registra il mix in un file **WAV** nella cartella *Musica/DVS*. Tocchi per avviare, tocchi per fermare.
+- **Volumi:** fader con il meter accanto. **Doppio tocco** = torna a 0 dB.
+- **LIM:** diventa **rosso** quando il limiter di sicurezza sta abbassando il volume = stai andando troppo forte; abbassa
+  GAIN o il volume master.
+- **Volume master:** sul telefono è in **Opzioni › Audio**; sul tablet è una manopola coi due meter.
+- **Cuffie:** tasto cuffia su ogni deck (verde = acceso); CUE/MASTER e volume cuffie in Opzioni › Audio (vedi sezione 10).
+- **REC:** registra il mix in un file **WAV** nella cartella *Musica/DVS*. Sul telefono: tocca **DVS** in alto, poi REC.
 
 ### Crossfader
 Corto, con le lettere A/B ai lati. La curva di base è a **taglio netto**: il canale è muto solo col crossfader
-tutto dall'altra parte. **Toccando il simbolo** sotto cambia curva (taglio ⊓, lineare ×, morbida). **Doppio tocco**
+tutto dall'altra parte. **Toccando il simbolo** della curva la cambi (taglio ⊓, lineare ×, morbida). **Doppio tocco**
 sul cursore = torna al centro. "Inverti" (hamster) è nelle Opzioni.
 
 ---
 
 ## 8. Effetti (FX)
 
-Un unico pannello per i due deck. Ci sono **4 effetti**, ognuno con il suo **trackpad**: sopra il nome (pieno =
-sta suonando); toccando il nome vedi i suoi valori in basso.
-
-Ogni effetto ha i tasti **A** e **B** (uno per deck, anche insieme):
+Ci sono **4 effetti**. Si accendono sul deck che vuoi con le scritte **BEAT · TAPE · VERB · ROLL** (verdi = accesi), anche
+sui due deck insieme e più effetti insieme:
 - **tocco** = acceso/spento (le code continuano a svanire da sole);
 - **tenuto** = suona finché tieni premuto.
 
-Sul trackpad muovi i **2 knob** dell'effetto (valgono per entrambi i deck): **X = knob 1, Y = knob 2**.
+Ogni effetto ha il suo **trackpad**, che regola i suoi **2 knob** per tutti e due i deck: **X = knob 1, Y = knob 2**. Mentre lo
+tocchi, al posto del nome vedi i valori; il bordo chiaro dice che l'effetto sta suonando. (Sul tablet i tasti A e B sono
+sotto ogni trackpad.)
 
 
-![Pannello FX: un trackpad per effetto, tasti A e B sotto, valori in basso](manuale/6b-fx-trackpad.png)
-*Pannello FX: un trackpad per effetto, tasti A e B sotto, valori in basso*
+![I trackpad degli effetti](manuale/6b-fx-trackpad.png)
+*I trackpad degli effetti*
 
 | Effetto | Knob 1 (X) | Knob 2 (Y) |
 |---|---|---|
@@ -222,11 +215,11 @@ Sul trackpad muovi i **2 knob** dell'effetto (valgono per entrambi i deck): **X 
 | **SLIP ROLL** | DRY/WET | TONO ±12 semitoni (al centro normale) |
 
 **SLIP ROLL:** finché lo tieni ripete un pezzetto del brano, a tempo e **sempre agganciato alla griglia** (se premi un
-filo prima o dopo, parte comunque sul punto giusto; non serve il tasto Q). Quando lo lasci, in ~10 ms **torna il brano
-dal punto dove sarebbe arrivato** (il deck continua a scorrere sotto). Sotto il trackpad c'è la barra
-**LUNGHEZZA** (1/32 … 1/1 battito).
+filo prima o dopo, parte comunque sul punto giusto; non serve il tasto Q). Quando lo lasci, in ~40 ms **torna il brano
+dal punto dove sarebbe arrivato** (il deck continua a scorrere sotto). Le frecce **◀ ▶** dentro il trackpad cambiano la
+**lunghezza** (1/32 … 1/1 battito).
 
-**FILTRO FX** (barra in basso a sinistra, una sola per tutti gli effetti e per i due deck): al centro è spento. Verso
+**FILTRO FX** (manopola sopra il crossfader, una sola per tutti gli effetti e per i due deck): al centro è spento. Verso
 destra gli effetti si applicano **solo da quella frequenza in su** ("sopra 600 Hz"), verso sinistra **solo da lì in
 giù**. Il resto della traccia non viene toccato: con lo SLIP ROLL e il filtro verso destra si ripetono voci e piatti
 mentre la cassa continua. Doppio tocco = torna al centro. Verso sinistra il riverbero quasi sparisce: di suo non ha bassi.
@@ -239,13 +232,14 @@ piena sotto** (non senti mai solo l'effetto). Le code (eco, riverbero) dopo il f
 ## 9. Campionatore e One Deck
 
 
-![Vista SAMPLER: 8 pad](manuale/11e-telefono-sampler.png)
-*Vista SAMPLER: 8 pad*
+![Gli 8 pad del campionatore, 4 per lato](manuale/11e-telefono-sampler.png)
+*Gli 8 pad del campionatore, 4 per lato*
 
 Il **campionatore** ha **8 pad**. Pad vuoto: ti si apre la stessa libreria, tocca un brano per assegnarlo.
-Ogni pad ha un modo: **UNA VOLTA · LOOP · TIENI**. Con **MODIFICA** cambi suono/modo o togli il suono.
+Ogni pad ha un modo: **UNA VOLTA · LOOP · TIENI**. Con **EDIT** (sul tablet e in One Deck: MODIFICA) e un
+tocco sul pad cambi suono/modo o togli il suono.
 
-- **EDIT:** mostra la forma d'onda con le maniglie **INIZIO** e **FINE** (trascina o tocca, la più vicina si
+- **EDIT** dentro la finestra del pad: mostra la forma d'onda con le maniglie **INIZIO** e **FINE** (trascina o tocca, la più vicina si
   muove), − / + di 10 ms, ▶ tenuto per ascoltare, TUTTO, FATTO. Il tasto **GRIGLIA** fa agganciare le maniglie
   alle battute del suono. Il file originale non viene toccato.
 
@@ -254,7 +248,7 @@ Ogni pad ha un modo: **UNA VOLTA · LOOP · TIENI**. Con **MODIFICA** cambi suon
 *EDIT del campionatore*
 - **A TEMPO** (per pad): il pad aspetta la prossima battuta di un deck e suona alla velocità del brano che gira
   (il tono cambia come col pitch). Serve il BPM del suono.
-- **Volume:** manopola VOL nel pannello.
+- **Volume:** sul telefono nella finestra di un pad (vale per tutti); sul tablet manopola VOL nel pannello.
 - **STOP** ferma tutti i pad.
 
 **One Deck** (Opzioni › Generale): c'è solo il deck A e il campionatore prende il posto del deck B.
@@ -266,11 +260,11 @@ Ogni pad ha un modo: **UNA VOLTA · LOOP · TIENI**. Con **MODIFICA** cambi suon
 ### Pre-ascolto in cuffia
 
 
-![Mixer con le cuffie attive](manuale/12-mixer-cuffie.png)
-*Mixer con le cuffie attive*
+![Le cuffie attive sul deck B](manuale/12-mixer-cuffie.png)
+*Le cuffie attive sul deck B*
 Serve una **scheda audio USB con almeno 4 uscite** (1-2 = master, 3-4 = cuffie). Si attiva in
-**Opzioni › Audio**. Poi usi i tasti cuffia del mixer, la manopola **CUE/MASTER** (solo pre-ascolto … solo master)
-e il volume cuffie.
+**Opzioni › Audio**. Poi usi il tasto cuffia di ogni deck; **CUE/MASTER** (solo pre-ascolto … solo master) e il
+volume cuffie stanno nella stessa scheda delle Opzioni.
 
 ### Mixer esterno
 
@@ -353,15 +347,15 @@ Collega il controller via USB (anche con un hub). Opzioni › **MIDI**:
 ## 13. Opzioni
 
 
-![Le Opzioni (si aprono toccando DVS)](manuale/4-opzioni.png)
-*Le Opzioni (si aprono toccando DVS)*
+![Le Opzioni](manuale/4-opzioni.png)
+*Le Opzioni*
 
-Si aprono **toccando DVS in alto al centro**. Schede:
+Si aprono **toccando DVS in alto al centro** (sul telefono poi OPZIONI). Schede:
 - **Generale:** frizione slipmat, avvio, frenata, sensibilità del piatto, escursione pitch ±8/16/50, curva e
   inverti crossfader, One Deck, **Autogain** (tutti i brani allo stesso volume: il programma misura ogni brano mentre lo
   carica e alza o abbassa il deck; spento di base, non tocca il campionatore; riferimento −9 dBFS RMS, senza mai distorcere: un brano piano ma con
   picchi già al massimo resta un po' più basso).
-- **Audio:** scheda e uscite, pre-ascolto, mixer interno/esterno, collegamento Android/diretto, diagnostica.
+- **Audio:** scheda e uscite, volume master, pre-ascolto, mixer interno/esterno, collegamento Android/diretto, diagnostica.
 - **MIDI** e **DVS:** vedi sopra.
 
 ---
@@ -371,7 +365,7 @@ Si aprono **toccando DVS in alto al centro**. Schede:
 | Problema | Cosa provare |
 |---|---|
 | Nessun brano nella libreria | Controlla il permesso della musica nelle impostazioni del telefono |
-| LIM sempre rosso | Abbassa GAIN o MASTER |
+| LIM sempre rosso | Abbassa GAIN o il volume master (Opzioni › Audio) |
 | Clic o suono "rotto" | Opzioni › Audio › Diagnostica: guarda le interruzioni e usa COPIA per mandarmi il testo |
 | La scheda USB non ha ingressi | Prova Collegamento **DIRETTO** |
 | DVS si spegne da solo | Tocca di nuovo DVS: l'app ti scrive il motivo; con la scheda che si scollega, prova DIRETTO |

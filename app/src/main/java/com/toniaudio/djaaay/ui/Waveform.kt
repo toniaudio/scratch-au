@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.toniaudio.djaaay.LUNGHEZZE_LOOP
 import com.toniaudio.djaaay.StatoDeck
@@ -123,20 +124,20 @@ fun WaveformDeck(
             awaitEachGesture {
                 val giu = awaitFirstDown(requireUnconsumed = false)
                 // la zona da toccare è un po' più alta della striscia disegnata: si prende bene col dito
-                if (giu.position.y >= size.height - (kPanoramica + 6.dp).toPx() && durata > 0.0) {
+                if (giu.position.y >= size.height - (kPanoramicaTablet + 6.dp).toPx() && durata > 0.0) {
                     ditoSuPanoramica(giu, inPlay, { (it.x / size.width).coerceIn(0f, 1f) }, { attesa = it }) { vai(it * durata) }
                 } else {
                     pizzico { cambiaZoom((zoom / it).coerceIn(1.5f, 60f)) }
                 }
             }
         },
-    ) { disegnaDeck(deck, zoomSecondi, attesa, panoramicaPronta) }
+    ) { disegnaDeck(deck, zoomSecondi, attesa, panoramicaPronta, kPanoramicaTablet) }
 }
 
 /**
  * La stessa waveform in piedi, da scratchare col dito (telefono): il brano scende verso la puntina, sopra c'è quello che
  * deve arrivare. Il dito prende l'onda come un vinile: giù = avanti, su = indietro, lasciata riparte. Due dita insieme =
- * zoom. La panoramica è sul bordo esterno (a sinistra nel deck A, a destra nel B), dal basso all'alto.
+ * zoom, solo a deck fermo (in play il primo dito fermerebbe il brano, che resterebbe indietro). La panoramica è sul bordo esterno (a sinistra nel deck A, a destra nel B), dal basso all'alto.
  */
 @Composable
 fun OndaVerticale(
@@ -171,6 +172,8 @@ fun OndaVerticale(
                     return@awaitEachGesture
                 }
                 giu.consume()
+                val fermo = !deck.inPlay
+                var dito = giu.id
                 var y = giu.position.y
                 var secondi = 0.0
                 var dueDita = false
@@ -179,8 +182,8 @@ fun OndaVerticale(
                 try {
                     while (true) {
                         val e = awaitPointerEvent()
-                        val p = e.changes.firstOrNull { it.id == giu.id } ?: break
-                        if (p.uptimeMillis - giu.uptimeMillis < kPizzico && e.changes.count { it.pressed } >= 2) {
+                        val p = e.changes.firstOrNull { it.id == dito } ?: break
+                        if (fermo && p.uptimeMillis - giu.uptimeMillis < kPizzico && e.changes.count { it.pressed } >= 2) {
                             dueDita = true
                             break
                         }
@@ -190,8 +193,13 @@ fun OndaVerticale(
                             secondi += dy / pxAlSecondo(size.height.toFloat(), zoom, deck.pitch)
                             sposta(secondi * sens)
                         }
-                        p.consume()
-                        if (!p.pressed) break
+                        e.changes.forEach { it.consume() }
+                        if (!p.pressed) {
+                            // alzato: se ce n'è un altro giù, l'onda resta in mano a lui
+                            val altro = e.changes.firstOrNull { it.pressed } ?: break
+                            dito = altro.id
+                            y = altro.position.y
+                        }
                     }
                 } finally {
                     fine()
@@ -212,16 +220,19 @@ fun OndaVerticale(
             }
         }) {
             drawContext.size = Size(h, w)
-            disegnaDeck(deck, zoomSecondi, attesa, panoramicaPronta)
+            disegnaDeck(deck, zoomSecondi, attesa, panoramicaPronta, kPanoramica)
         }
     }
 }
 
-/** Altezza della striscia della panoramica. */
+/** Spessore della striscia della panoramica (in piedi; sdraiata sul tablet). */
 val kPanoramica = 14.dp
+private val kPanoramicaTablet = 16.dp
 
-private fun DrawScope.disegnaDeck(deck: StatoDeck, zoomSecondi: Float, attesa: Pair<Float, Float>?, panoramicaPronta: Panoramica) {
-    val panoramica = kPanoramica.toPx()
+private fun DrawScope.disegnaDeck(
+    deck: StatoDeck, zoomSecondi: Float, attesa: Pair<Float, Float>?, panoramicaPronta: Panoramica, altaPanoramica: Dp,
+) {
+    val panoramica = altaPanoramica.toPx()
     val altezza = size.height - panoramica
     drawRect(Colori.Sfondo)
     val wf = deck.waveform
@@ -401,10 +412,14 @@ private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaa
         }
     }
     pennello.strokeWidth = 1.5f
-    pennello.color = Color.White.copy(alpha = 0.25f).toArgb()
+    pennello.color = Colori.deck(deck.indice).copy(alpha = 0.6f).toArgb()
     drawIntoCanvas { it.nativeCanvas.drawLines(pronta.punti, 0, pronta.n, pennello) }
     if (deck.durata > 0) {
-        val px = (deck.posizione / deck.durata).toFloat().coerceIn(0f, 1f) * size.width
-        drawRect(Colori.deck(deck.indice), Offset(px - 1f, y), Size(2.dp.toPx(), altezza))
+        fun x(secondi: Double) = (secondi / deck.durata).toFloat().coerceIn(0f, 1f) * size.width
+        deck.hotCue.forEachIndexed { i, s ->
+            if (s != null) drawRect(Colori.HotCue[i], Offset(x(s) - 1f, y), Size(2.dp.toPx(), altezza))
+        }
+        val px = x(deck.posizione)
+        drawRect(Color.White, Offset(px - 1f, y), Size(2.dp.toPx(), altezza))
     }
 }

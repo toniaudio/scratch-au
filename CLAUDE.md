@@ -41,11 +41,13 @@ PUNTINA, SLIPMAT, DUEPIATTI, TRENTATRÉ, SKRATTA, DROPPA, VYNKO, GROOVA, FUORIGI
   (#FF3B47, bassi #9C1F2B), deck B **blu** (#3D7BFF, bassi #1D46AD; toni più vivi dal 28/12); nelle waveform bassi = tono scuro del deck,
   medi = colore del deck, alti = bianco. Hot cue (3, dal 15/12): 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF (non bianco: si confonderebbe con la puntina).
   Niente bottoni/scritte colorati per deck (eccezione: KEY acceso in verde).
+- **Telefono = una pagina sola** (28/12, vedi Stato: onde in piedi al centro, niente dischi né viste). Le voci qui sotto su viste
+  DECK/MIXER/PAD/FX/SAMPLER del telefono sono storia; per il tablet valgono ancora.
 - In alto: pulsante **libreria** alle due estremità (stessa libreria unica), titolo, artista, BPM, tempo mancante.
-  Al centro il nome **DVS**: toccandolo si aprono le **Opzioni** (nessun pulsante ingranaggio).
+  Al centro il nome **DVS**: toccandolo si aprono le **Opzioni** (tablet) o la finestrella REC · OPZIONI (telefono).
 - **Waveform alte** (2 strisce, A sopra B), puntina fissa al centro, griglia battute, bandierine hot cue,
   panoramica traccia sotto, **toccabile** (29/10: tocco = vai lì, trascinare = il brano segue il dito; striscia 14 dp,
-  zona di tocco +6 dp; **in play il dito va tenuto 2 s** prima del salto, con segno e barretta d'attesa); pinch = zoom. La waveform NON comanda il brano: lo scratch solo sul disco.
+  zona di tocco +6 dp; **in play il dito va tenuto 2 s** prima del salto, con segno e barretta d'attesa); pinch = zoom. Sul tablet la waveform NON comanda il brano (scratch sul disco); sul telefono lo scratch è sull'onda.
 - **LOOP** (tab dei pad): selettore **◀ [ N ] ▶** (solo il numero, niente scritta "battute"); le frecce dimezzano/raddoppiano 1/32…32 battute (1/16 e 1/32 aggiunti l'11/12), il tasto centrale
   accende/spegne il loop dalla **battuta più vicina** (i loop < 1 battuta dalla loro suddivisione più vicina), lunghezza
   contata sulla griglia (anche variabile); cambiare N con loop acceso lo accorcia/allunga subito.
@@ -830,7 +832,19 @@ PUNTINA, SLIPMAT, DUEPIATTI, TRENTATRÉ, SKRATTA, DROPPA, VYNKO, GROOVA, FUORIGI
   roll) e, mentre suona, fa lo stesso giro di fase del filtro (`traccia`: senza, buco fino a −25 dB attorno al taglio,
   trovato dalla revisione; cassa in ritardo ≤ 4 ms coi tagli più bassi). MIDI: `FX_FILTRO` (comune, manopola o encoder). Non salvato: riparte dal centro. Verso sinistra il riverbero quasi
   sparisce (non ha bassi di suo). Da provare a orecchio e sul telefono.
-- **Meter del MASTER** nella vista MIXER del telefono: non si vedono (manca altezza); proposto (n. 2), non scelto.
+- **Telefono in una pagina** (28/12, disegno scelto dall'utente dopo 11 bozze; `ui/Telefono.kt`): niente viste (`StatoApp.vista`
+  tolta) e niente dischi. Al centro due onde in piedi (`OndaVerticale`: stesso disegno di quella sdraiata, girato e nel deck A
+  specchiato), lo scratch si fa lì: giù = avanti, 1:1 con l'onda × sensibilità piatto; un terzo dei secondi dell'onda sdraiata
+  (`kZoomInPiedi`). Due dita = zoom solo a deck fermo (in play il primo dito fermerebbe il brano); alzato un dito, l'onda passa
+  all'altro. Panoramica sul bordo esterno, ora nel colore del deck con gli hot cue e la posizione bianca (anche tablet).
+  Accanto a ogni onda il mixer del canale; all'esterno il deck: scritte KEY · SLIP · Q · DVS, CUE/Play/SYNC/cuffia, hot cue,
+  loop, 4 pad del campionatore (A 1–4, B 5–8), scritte BEAT · TAPE · VERB · ROLL (gli FX di QUEL deck: qui sono finiti i tasti A e B),
+  pitch con STOP (A) / EDIT (B) del campionatore. In basso i 4 trackpad col nome piccolo dentro (toccati: i valori), SLIP ROLL con
+  ◀ 1/2 ▶ dentro; in mezzo LIM, FILTRO FX (manopola), curva, crossfader. DVS = finestrella REC · OPZIONI (`StatoApp.menuDvs`).
+  Volume master in Opzioni › Audio. Mixer esterno: solo i meter e FILTRO FX. One Deck: un'onda e il campionatore a destra (con la
+  sua cuffia). Menu/EDIT del pad sopra tutta la pagina (`FinestraPad`), col volume dei pad. Revisione: EDIT senza uscita in One
+  Deck, pizzico in play, cuffia B in One Deck, master nascosto con la scheda esterna scollegata, tocchi che passavano sotto la
+  barra LEARN e il numero del roll. Test dei gesti in `SchermateTest`. Da provare sul telefono (scratch, comodità).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

@@ -146,6 +146,7 @@ private fun BarraLearn(app: StatoApp, c: Controllore) {
             Modifier
                 .width(520.dp)
                 .background(Colori.Verde, RoundedCornerShape(10.dp))
+                .pointerInput(Unit) { detectTapGestures { } }  // non lascia passare i tocchi alla barra sotto
                 .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

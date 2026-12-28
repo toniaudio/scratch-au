@@ -73,11 +73,18 @@ fun BarraAlta(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
                 .pointerInput(telefono) { detectTapGestures { if (telefono) app.menuDvs = !app.menuDvs else c.apriOpzioni() } }
                 .padding(horizontal = 14.dp, vertical = 3.dp),
         ) {
-            if (registra) Numero("● " + tempoRec(app.mixer.recSecondi), Colori.Rec, 15.sp)
+            if (registra) TempoRec(app)
             else Text("DVS", color = Colori.Testo, fontSize = if (telefono) 17.sp else 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
         }
         if (app.opzioni.unDeck) InfoCampionatore(app, Modifier.weight(1f)) else InfoDeck(app, app.deck[1], c, Modifier.weight(1f))
     }
+}
+
+/** A parte: il tempo cambia di continuo e ridisegnerebbe tutta la barra. */
+@Composable
+private fun TempoRec(app: StatoApp) {
+    val tempo by remember(app) { derivedStateOf { tempoRec(app.mixer.recSecondi) } }
+    Numero("● $tempo", Colori.Rec, 15.sp)
 }
 
 /**

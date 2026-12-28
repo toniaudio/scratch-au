@@ -78,9 +78,9 @@ fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
             }
         }
         ComandiComuni(app, c, Modifier.align(Alignment.BottomCenter).width(centro).height(kTrackpad + 18.dp).padding(bottom = 5.dp))
-        // MODIFICA del campionatore: il menu o l'EDIT del pad sopra la pagina (in One Deck stanno nel suo pannello)
+        // MODIFICA del campionatore: il menu o l'EDIT del pad sopra la pagina
         val menu = app.campionatore.menu != null
-        if (!app.opzioni.unDeck && (menu || app.campionatore.edit != null)) {
+        if (menu || app.campionatore.edit != null) {
             Box(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).pointerInput(Unit) { detectTapGestures { } },
                 contentAlignment = Alignment.Center,
@@ -120,7 +120,7 @@ private fun DeckTelefono(app: StatoApp, d: Int, c: Controllore, modifier: Modifi
                             for (colonna in 0..1) {
                                 val i = d * 4 + riga * 2 + colonna
                                 Assegnabile(app, c, AZIONI_CAMPIONE[i], 0, Modifier.weight(1f).fillMaxHeight()) {
-                                    PadCampione(app, c, i, Modifier.fillMaxSize(), grande = true, righe = 1)
+                                    PadCampione(app, c, i, Modifier.fillMaxSize(), grande = true, basso = true)
                                 }
                             }
                         }
@@ -323,7 +323,8 @@ private fun TrackpadTelefono(app: StatoApp, t: Int, c: Controllore, modifier: Mo
         if (t == kRoll) Assegnabile(app, c, AzioneMidi.FX_TEMPO, 0, Modifier.align(Alignment.BottomStart)) {
             val voce = descr.indici.indexOf(fx.scelta[t])
             val passo = { verso: Int -> c.fxTipo(0, t); c.fxScelta(0, voce + verso) }
-            Row(verticalAlignment = Alignment.Bottom) {
+            // il numero non lascia passare il tocco al trackpad sotto
+            Row(Modifier.pointerInput(Unit) { detectTapGestures { } }, verticalAlignment = Alignment.Bottom) {
                 PassoRoll("◀") { passo(-1) }
                 Text(
                     descr.voci[voce], Modifier.padding(bottom = 3.dp),

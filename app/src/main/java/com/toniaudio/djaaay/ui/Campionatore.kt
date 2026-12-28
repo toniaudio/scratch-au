@@ -51,12 +51,14 @@ fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Mod
     Box(modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 6.dp)) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Etichetta("CAMPIONATORE", Colori.Spento, if (m.telefono) 11.sp else 9.sp)
+                // telefono (One Deck): il titolo è già nella barra in alto, qui c'è il pre-ascolto del canale
+                if (!m.telefono) Etichetta("CAMPIONATORE", Colori.Spento, 9.sp)
+                else if (!app.mixerEsternoAttivo) TastoCuffia(app, c, 1, Modifier.width(54.dp).height(28.dp), 16.dp)
                 Spacer(Modifier.weight(1f))
                 if (!app.opzioni.unDeck) {
-                    Etichetta("VOL", Colori.Spento, if (m.telefono) 10.sp else 8.sp)
+                    Etichetta("VOL", Colori.Spento, 8.sp)
                     Spacer(Modifier.width(4.dp))
-                    Manopola(camp.volume, { c.volumeCampionatore(it) }, diametro = if (m.telefono) 26.dp else 20.dp, predefinito = 1f)
+                    Manopola(camp.volume, { c.volumeCampionatore(it) }, diametro = 20.dp, predefinito = 1f)
                     Spacer(Modifier.width(8.dp))
                 }
                 Tasto(Modifier.width(if (m.telefono) 54.dp else 42.dp).height(if (m.telefono) 28.dp else 20.dp), onTocco = { c.fermaCampionatore() }) {
@@ -72,7 +74,7 @@ fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Mod
             }
             GrigliaCampionatore(app, c, Modifier.weight(1f).fillMaxWidth(), grande = m.telefono)
         }
-        FinestraPad(app, c, Modifier.fillMaxSize())
+        if (!m.telefono) FinestraPad(app, c, Modifier.fillMaxSize())  // telefono: sopra tutta la pagina (Telefono.kt)
     }
 }
 
@@ -101,8 +103,9 @@ fun GrigliaCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Modi
     }
 }
 
+/** `basso` = solo il titolo (pad del telefono, alti una riga). */
 @Composable
-internal fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifier, grande: Boolean, righe: Int = 2) {
+internal fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifier, grande: Boolean, basso: Boolean = false) {
     val pad = app.campionatore.pad[i]
     val brano = pad.brano
     // il suono parte appena il dito tocca (onPremi), non al rilascio: niente ritardo
@@ -121,21 +124,21 @@ internal fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifi
                 )
                 brano == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("+", color = Colori.Scuro, fontSize = if (grande) 20.sp else 14.sp, fontWeight = FontWeight.Bold)
-                    Text("${i + 1}", color = Colori.Scuro, fontSize = if (grande) 10.sp else 8.sp)
+                    if (!basso) Text("${i + 1}", color = Colori.Scuro, fontSize = if (grande) 10.sp else 8.sp)
                 }
                 else -> {
                     Text(
                         brano.titolo,
                         color = if (pad.suona) Colori.Testo else Colori.Neutro,
                         fontSize = if (grande) 11.5.sp else 8.5.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = righe, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        maxLines = if (basso) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                         modifier = Modifier.align(Alignment.Center).padding(horizontal = 5.dp),
                     )
-                    Text(
+                    if (!basso) Text(
                         SIMBOLI_MODO[pad.modo], color = Colori.Spento, fontSize = if (grande) 9.sp else 7.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 5.dp, vertical = 3.dp),
                     )
-                    Text(
+                    if (!basso) Text(
                         "${i + 1}", color = Colori.Scuro, fontSize = if (grande) 9.sp else 7.sp,
                         modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 5.dp, vertical = 3.dp),
                     )

@@ -74,9 +74,9 @@ class SchermateTest {
 
     @Test fun principale() = foto("1-principale")
 
-    // il foro della fotocamera toglie spazio di lato
-    @Config(qualifiers = "w866dp-h411dp-land-420dpi")
-    @Test fun stretto() = foto("1b-schermo-stretto")
+    // schermo più piccolo: il foro della fotocamera toglie spazio di lato
+    @Config(qualifiers = "w866dp-h380dp-land-420dpi")
+    @Test fun stretto() = foto("1b-schermo-stretto") { s, c -> campionatoreFinto(s, c); c.unDeck(false) }
 
     @Test fun menuDvs() = foto("1c-menu-dvs") { s, _ -> s.menuDvs = true }
 
@@ -201,8 +201,7 @@ class SchermateTest {
     }
 
     @Test fun editCampione() = foto("11g-sampler-edit") { s, c ->
-        campionatoreFinto(s, c)
-        c.unDeck(false)
+        campionatoreFinto(s, c)  // One Deck: la finestra copre la pagina anche qui
         val pad = s.campionatore.pad[3]
         pad.durata = 8.0
         pad.waveform = waveformFinta(8.0, 96.0, 0.1, 7)
@@ -281,6 +280,29 @@ class SchermateTest {
     @Test fun ondaBAlContrario() {
         val (_, comandi) = gesto { down(punto(480f, 250f)); moveBy(Offset(0f, -30f * density)); up() }
         assertTrue(comandi.last { it.tipo == Cmd.TOCCO_SPOSTA }.let { it.deck == 1 && it.a < 0 })
+    }
+
+    @Test fun inPlayDueDitaNonFannoLoZoom() {
+        val (stato, comandi) = gesto(inPlay = true) {
+            down(0, punto(425f, 150f)); down(1, punto(425f, 200f))
+            moveTo(1, punto(425f, 260f))
+            up(1); up(0)
+        }
+        assertEquals(6f, stato.zoomSecondi)
+        assertEquals(Cmd.TOCCO_FINE, comandi.last { it.deck == 0 }.tipo)
+    }
+
+    @Test fun ilSecondoDitoTieneLOnda() {
+        val (_, comandi) = gesto(inPlay = true) {
+            down(0, punto(425f, 150f)); down(1, punto(425f, 200f))
+            up(0)
+            moveBy(1, Offset(0f, 30f * density))
+            up(1)
+        }
+        val a = comandi.filter { it.deck == 0 }
+        assertEquals(1, a.count { it.tipo == Cmd.TOCCO_INIZIO })
+        assertEquals(1, a.count { it.tipo == Cmd.TOCCO_FINE })
+        assertEquals(0.22, a.last { it.tipo == Cmd.TOCCO_SPOSTA }.a, 0.02)
     }
 
     @Test fun dueDitaSullOndaFannoLoZoom() {
