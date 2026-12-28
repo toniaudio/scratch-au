@@ -1864,7 +1864,6 @@ class Controllore(
         if (!acceso) attivaCuffie(false)
         ponte.impostaMixer(ParMixer.ESTERNO, 0, if (acceso) 1f else 0f)
         if (acceso) {
-            if (stato.vista == 1) stato.vista = 0  // telefono: la vista MIXER sparisce
             attivaCuffie(true)
         }
     }
@@ -1952,7 +1951,6 @@ class Controllore(
         // il campionatore cambia uscita (canale B / master): si ferma, così nessun suono salta da un posto all'altro
         ponte.campionatore(CmdCampione.FERMA, 0)
         ponte.impostaMixer(ParMixer.CAMPIONATORE_SU_B, 0, if (acceso) 1f else 0f)
-        if (stato.vista == 4) stato.vista = 0
         if (stato.mixer.tab == 2) stato.mixer.tab = 0
         if (acceso) {
             val b = stato.deck[1]

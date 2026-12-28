@@ -45,35 +45,32 @@ import com.toniaudio.djaaay.EFFETTI
 import com.toniaudio.djaaay.StatoApp
 
 /**
- * Scheda FX del mixer: una sola unità. Ogni effetto ha il suo trackpad (X = knob 1, Y = knob 2: un solo paio di knob,
+ * Scheda FX del mixer (tablet): una sola unità. Ogni effetto ha il suo trackpad (X = knob 1, Y = knob 2: un solo paio di knob,
  * uguale per A e B) e sotto i tasti A e B che lo accendono su quel canale (anche tutti e due insieme; tocco = acceso/
  * spento, tenuto = finché premuto). Il nome sopra: pieno = suona, tocco = sue regolazioni nella riga in basso.
  */
 @Composable
-fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, grande: Boolean = false) {
+fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
     val fx = app.deck[0].fx  // i knob sono uguali sui due deck
     val t = fx.tipo
     val descr = EFFETTI[t]
-    val forma = RoundedCornerShape(if (grande) 14.dp else 9.dp)
-    val alto = if (grande) 26.dp else 15.dp
-    val spazio = if (grande) 6.dp else 3.dp
+    val forma = RoundedCornerShape(9.dp)
+    val alto = 15.dp
+    val spazio = 3.dp
     Column(
         modifier
-            .background(if (grande) Colori.Pannello else Color.Transparent, forma)
             .border(1.dp, Colori.Linea, forma)
-            .padding(horizontal = if (grande) 10.dp else 5.dp, vertical = if (grande) 6.dp else 4.dp),
+            .padding(horizontal = 5.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (grande) 5.dp else 3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        // telefono: 4 in fila; tablet (colonna stretta): 2 × 2
-        val righe = if (grande) listOf(listOf(0, 1, 2, 3)) else listOf(listOf(0, 1), listOf(2, 3))
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spazio)) {
-            for (riga in righe) {
+            for (riga in listOf(listOf(0, 1), listOf(2, 3))) {
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spazio)) {
                     for (i in riga) {
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(spazio)) {
-                            NomeFx(app.deck.any { it.fx.accesi[i] }, i, i == t, alto, grande) { c.fxTipo(0, i) }
-                            TrackpadFx(app, i, c, Modifier.weight(1f).fillMaxWidth(), grande)
+                            NomeFx(app.deck.any { it.fx.accesi[i] }, i, i == t, alto) { c.fxTipo(0, i) }
+                            TrackpadFx(app, i, c, Modifier.weight(1f).fillMaxWidth(), grande = false)
                             Row(Modifier.fillMaxWidth().height(alto), horizontalArrangement = Arrangement.spacedBy(spazio)) {
                                 for (d in 0..1) {
                                     val acceso = app.deck[d].fx.accesi[i]
@@ -84,7 +81,7 @@ fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, gra
                                         ) {
                                             Etichetta(
                                                 if (d == 0) "A" else if (app.opzioni.unDeck) "C" else "B",
-                                                if (acceso) Colori.Sfondo else Colori.Spento, if (grande) 11.sp else 7.sp,
+                                                if (acceso) Colori.Sfondo else Colori.Spento, 7.sp,
                                             )
                                         }
                                     }
@@ -97,17 +94,17 @@ fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, gra
         }
         // valori dei due knob dell'effetto scelto; la barra solo se l'effetto ha voci (SLIP ROLL: lunghezza)
         Etichetta(
-            "${if (grande) descr.nome else descr.corto} · ${descr.knob[0]} ${testoFx(t, 0, fx.knob1[t])} · ${descr.knob[1]} ${testoFx(t, 1, fx.knob2[t])}" +
+            "${descr.corto} · ${descr.knob[0]} ${testoFx(t, 0, fx.knob1[t])} · ${descr.knob[1]} ${testoFx(t, 1, fx.knob2[t])}" +
                 if (descr.voci.isEmpty()) "" else " · ${descr.titoloRiga}",
-            Colori.Spento, if (grande) 10.sp else 6.5.sp,
+            Colori.Spento, 6.5.sp,
         )
         // filtro unico a sinistra (sempre lì: vale per tutti gli effetti), a destra la lunghezza se è scelto lo SLIP ROLL
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (grande) 20.dp else 8.dp)) {
-            Assegnabile(app, c, AzioneMidi.FX_FILTRO, 0, Modifier.weight(1f)) { BarraFiltro(app.filtroFx, grande, c::filtroFx) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Assegnabile(app, c, AzioneMidi.FX_FILTRO, 0, Modifier.weight(1f)) { BarraFiltro(app.filtroFx, c::filtroFx) }
             Box(Modifier.weight(1f)) {
                 if (descr.voci.isNotEmpty()) {
                     Assegnabile(app, c, AzioneMidi.FX_TEMPO, 0, Modifier.fillMaxWidth()) {
-                        BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t]), grande) { c.fxScelta(0, it) }
+                        BarraVoci(descr.voci, descr.indici.indexOf(fx.scelta[t])) { c.fxScelta(0, it) }
                     }
                 }
             }
@@ -117,22 +114,22 @@ fun PannelloFx(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, gra
 
 /** Filtro unico degli effetti: al centro spento, a destra solo da una frequenza in su, a sinistra solo in giù; doppio tocco = centro. */
 @Composable
-private fun BarraFiltro(valore: Float, grande: Boolean, onCambia: (Float) -> Unit) {
+private fun BarraFiltro(valore: Float, onCambia: (Float) -> Unit) {
     val cambia by rememberUpdatedState(onCambia)
-    val bordo = if (grande) 14.dp else 9.dp
+    val bordo = 9.dp
     Column(
         Modifier.fillMaxWidth().pointerInput(bordo) { corsaConCentro(bordo) { cambia(it * 2f - 1f) } },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             "FILTRO FX  ${testoFiltroFx(valore)}", color = if (hzFiltroFx(valore) == 0f) Colori.Spento else Colori.Testo,
-            fontSize = if (grande) 11.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1,
         )
-        Canvas(Modifier.fillMaxWidth().height(if (grande) 16.dp else 10.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(10.dp)) {
             val cy = size.height / 2
             val x0 = bordo.toPx()
             val x = x0 + (valore + 1f) / 2f * (size.width - 2 * x0)
-            val spessore = (if (grande) 3 else 2).dp.toPx()
+            val spessore = 2.dp.toPx()
             drawLine(Colori.Linea, Offset(x0, cy), Offset(size.width - x0, cy), spessore, StrokeCap.Round)
             drawLine(Colori.Linea, Offset(center.x, 0f), Offset(center.x, size.height), spessore * 0.6f)
             drawLine(Colori.Neutro, Offset(center.x, cy), Offset(x, cy), spessore, StrokeCap.Round)
@@ -152,7 +149,7 @@ private fun DrawScope.pomello(x: Float) {
  * trascina e il pomello va alla voce più vicina (come un potenziometro a scatti, comandabile dal MIDI con FX_TEMPO).
  */
 @Composable
-private fun BarraVoci(voci: List<String>, scelta: Int, grande: Boolean, onScegli: (Int) -> Unit) {
+private fun BarraVoci(voci: List<String>, scelta: Int, onScegli: (Int) -> Unit) {
     val scegli by rememberUpdatedState(onScegli)
     val n = voci.size
     Column(
@@ -178,16 +175,16 @@ private fun BarraVoci(voci: List<String>, scelta: Int, grande: Boolean, onScegli
             voci.forEachIndexed { k, voce ->
                 Text(
                     voce, Modifier.weight(1f), color = if (k == scelta) Colori.Testo else Colori.Spento,
-                    fontSize = if (grande) 11.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                     overflow = TextOverflow.Clip, textAlign = TextAlign.Center,
                 )
             }
         }
-        Canvas(Modifier.fillMaxWidth().height(if (grande) 16.dp else 10.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(10.dp)) {
             val cy = size.height / 2
             val passo = size.width / n
             fun x(k: Int) = passo * (k + 0.5f)
-            val spessore = (if (grande) 3 else 2).dp.toPx()
+            val spessore = 2.dp.toPx()
             drawLine(Colori.Linea, Offset(x(0), cy), Offset(x(n - 1), cy), spessore, StrokeCap.Round)
             for (k in 0 until n) drawLine(Colori.Linea, Offset(x(k), cy - spessore * 1.6f), Offset(x(k), cy + spessore * 1.6f), spessore * 0.6f)
             if (scelta >= 0) {
@@ -200,7 +197,7 @@ private fun BarraVoci(voci: List<String>, scelta: Int, grande: Boolean, onScegli
 
 /** Nome dell'effetto sopra il suo trackpad: pieno = suona, bordato = le sue regolazioni sono nella riga, tocco = sue regolazioni nella riga in basso. */
 @Composable
-private fun NomeFx(suona: Boolean, i: Int, scelto: Boolean, alto: androidx.compose.ui.unit.Dp, grande: Boolean, onTocco: () -> Unit) {
+private fun NomeFx(suona: Boolean, i: Int, scelto: Boolean, alto: androidx.compose.ui.unit.Dp, onTocco: () -> Unit) {
     Tasto(
         Modifier.fillMaxWidth().height(alto),
         acceso = suona,
@@ -208,16 +205,16 @@ private fun NomeFx(suona: Boolean, i: Int, scelto: Boolean, alto: androidx.compo
         onTocco = onTocco,
     ) {
         Etichetta(
-            if (grande) EFFETTI[i].nome else EFFETTI[i].corto,
+            EFFETTI[i].corto,
             if (suona) Colori.Sfondo else if (scelto) Colori.Testo else Colori.Spento,
-            if (grande) 11.sp else 7.sp,
+            7.sp,
         )
     }
 }
 
-/** Trackpad dell'effetto (senza scritte): regola soltanto i suoi 2 knob, X = knob 1, Y = knob 2. */
+/** Trackpad dell'effetto (senza scritte; bordo chiaro = suona su A o B): regola soltanto i suoi 2 knob, X = knob 1, Y = knob 2. */
 @Composable
-private fun TrackpadFx(app: StatoApp, t: Int, c: Controllore, modifier: Modifier, grande: Boolean) {
+internal fun TrackpadFx(app: StatoApp, t: Int, c: Controllore, modifier: Modifier, grande: Boolean) {
     val fx = app.deck[0].fx
     val suona = app.deck.any { it.fx.accesi[t] }
     val x = fx.knob1[t]
@@ -228,7 +225,7 @@ private fun TrackpadFx(app: StatoApp, t: Int, c: Controllore, modifier: Modifier
         modifier
             .clip(forma)
             .background(Color(0xFF0E1118))
-            .border(1.dp, if (fx.toccati[t]) Colori.Neutro else Colori.Linea, forma)
+            .border(1.dp, if (fx.toccati[t] || suona) Colori.Neutro else Colori.Linea, forma)
             .pointerInput(t) {
                 awaitEachGesture {
                     val primo = awaitFirstDown(requireUnconsumed = false)

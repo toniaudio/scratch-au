@@ -47,11 +47,14 @@ import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.StatoDeck
 import kotlin.math.sqrt
 
-/** In alto: per deck libreria (all'estremità), lettera, titolo, BPM, tempo che manca. Al centro DVS = opzioni. */
+/**
+ * In alto: per deck libreria (all'estremità), lettera, titolo, BPM, tempo che manca. Al centro DVS: sul tablet apre le
+ * opzioni, sul telefono la finestrella REC · OPZIONI (mentre registra al suo posto c'è il tempo in rosso).
+ */
 @Composable
 fun BarraAlta(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
     val telefono = LocalMisure.current.telefono
-    val altezza = if (telefono) 44.dp else 38.dp
+    val altezza = 38.dp
     // gli angoli arrotondati dello schermo non devono mangiare i tasti della libreria alle estremità
     val (angoloS, angoloD) = marginiAngoli(altezza)
     val base = if (telefono) 6.dp else 10.dp
@@ -62,14 +65,16 @@ fun BarraAlta(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         InfoDeck(app, app.deck[0], c, Modifier.weight(1f))
+        val registra = telefono && app.mixer.rec
         Box(
             Modifier
                 .background(Colori.Pannello2, RoundedCornerShape(7.dp))
-                .border(1.dp, Colori.Linea, RoundedCornerShape(7.dp))
-                .pointerInput(Unit) { detectTapGestures { c.apriOpzioni() } }
+                .border(1.dp, if (registra) Colori.Rec else Colori.Linea, RoundedCornerShape(7.dp))
+                .pointerInput(telefono) { detectTapGestures { if (telefono) app.menuDvs = !app.menuDvs else c.apriOpzioni() } }
                 .padding(horizontal = 14.dp, vertical = 3.dp),
         ) {
-            Text("DVS", color = Colori.Testo, fontSize = if (telefono) 17.sp else 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+            if (registra) Numero("● " + tempoRec(app.mixer.recSecondi), Colori.Rec, 15.sp)
+            else Text("DVS", color = Colori.Testo, fontSize = if (telefono) 17.sp else 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
         }
         if (app.opzioni.unDeck) InfoCampionatore(app, Modifier.weight(1f)) else InfoDeck(app, app.deck[1], c, Modifier.weight(1f))
     }
@@ -123,7 +128,7 @@ private fun InfoDeck(app: StatoApp, deck: StatoDeck, c: Controllore, modifier: M
             Assegnabile(app, c, AzioneMidi.LIB_APRI, deck.indice) {
                 Box(
                     Modifier
-                        .size(width = if (telefono) 42.dp else 30.dp, height = if (telefono) 32.dp else 26.dp)
+                        .size(width = if (telefono) 42.dp else 30.dp, height = if (telefono) 30.dp else 26.dp)
                         .background(if (app.libreriaAperta) Colori.Neutro else Colori.Pannello2, RoundedCornerShape(7.dp))
                         .pointerInput(Unit) { detectTapGestures { c.apriLibreria() } },
                     contentAlignment = Alignment.Center,

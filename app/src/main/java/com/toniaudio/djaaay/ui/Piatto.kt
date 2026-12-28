@@ -59,7 +59,7 @@ fun Piatto(
                         var angolo = atan2(giu.position.y - cy, giu.position.x - cx)
                         var giri = 0.0
                         inizio()
-                        // anche se il disco sparisce mentre è toccato (cambio di vista): il deck non resta fermo in mano
+                        // anche se il disco sparisce mentre è toccato (One Deck, chiusura): il deck non resta fermo in mano
                         try {
                             do {
                                 val e = awaitPointerEvent()

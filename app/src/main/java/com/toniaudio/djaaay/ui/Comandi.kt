@@ -403,6 +403,7 @@ fun Tasto(
     onPremi: (() -> Unit)? = null,
     onRilascia: (() -> Unit)? = null,
     onTieni: (() -> Unit)? = null,
+    riquadro: Boolean = true,  // false = solo la scritta (KEY, SLIP, Q, effetti)
     contenuto: @Composable () -> Unit,
 ) {
     val forma = RoundedCornerShape(7.dp)
@@ -413,8 +414,11 @@ fun Tasto(
     val conTieni = onTieni != null
     Box(
         modifier
-            .background(if (acceso) coloreAcceso else Colori.Pannello2, forma)
-            .border(1.dp, bordo ?: if (acceso) coloreAcceso else Colori.Linea, forma)
+            .then(
+                if (!riquadro) Modifier
+                else Modifier.background(if (acceso) coloreAcceso else Colori.Pannello2, forma)
+                    .border(1.dp, bordo ?: if (acceso) coloreAcceso else Colori.Linea, forma),
+            )
             .pointerInput(conTieni) {
                 detectTapGestures(
                     onPress = {

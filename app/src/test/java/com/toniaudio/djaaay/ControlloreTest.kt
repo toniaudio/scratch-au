@@ -1075,11 +1075,10 @@ class ControlloreTest {
         assertTrue(stato.libreriaAperta)
         assertEquals(0, stato.campionatore.scegliPer)
         c.chiudiSceltaCampione()
-        // One Deck: sul canale B, e la vista SAMPLER non c'è più
+        // One Deck: sul canale B, e la scheda SAMPLER non c'è più
         c.unDeck(true)
         assertEquals(1f, ponte.mixer[ParMixer.CAMPIONATORE_SU_B to 0])
         assertEquals(CmdCampione.FERMA, ponte.campioni.last().first)
-        assertEquals(0, stato.vista)
         assertEquals(0, stato.mixer.tab)
         c.unDeck(false)
         assertEquals(0f, ponte.mixer[ParMixer.CAMPIONATORE_SU_B to 0])

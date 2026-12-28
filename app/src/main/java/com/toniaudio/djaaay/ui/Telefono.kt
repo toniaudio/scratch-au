@@ -21,322 +21,326 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.toniaudio.djaaay.AZIONI_HOT_CUE
+import com.toniaudio.djaaay.AZIONI_CAMPIONE
+import com.toniaudio.djaaay.AZIONI_PAD_FX
 import com.toniaudio.djaaay.AzioneMidi
 import com.toniaudio.djaaay.Controllore
-import com.toniaudio.djaaay.LUNGHEZZE_LOOP
+import com.toniaudio.djaaay.EFFETTI
 import com.toniaudio.djaaay.ParMixer
 import com.toniaudio.djaaay.StatoApp
-import com.toniaudio.djaaay.etichettaLoop
+import com.toniaudio.djaaay.hzFiltroFx
+import com.toniaudio.djaaay.testoFiltroFx
+import com.toniaudio.djaaay.testoFx
+
+private val kTrackpad = 80.dp      // altezza della fila in basso
+private val kCentro = 272.dp       // crossfader e comandi comuni, tra i trackpad
+private val kOnde = 158.dp         // le due onde
+private const val kZoomInPiedi = 3f  // l'onda in piedi è un terzo di quella sdraiata: stesso ingrandimento, un terzo dei secondi
+private const val kRoll = 3        // SLIP ROLL in EFFETTI
 
 /**
- * Telefono (schermo basso): sotto le waveform una vista alla volta, con comandi grandi.
- * DECK = dischi, trasporto, pad, e al centro filtri, volumi e crossfader (quello che si usa di continuo);
- * MIXER = tutto il mixer; PAD = hot cue e loop grandi; FX = le due unità effetti con trackpad;
- * SAMPLER = il campionatore (non in One Deck, dove sta al posto del deck B).
+ * Telefono (schermo basso): tutto in una pagina, senza viste. Al centro le due onde in piedi, da scratchare; accanto a
+ * ognuna il suo mixer, all'esterno il suo deck (tasti, pitch, 4 pad del campionatore e gli effetti di quel deck). In
+ * basso i 4 trackpad degli effetti e, in mezzo, LIM, filtro degli effetti, curva e crossfader.
+ * Mixer esterno: niente mixer, solo i meter. One Deck: a destra il campionatore, una sola onda.
  */
 @Composable
 fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
     val esterno = app.mixerEsternoAttivo
-    // mixer esterno: la vista MIXER non c'è; One Deck: neanche SAMPLER (il campionatore è già nella vista DECK)
-    val vista = if ((esterno && app.vista == 1) || (app.opzioni.unDeck && app.vista == 4)) 0 else app.vista
-    if (vista == 0) {
-        Row(modifier) {
-            PannelloDeck(app, 0, c, Modifier.weight(1f))
-            if (esterno) CentroEsterno(app, Modifier.width(212.dp).fillMaxHeight())
-            else CentroDeck(app, c, Modifier.width(if (app.opzioni.unDeck) 236.dp else 256.dp).fillMaxHeight())
-            if (app.opzioni.unDeck) PannelloCampionatore(app, c, Modifier.weight(1f)) else PannelloDeck(app, 1, c, Modifier.weight(1f))
-        }
-        return
-    }
-    Column(
-        modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        SelettoreViste(app)
-        when (vista) {
-            1 -> MixerTelefono(app, c, Modifier.weight(1f).fillMaxWidth())
-            2 -> PadTelefono(app, c, Modifier.weight(1f).fillMaxWidth())
-            3 -> PannelloFx(app, c, Modifier.weight(1f).fillMaxWidth(), grande = true)
-            else -> PannelloCampionatore(app, c, Modifier.weight(1f).fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-private fun SelettoreViste(app: StatoApp) {
-    val viste = listOf(0, 1, 2, 3, 4).filter { !(it == 1 && app.mixerEsternoAttivo) && !(it == 4 && app.opzioni.unDeck) }
-    val nomi = viste.map { listOf("DECK", "MIXER", "PAD", "FX", "SAMPLER")[it] }
-    Schede(
-        nomi, viste.indexOf(app.vista).coerceAtLeast(0), { app.vista = viste[it] },
-        Modifier.width((48 * viste.size).dp), if (4 in viste) 9.5.sp else 11.5.sp, altezza = 32.dp,
-    )
-}
-
-/** Vista DECK col mixer esterno: al centro solo le viste e il livello che esce da ogni deck. */
-@Composable
-private fun CentroEsterno(app: StatoApp, modifier: Modifier) {
-    Column(
-        modifier
-            .background(Colori.Pannello)
-            .border(1.dp, Colori.Linea)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        SelettoreViste(app)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            for (canale in 0..1) {
-                Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Meter({ app.deck[canale].livello }, Modifier.width(8.dp).weight(1f))
-                    Etichetta(app.deck[canale].lettera, Colori.Spento, 11.sp)
+    val centro = if (esterno) 140.dp else kCentro
+    Box(modifier) {
+        Column(Modifier.fillMaxSize().padding(bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.weight(1f)) {
+                DeckTelefono(app, 0, c, Modifier.weight(1f))
+                if (esterno) MeterDeck(app, 0) else MixerTelefono(app, 0, c)
+                Onde(app, c, Modifier.width(kOnde).fillMaxHeight().padding(bottom = 14.dp))  // sotto comincia il filtro degli effetti
+                if (esterno) MeterDeck(app, 1) else MixerTelefono(app, 1, c)
+                if (app.opzioni.unDeck) {
+                    Column(Modifier.weight(1f)) {
+                        PannelloCampionatore(app, c, Modifier.weight(1f))
+                        RigaEffetti(app, 1, c)
+                    }
+                } else {
+                    DeckTelefono(app, 1, c, Modifier.weight(1f))
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(kTrackpad).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (t in EFFETTI.indices) {
+                    if (t == 2) Spacer(Modifier.width(centro))
+                    TrackpadTelefono(app, t, c, Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }
-        Etichetta("MIXER ESTERNO", Colori.Spento, 9.sp)
+        ComandiComuni(app, c, Modifier.align(Alignment.BottomCenter).width(centro).height(kTrackpad + 18.dp).padding(bottom = 5.dp))
+        // MODIFICA del campionatore: il menu o l'EDIT del pad sopra la pagina (in One Deck stanno nel suo pannello)
+        val menu = app.campionatore.menu != null
+        if (!app.opzioni.unDeck && (menu || app.campionatore.edit != null)) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).pointerInput(Unit) { detectTapGestures { } },
+                contentAlignment = Alignment.Center,
+            ) { FinestraPad(app, c, if (menu) Modifier.width(460.dp).height(230.dp) else Modifier.width(680.dp).fillMaxHeight().padding(vertical = 10.dp)) }
+        }
     }
 }
 
-/** Vista DECK: al centro filtri, volumi con meter e crossfader. */
+/** I comandi di un deck; il pitch verso il centro. */
 @Composable
-private fun CentroDeck(app: StatoApp, c: Controllore, modifier: Modifier) {
-    val m = app.mixer
-    Column(
-        modifier
-            .background(Colori.Pannello)
-            .border(1.dp, Colori.Linea)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        SelettoreViste(app)
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            for (canale in 0..1) {
-                Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Assegnabile(app, c, AzioneMidi.FILTRO, canale) {
-                        Manopola(m.canale[canale].filtro, { c.mixer(ParMixer.FILTRO, canale, it) }, tipo = TipoManopola.Filtro, diametro = 44.dp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Etichetta("FILTRO", Colori.Spento, 9.5.sp)
-                        TastoCuffia(app, c, canale, Modifier.width(34.dp).height(24.dp), 13.dp)
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    VolumeConMeter(app, c, canale, Modifier.weight(1f))
+private fun DeckTelefono(app: StatoApp, d: Int, c: Controllore, modifier: Modifier) {
+    val deck = app.deck[d]
+    Column(modifier.fillMaxHeight().padding(horizontal = 6.dp)) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (d == 1) PitchTelefono(app, d, c)
+            Column(Modifier.weight(1f).padding(top = 2.dp)) {
+                Row(Modifier.fillMaxWidth().height(24.dp)) {
+                    val cella = Modifier.weight(1f).fillMaxHeight()
+                    Assegnabile(app, c, AzioneMidi.KEY, d, cella) { TastoKey(deck.keylock, Modifier.fillMaxSize()) { c.keylock(d) } }
+                    Assegnabile(app, c, AzioneMidi.SLIP, d, cella) { TastoScritta("SLIP", deck.slip, Modifier.fillMaxSize(), onTocco = { c.slip(d) }) }
+                    Assegnabile(app, c, AzioneMidi.QUANTIZE, d, cella) { TastoScritta("Q", deck.quantize, Modifier.fillMaxSize(), onTocco = { c.quantize(d) }) }
+                    Assegnabile(app, c, AzioneMidi.DVS, d, cella) { TastoScritta("DVS", deck.dvs, Modifier.fillMaxSize(), onTocco = { c.dvs(d) }) }
                 }
-            }
-        }
-        RigaCrossfader(app, c, 40)
-    }
-}
-
-/** Fader del volume del canale con il suo meter accanto (verso il centro). */
-@Composable
-private fun VolumeConMeter(app: StatoApp, c: Controllore, canale: Int, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        val meter = @Composable { Meter({ app.deck[canale].livello }, Modifier.width(6.dp).fillMaxHeight()) }
-        if (canale == 1) meter()
-        Assegnabile(app, c, AzioneMidi.VOLUME, canale, Modifier.fillMaxHeight()) {
-            FaderVerticale(
-                app.mixer.canale[canale].volume, { c.mixer(ParMixer.VOLUME, canale, it) }, Modifier.fillMaxHeight(),
-                larghezza = 44.dp, cappuccio = 34.dp,
-            )
-        }
-        if (canale == 0) meter()
-    }
-}
-
-@Composable
-private fun RigaCrossfader(app: StatoApp, c: Controllore, altezza: Int) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Etichetta("A", Colori.Spento, 11.sp)
-        Spacer(Modifier.width(6.dp))
-        Assegnabile(app, c, AzioneMidi.CROSSFADER, 0, Modifier.weight(1f)) {
-            Crossfader(app.mixer.crossfader, { c.crossfader(it) }, Modifier.fillMaxWidth().height(altezza.dp))
-        }
-        Spacer(Modifier.width(6.dp))
-        Etichetta("B", Colori.Spento, 11.sp)
-    }
-}
-
-/** Vista MIXER: canali A e B ai lati (gain, EQ, filtro), al centro volumi, master, REC, crossfader e curva. */
-@Composable
-private fun MixerTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
-    val m = app.mixer
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        CanaleTelefono(app, c, 0, Modifier.weight(1f))
-        Column(Modifier.width(240.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                VolumeConMeter(app, c, 0, Modifier.fillMaxHeight())
-                Column(Modifier.width(76.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Etichetta("MASTER", Colori.Spento, 10.sp)
-                    Assegnabile(app, c, AzioneMidi.MASTER, 0) {
-                        Manopola(m.master, { c.master(it) }, diametro = 36.dp, predefinito = 0.8f)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.weight(1.1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TastoCue(app, d, c, Modifier.weight(1f).fillMaxHeight())
+                        TastoPlay(app, d, c, Modifier.weight(1f).fillMaxHeight())
+                        TastoSync(app, d, c, Modifier.weight(1f).fillMaxHeight())
+                        // col mixer esterno il pre-ascolto si fa lì
+                        if (!app.mixerEsternoAttivo) TastoCuffia(app, c, d, Modifier.weight(1f).fillMaxHeight(), 20.dp)
                     }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Meter({ m.livelloL }, Modifier.width(6.dp).fillMaxHeight())
-                        Meter({ m.livelloR }, Modifier.width(6.dp).fillMaxHeight())
-                    }
-                    Etichetta("LIM", if (m.limita) Colori.RossoMeter else Colori.Scuro, 8.sp)
-                    // cuffie: CUE/MASTER e volume
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Assegnabile(app, c, AzioneMidi.MIX_CUFFIE, 0) {
-                                Manopola(m.mixCuffie, { c.mixCuffie(it) }, diametro = 26.dp, predefinito = 0f)
-                            }
-                            Etichetta("CUE/MST", Colori.Spento, 7.5.sp)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Assegnabile(app, c, AzioneMidi.VOLUME_CUFFIE, 0) {
-                                Manopola(m.volumeCuffie, { c.volumeCuffie(it) }, diametro = 26.dp, predefinito = 0.8f)
-                            }
-                            IconaCuffia(Colori.Spento, 10.dp)
-                        }
-                    }
-                    Tasto(Modifier.width(72.dp).height(30.dp), bordo = if (m.rec) Colori.Rec else null, onTocco = { c.rec() }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Etichetta(if (m.rec) tempoRec(m.recSecondi) else "REC", if (m.rec) Colori.Rec else Colori.Spento, 11.sp)
-                            Spacer(Modifier.width(4.dp))
-                            Canvas(Modifier.size(7.dp)) { drawCircle(if (m.rec) Colori.Rec else Colori.Spento) }
-                        }
-                    }
-                }
-                VolumeConMeter(app, c, 1, Modifier.fillMaxHeight())
-            }
-            RigaCrossfader(app, c, 38)
-            Assegnabile(app, c, AzioneMidi.CURVA, 0) {
-                Box(Modifier.pointerInput(Unit) { detectTapGestures { c.curvaSuccessiva() } }.padding(horizontal = 10.dp, vertical = 2.dp)) {
-                    SimboloCurva(m.curva)
-                }
-            }
-        }
-        CanaleTelefono(app, c, 1, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun CanaleTelefono(app: StatoApp, c: Controllore, canale: Int, modifier: Modifier) {
-    val s = app.mixer.canale[canale]
-    val forma = RoundedCornerShape(14.dp)
-    Column(
-        modifier.background(Colori.Pannello, forma).border(1.dp, Colori.Linea, forma).padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Etichetta(
-                if (canale == 1 && app.opzioni.unDeck) "CAMPIONATORE" else "CANALE ${if (canale == 0) "A" else "B"}",
-                Colori.Spento, 11.sp, Modifier.weight(1f),
-            )
-            TastoCuffia(app, c, canale, Modifier.width(42.dp).height(28.dp), 15.dp)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-            ManopolaEtichettata(app, c, AzioneMidi.GAIN, canale, "GAIN", s.gain, 34) { c.mixer(ParMixer.GAIN, canale, it) }
-            ManopolaEtichettata(app, c, AzioneMidi.ALTI, canale, "HI", s.alti, 44) { c.mixer(ParMixer.ALTI, canale, it) }
-            ManopolaEtichettata(app, c, AzioneMidi.MEDI, canale, "MID", s.medi, 44) { c.mixer(ParMixer.MEDI, canale, it) }
-            ManopolaEtichettata(app, c, AzioneMidi.BASSI, canale, "LOW", s.bassi, 44) { c.mixer(ParMixer.BASSI, canale, it) }
-        }
-        Assegnabile(app, c, AzioneMidi.FILTRO, canale) {
-            Manopola(s.filtro, { c.mixer(ParMixer.FILTRO, canale, it) }, tipo = TipoManopola.Filtro, diametro = 58.dp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Etichetta("LP", Colori.Scuro, 10.sp)
-            Etichetta("FILTRO", Colori.Spento, 10.sp)
-            Etichetta("HP", Colori.Scuro, 10.sp)
-        }
-    }
-}
-
-@Composable
-private fun ManopolaEtichettata(
-    app: StatoApp, c: Controllore, azione: AzioneMidi, canale: Int, nome: String, valore: Float, diametro: Int, onCambia: (Float) -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Assegnabile(app, c, azione, canale) { Manopola(valore, onCambia, diametro = diametro.dp) }
-        Etichetta(nome, Colori.Spento, 10.sp)
-    }
-}
-
-/** Vista PAD: per ogni deck 4 hot cue e il loop, grandi. Hot cue: tocco = fissa/salta, tenuto = cancella. */
-@Composable
-private fun PadTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        for (d in 0..1) {
-            if (d == 1) Box(Modifier.width(1.dp).fillMaxHeight().background(Colori.Linea))
-            val deck = app.deck[d]
-            if (d == 1 && app.opzioni.unDeck) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Etichetta("CAMPIONATORE", Colori.Spento, 11.sp)
-                    GrigliaCampionatore(app, c, Modifier.weight(1f).fillMaxWidth(), grande = true)
-                }
-                continue
-            }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Etichetta("DECK ${deck.lettera} · HOT CUE", Colori.Spento, 11.sp)
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (i in deck.hotCue.indices) {
-                        val punto = deck.hotCue[i]
-                        Assegnabile(app, c, AZIONI_HOT_CUE[i], d, Modifier.weight(1f).fillMaxHeight()) {
-                            Tasto(
-                                Modifier.fillMaxSize(),
-                                bordo = if (punto != null) Colori.HotCue[i] else null,
-                                onPremi = { c.hotCueGiu(d, i, salta = false) },
-                                onRilascia = { c.hotCueSu(d, i) },
-                                onTocco = { c.hotCueTocco(d, i) },
-                                onTieni = { c.hotCueTieni(d, i) },
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    if (punto != null) Canvas(Modifier.size(9.dp)) { drawCircle(Colori.HotCue[i]) }
-                                    Text("${i + 1}", color = if (punto != null) Colori.Testo else Colori.Spento, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(
-                                        punto?.let { durataDecimi(it) } ?: "vuoto",
-                                        color = Colori.Spento, fontSize = 10.5.sp, fontFamily = if (punto != null) FontFamily.Monospace else null,
-                                    )
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) { TastiHotCue(app, d, c) }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) { TastiLoop(app, d, c) }
+                    // i primi 4 pad del campionatore a sinistra, gli altri a destra
+                    if (!app.opzioni.unDeck) for (riga in 0..1) {
+                        Row(Modifier.weight(0.8f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (colonna in 0..1) {
+                                val i = d * 4 + riga * 2 + colonna
+                                Assegnabile(app, c, AZIONI_CAMPIONE[i], 0, Modifier.weight(1f).fillMaxHeight()) {
+                                    PadCampione(app, c, i, Modifier.fillMaxSize(), grande = true, righe = 1)
                                 }
                             }
                         }
                     }
                 }
-                Etichetta("LOOP", Colori.Spento, 11.sp)
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Assegnabile(app, c, AzioneMidi.LOOP_MEZZO, d, Modifier.weight(1f).fillMaxHeight()) {
-                        Tasto(Modifier.fillMaxSize(), onTocco = { c.loopLunghezza(d, -1) }) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Freccia(sinistra = true, lato = 18.dp)
-                                Text("½", color = Colori.Spento, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                    Assegnabile(app, c, AzioneMidi.LOOP, d, Modifier.weight(2f).fillMaxHeight()) {
-                        Tasto(Modifier.fillMaxSize(), bordo = if (deck.loopAttivo) Colori.Verde else null, onTocco = { c.loopTocco(d) }) {
-                            Text(
-                                etichettaLoop(LUNGHEZZE_LOOP[deck.loopIndice]),
-                                color = if (deck.loopAttivo) Colori.Verde else Colori.Testo,
-                                fontSize = 26.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
-                    }
-                    Assegnabile(app, c, AzioneMidi.LOOP_DOPPIO, d, Modifier.weight(1f).fillMaxHeight()) {
-                        Tasto(Modifier.fillMaxSize(), onTocco = { c.loopLunghezza(d, +1) }) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Freccia(sinistra = false, lato = 18.dp)
-                                Text("×2", color = Colori.Spento, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
+            }
+            if (d == 0) PitchTelefono(app, d, c)
+        }
+        RigaEffetti(app, d, c)
+    }
+}
+
+/** BEAT · TAPE · VERB · ROLL: accendono l'effetto su questo deck (tocco = acceso/spento, tenuto = finché premuto). */
+@Composable
+private fun RigaEffetti(app: StatoApp, d: Int, c: Controllore) {
+    Row(Modifier.fillMaxWidth().height(26.dp)) {
+        for (t in EFFETTI.indices) {
+            Assegnabile(app, c, AZIONI_PAD_FX[t], d, Modifier.weight(1f).fillMaxHeight()) {
+                TastoScritta(
+                    EFFETTI[t].corto, app.deck[d].fx.accesi[t], Modifier.fillMaxSize(),
+                    onPremi = { c.fxTasto(d, t, true) }, onRilascia = { c.fxTasto(d, t, false) },
+                )
             }
         }
     }
 }
 
-private fun durataDecimi(secondi: Double): String {
-    val s = secondi.coerceAtLeast(0.0)
-    return "%d:%04.1f".format((s / 60).toInt(), s % 60)
+/** Fader del pitch, valore in %, e sotto STOP (deck A) o EDIT (deck B) del campionatore. */
+@Composable
+private fun PitchTelefono(app: StatoApp, d: Int, c: Controllore) {
+    val deck = app.deck[d]
+    val escursione = app.opzioni.escursione / 100f
+    Column(
+        Modifier.width(42.dp).fillMaxHeight().padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        // in alto = più veloce
+        Assegnabile(app, c, AzioneMidi.PITCH, d, Modifier.weight(1f)) {
+            FaderVerticale(
+                valore = 0.5f + deck.pitch / (2 * escursione), onCambia = { c.impostaPitch(d, (it - 0.5f) * 2 * escursione) },
+                centrale = true, larghezza = 42.dp, cappuccio = 34.dp, modifier = Modifier.fillMaxHeight(),
+            )
+        }
+        Numero("%+.1f%%".format(deck.pitch * 100), dimensione = 10.5.sp)
+        if (!app.opzioni.unDeck) {
+            val modifica = app.campionatore.modifica
+            Tasto(
+                Modifier.fillMaxWidth().height(34.dp), acceso = d == 1 && modifica,
+                onTocco = { if (d == 0) c.fermaCampionatore() else c.modificaCampionatore() },
+            ) { Etichetta(if (d == 0) "STOP" else "EDIT", if (d == 1 && modifica) Colori.Sfondo else Colori.Spento, 10.sp) }
+        }
+    }
 }
 
+/** Il canale del mixer accanto alla sua onda: GAIN e EQ all'esterno, FILTRO e volume col meter verso l'onda. */
+@Composable
+private fun MixerTelefono(app: StatoApp, canale: Int, c: Controllore) {
+    val s = app.mixer.canale[canale]
+    Row(
+        Modifier.width(108.dp).fillMaxHeight().background(Colori.Pannello).border(1.dp, Colori.Linea).padding(vertical = 5.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        val eq = @Composable {
+            Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
+                ManopolaEtichettata(app, c, AzioneMidi.GAIN, canale, "GAIN", s.gain) { c.mixer(ParMixer.GAIN, canale, it) }
+                ManopolaEtichettata(app, c, AzioneMidi.ALTI, canale, "HI", s.alti) { c.mixer(ParMixer.ALTI, canale, it) }
+                ManopolaEtichettata(app, c, AzioneMidi.MEDI, canale, "MID", s.medi) { c.mixer(ParMixer.MEDI, canale, it) }
+                ManopolaEtichettata(app, c, AzioneMidi.BASSI, canale, "LOW", s.bassi) { c.mixer(ParMixer.BASSI, canale, it) }
+            }
+        }
+        if (canale == 0) eq()
+        Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            ManopolaEtichettata(app, c, AzioneMidi.FILTRO, canale, "FILTRO", s.filtro, TipoManopola.Filtro) { c.mixer(ParMixer.FILTRO, canale, it) }
+            Spacer(Modifier.height(5.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val meter = @Composable { Meter({ app.deck[canale].livello }, Modifier.width(6.dp).fillMaxHeight()) }
+                if (canale == 1) meter()
+                Assegnabile(app, c, AzioneMidi.VOLUME, canale, Modifier.fillMaxHeight()) {
+                    FaderVerticale(
+                        s.volume, { c.mixer(ParMixer.VOLUME, canale, it) }, Modifier.fillMaxHeight(), larghezza = 36.dp, cappuccio = 30.dp,
+                    )
+                }
+                if (canale == 0) meter()
+            }
+        }
+        if (canale == 1) eq()
+    }
+}
+
+@Composable
+private fun ManopolaEtichettata(
+    app: StatoApp, c: Controllore, azione: AzioneMidi, canale: Int, nome: String, valore: Float,
+    tipo: TipoManopola = TipoManopola.Normale, onCambia: (Float) -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Assegnabile(app, c, azione, canale) { Manopola(valore, onCambia, tipo = tipo, diametro = 40.dp) }
+        Etichetta(nome, Colori.Spento, 9.sp)
+    }
+}
+
+/** Mixer esterno: al posto del canale solo il livello che esce dal deck. */
+@Composable
+private fun MeterDeck(app: StatoApp, d: Int) {
+    Meter({ app.deck[d].livello }, Modifier.width(20.dp).fillMaxHeight().padding(horizontal = 6.dp, vertical = 6.dp))
+}
+
+/** Le due onde in piedi e la puntina; One Deck: solo quella del deck A. */
+@Composable
+private fun Onde(app: StatoApp, c: Controllore, modifier: Modifier) {
+    val deck = if (app.opzioni.unDeck) app.deck.take(1) else app.deck
+    Box(modifier) {
+        Row(Modifier.fillMaxSize()) {
+            for (s in deck) {
+                val d = s.indice
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    OndaVerticale(
+                        s, app.zoomSecondi / kZoomInPiedi, app.opzioni.sensibilita,
+                        onZoom = { app.zoomSecondi = (it * kZoomInPiedi).coerceIn(1.5f, 60f) },
+                        onVai = { c.vai(d, it) },
+                        onToccoInizio = { c.toccoInizio(d) }, onToccoSposta = { c.toccoSposta(d, it) }, onToccoFine = { c.toccoFine(d) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier.align(if (d == 0) Alignment.TopStart else Alignment.TopEnd).padding(horizontal = kPanoramica + 3.dp, vertical = 3.dp)
+                            .size(16.dp).background(Colori.deck(d), RoundedCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(s.lettera, color = Colori.Sfondo, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val y = size.height / 2
+            val da = kPanoramica.toPx()
+            val a = if (deck.size > 1) size.width - da else size.width
+            drawLine(Color.White.copy(alpha = 0.35f), Offset(da, y), Offset(a, y), 6.dp.toPx())
+            drawLine(Color.White, Offset(da, y), Offset(a, y), 2.dp.toPx())
+        }
+    }
+}
+
+/** In basso al centro: LIM, filtro degli effetti, curva; sotto il crossfader. Col mixer esterno solo il filtro degli effetti. */
+@Composable
+private fun ComandiComuni(app: StatoApp, c: Controllore, modifier: Modifier) {
+    val m = app.mixer
+    val esterno = app.mixerEsternoAttivo
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Etichetta("FILTRO FX  ${testoFiltroFx(app.filtroFx)}", if (hzFiltroFx(app.filtroFx) == 0f) Colori.Spento else Colori.Testo, 9.sp)
+        Row(
+            Modifier.width(kOnde).weight(1f), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (esterno) Arrangement.Center else Arrangement.SpaceBetween,
+        ) {
+            if (!esterno) Lim(m.limita)
+            Assegnabile(app, c, AzioneMidi.FX_FILTRO, 0) {
+                Manopola(app.filtroFx, { c.filtroFx(it) }, tipo = TipoManopola.Filtro, diametro = if (esterno) 54.dp else 34.dp)
+            }
+            if (!esterno) Assegnabile(app, c, AzioneMidi.CURVA, 0) {
+                Box(
+                    Modifier.size(width = 44.dp, height = 34.dp).pointerInput(Unit) { detectTapGestures { c.curvaSuccessiva() } },
+                    contentAlignment = Alignment.Center,
+                ) { SimboloCurva(m.curva, Modifier) }
+            }
+        }
+        if (!esterno) Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+            Etichetta("A", Colori.Spento, 11.sp)
+            Assegnabile(app, c, AzioneMidi.CROSSFADER, 0, Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                Crossfader(m.crossfader, { c.crossfader(it) }, Modifier.fillMaxWidth().fillMaxHeight())
+            }
+            Etichetta("B", Colori.Spento, 11.sp)
+        }
+    }
+}
+
+/** Spia del limitatore del master: rossa quando sta abbassando il volume. */
+@Composable
+private fun Lim(acceso: Boolean) {
+    val forma = RoundedCornerShape(6.dp)
+    Box(
+        Modifier.size(width = 44.dp, height = 22.dp)
+            .background(if (acceso) Colori.Rec else Color.Transparent, forma)
+            .border(1.dp, if (acceso) Colori.Rec else Colori.Linea, forma),
+        contentAlignment = Alignment.Center,
+    ) { Etichetta("LIM", if (acceso) Color.White else Colori.Scuro, 12.sp) }
+}
+
+/**
+ * Trackpad di un effetto col nome in piccolo nell'angolo (mentre il dito regola, al suo posto i valori); nello SLIP ROLL
+ * ◀ e ▶ cambiano la lunghezza.
+ */
+@Composable
+private fun TrackpadTelefono(app: StatoApp, t: Int, c: Controllore, modifier: Modifier) {
+    val fx = app.deck[0].fx  // i knob sono uguali sui due deck
+    val descr = EFFETTI[t]
+    Box(modifier) {
+        TrackpadFx(app, t, c, Modifier.fillMaxSize(), grande = true)
+        Text(
+            if (fx.toccati[t]) "${testoFx(t, 0, fx.knob1[t])} · ${testoFx(t, 1, fx.knob2[t])}" else descr.nome,
+            Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 3.dp),
+            color = Colori.Spento.copy(alpha = 0.7f), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+        if (t == kRoll) Assegnabile(app, c, AzioneMidi.FX_TEMPO, 0, Modifier.align(Alignment.BottomStart)) {
+            val voce = descr.indici.indexOf(fx.scelta[t])
+            val passo = { verso: Int -> c.fxTipo(0, t); c.fxScelta(0, voce + verso) }
+            Row(verticalAlignment = Alignment.Bottom) {
+                PassoRoll("◀") { passo(-1) }
+                Text(
+                    descr.voci[voce], Modifier.padding(bottom = 3.dp),
+                    color = Colori.Spento, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                )
+                PassoRoll("▶") { passo(+1) }
+            }
+        }
+    }
+}
+
+/** Freccia piccola con una zona da toccare più grande (28 × 32 dp). */
+@Composable
+private fun PassoRoll(simbolo: String, onTocco: () -> Unit) {
+    Tasto(Modifier.size(width = 28.dp, height = 32.dp), riquadro = false, onTocco = onTocco) {
+        Box(Modifier.fillMaxSize().padding(bottom = 3.dp), contentAlignment = Alignment.BottomCenter) {
+            Text(simbolo, color = Colori.Spento, fontSize = 9.sp)
+        }
+    }
+}

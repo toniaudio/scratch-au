@@ -197,7 +197,10 @@ private fun SchedaAudio(app: StatoApp, c: Controllore) {
                 else "Esterno: ogni deck esce da uscite sue (scheda USB con 4 uscite); gain, EQ, volumi e cuffie sul mixer vero.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp),
             )
-            if (!app.opzioni.mixerEsterno) PreAscolto(app, c)
+            if (!app.opzioni.mixerEsterno) {
+                RigaCursore("Volume master", "", app.mixer.master, "${(app.mixer.master * 100).toInt()}%") { c.master(it) }
+                PreAscolto(app, c)
+            }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val appunti = LocalClipboardManager.current
@@ -240,7 +243,7 @@ private fun PreAscolto(app: StatoApp, c: Controllore) {
                 c.volumeCuffie(it)
             }
             Text(
-                "Col tasto cuffia di ogni canale (nel mixer) scegli cosa pre-ascoltare.",
+                "Col tasto cuffia di ogni deck scegli cosa pre-ascoltare.",
                 color = Colori.Spento, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp),
             )
     }

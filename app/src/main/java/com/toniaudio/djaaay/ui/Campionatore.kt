@@ -42,7 +42,7 @@ import com.toniaudio.djaaay.rigaAccanto
 /**
  * Il campionatore: 8 pad, vuoto = scegli il suono dalla libreria; pieno = suona (una volta / loop / tieni). Con
  * MODIFICA un tocco apre il menu del pad (cambia suono, modo, togli). In One Deck sta al posto del deck B ed esce sul
- * canale B; altrimenti (vista/scheda SAMPLER) esce sempre: al master col suo VOL, col mixer esterno sul canale in onda.
+ * canale B; altrimenti (scheda SAMPLER sul tablet, 4 pad per lato sul telefono) esce sempre: al master col suo VOL, col mixer esterno sul canale in onda.
  */
 @Composable
 fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) {
@@ -72,14 +72,19 @@ fun PannelloCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Mod
             }
             GrigliaCampionatore(app, c, Modifier.weight(1f).fillMaxWidth(), grande = m.telefono)
         }
-        val menu = camp.menu
-        val edit = camp.edit
-        if (menu != null) MenuPad(app, c, menu, Modifier.fillMaxSize())
-        else if (edit != null) EditPad(app, c, edit, Modifier.fillMaxSize())
+        FinestraPad(app, c, Modifier.fillMaxSize())
     }
 }
 
-/** Gli 8 pad (2 righe × 4). Si usa anche, più grande, nella vista PAD del telefono. */
+/** Il menu o l'EDIT del pad aperto (in MODIFICA); niente se non ce n'è uno. */
+@Composable
+fun FinestraPad(app: StatoApp, c: Controllore, modifier: Modifier) {
+    val menu = app.campionatore.menu
+    val edit = app.campionatore.edit
+    if (menu != null) MenuPad(app, c, menu, modifier) else if (edit != null) EditPad(app, c, edit, modifier)
+}
+
+/** Gli 8 pad (2 righe × 4). */
 @Composable
 fun GrigliaCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Modifier, grande: Boolean) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (grande) 8.dp else 5.dp)) {
@@ -97,7 +102,7 @@ fun GrigliaCampionatore(app: StatoApp, c: Controllore, modifier: Modifier = Modi
 }
 
 @Composable
-private fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifier, grande: Boolean) {
+internal fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifier, grande: Boolean, righe: Int = 2) {
     val pad = app.campionatore.pad[i]
     val brano = pad.brano
     // il suono parte appena il dito tocca (onPremi), non al rilascio: niente ritardo
@@ -123,7 +128,7 @@ private fun PadCampione(app: StatoApp, c: Controllore, i: Int, modifier: Modifie
                         brano.titolo,
                         color = if (pad.suona) Colori.Testo else Colori.Neutro,
                         fontSize = if (grande) 11.5.sp else 8.5.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        maxLines = righe, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                         modifier = Modifier.align(Alignment.Center).padding(horizontal = 5.dp),
                     )
                     Text(
@@ -165,6 +170,11 @@ private fun MenuPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
                 Etichetta("PAD ${i + 1}", Colori.Spento, 10.sp)
                 Text(pad.brano?.titolo ?: "vuoto", color = Colori.Testo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
+            }
+            // telefono: il volume del campionatore sta qui (sul tablet è sopra i pad; in One Deck è quello del canale B)
+            if (LocalMisure.current.telefono && !app.opzioni.unDeck) {
+                Etichetta("VOLUME DI TUTTI I PAD", Colori.Spento, 10.sp)
+                Manopola(app.campionatore.volume, { c.volumeCampionatore(it) }, Modifier.padding(horizontal = 10.dp), diametro = 30.dp, predefinito = 1f)
             }
             Tasto(Modifier.width(34.dp).height(30.dp), onTocco = { app.campionatore.menu = null }) {
                 Text("✕", color = Colori.Spento, fontSize = 13.sp)
@@ -376,8 +386,9 @@ fun IconaCuffia(colore: Color, lato: androidx.compose.ui.unit.Dp) {
 fun TastoCuffia(app: StatoApp, c: Controllore, canale: Int, modifier: Modifier, lato: androidx.compose.ui.unit.Dp = 14.dp) {
     val acceso = app.mixer.canale[canale].cuffia
     Assegnabile(app, c, com.toniaudio.djaaay.AzioneMidi.CUFFIA, canale, modifier) {
-        Tasto(Modifier.fillMaxSize(), acceso = acceso, onTocco = { c.cuffia(canale) }) {
-            IconaCuffia(if (acceso) Colori.Sfondo else Colori.Spento, lato)
+        val verde = acceso && LocalMisure.current.telefono  // telefono: acceso = verde, come SYNC
+        Tasto(Modifier.fillMaxSize(), acceso = acceso && !verde, bordo = if (verde) Colori.Verde else null, onTocco = { c.cuffia(canale) }) {
+            IconaCuffia(if (verde) Colori.Verde else if (acceso) Colori.Sfondo else Colori.Spento, lato)
         }
     }
 }

@@ -1,11 +1,15 @@
 package com.toniaudio.djaaay
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.toniaudio.djaaay.ui.SchermataDJ
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,9 +38,12 @@ class SchermateTest {
         branoFinto(7, "Battle Weapon Vol.2", "Skratch Sounds", 372, "Music/Scratch tools"),
     )
 
+    private lateinit var ponte: PonteFinto
+
     private fun prepara(): Pair<StatoApp, Controllore> {
         val stato = StatoApp()
-        val c = Controllore(stato, PonteFinto(), PiattaformaFinta(brani), CoroutineScope(Dispatchers.Unconfined))
+        ponte = PonteFinto()
+        val c = Controllore(stato, ponte, PiattaformaFinta(brani), CoroutineScope(Dispatchers.Unconfined))
         stato.libreria = brani
         stato.bpmNoti = mapOf(brani[0].chiave to 98.0, brani[1].chiave to 98.0, brani[2].chiave to 96.4, brani[5].chiave to 104.2)
         stato.recenti = listOf(2, 1)
@@ -67,9 +74,13 @@ class SchermateTest {
 
     @Test fun principale() = foto("1-principale")
 
-    @Test fun vistaMixer() = foto("1b-telefono-mixer") { s, _ -> s.vista = 1 }
+    // il foro della fotocamera toglie spazio di lato
+    @Config(qualifiers = "w866dp-h411dp-land-420dpi")
+    @Test fun stretto() = foto("1b-schermo-stretto")
 
-    @Test fun vistaPad() = foto("1c-telefono-pad") { s, _ -> s.vista = 2 }
+    @Test fun menuDvs() = foto("1c-menu-dvs") { s, _ -> s.menuDvs = true }
+
+    @Test fun registrazione() = foto("1e-registrazione") { s, _ -> s.menuDvs = true; s.mixer.rec = true; s.mixer.recSecondi = 192.0; s.mixer.limita = true }
 
     @Test fun grigliaSlipQuantize() = foto("1d-griglia-slip") { s, c ->
         s.grigliaDeck = 0
@@ -111,7 +122,6 @@ class SchermateTest {
     @Test fun opzioniAudio() = foto("5-opzioni-audio") { s, c -> s.opzioniAperte = true; s.schedaOpzioni = 1; c.aggiornaDiagnostica() }
 
     @Test fun fx() = foto("6-fx") { s, c ->
-        s.vista = 3
         // REVERB su A e su B, ROLL col tono in su solo su B: suonano insieme
         c.filtroFx(0.45f)
         c.fxTrackpadGiu(2, 0.4f, 0.6f); c.fxTrackpadSu(2)
@@ -122,7 +132,6 @@ class SchermateTest {
     }
 
     @Test fun fxTrackpad() = foto("6b-fx-trackpad") { s, c ->
-        s.vista = 3
         c.fxTrackpadGiu(0, 0.45f, 0.6f)  // due dita su ECHO e ROLL insieme (regolano soltanto)
         c.fxTrackpadGiu(3, 0.8f, 0.3f)
         c.fxTasto(0, 0, true)
@@ -180,12 +189,10 @@ class SchermateTest {
     }
 
     @Test fun oneDeck() = foto("11-one-deck") { s, c -> campionatoreFinto(s, c) }
-    @Test fun vistaSampler() = foto("11e-telefono-sampler") { s, c -> campionatoreFinto(s, c); c.unDeck(false); s.vista = 4 }
-    @Test fun samplerMixerEsterno() = foto("11f-telefono-sampler-esterno") { s, c ->
-        campionatoreFinto(s, c); c.unDeck(false); c.mixerEsterno(true); s.messaggio = null; s.vista = 4
+    @Test fun campionatore() = foto("11e-telefono-sampler") { s, c -> campionatoreFinto(s, c); c.unDeck(false) }
+    @Test fun campionatoreMenu() = foto("11f-telefono-sampler-menu") { s, c ->
+        campionatoreFinto(s, c); c.unDeck(false); c.modificaCampionatore(); c.padCampione(2)
     }
-
-    @Test fun oneDeckPad() = foto("11b-one-deck-pad") { s, c -> campionatoreFinto(s, c); s.vista = 2 }
 
     @Test fun oneDeckMenu() = foto("11c-one-deck-menu") { s, c ->
         campionatoreFinto(s, c)
@@ -195,6 +202,7 @@ class SchermateTest {
 
     @Test fun editCampione() = foto("11g-sampler-edit") { s, c ->
         campionatoreFinto(s, c)
+        c.unDeck(false)
         val pad = s.campionatore.pad[3]
         pad.durata = 8.0
         pad.waveform = waveformFinta(8.0, 96.0, 0.1, 7)
@@ -206,7 +214,6 @@ class SchermateTest {
     @Test fun oneDeckLibreria() = foto("11d-one-deck-libreria") { s, c -> campionatoreFinto(s, c); c.padCampione(4) }
 
     @Test fun mixerCuffie() = foto("12-mixer-cuffie") { s, c ->
-        s.vista = 1
         c.attivaCuffie(true)
         c.cuffia(1)
         s.messaggio = null
@@ -220,7 +227,6 @@ class SchermateTest {
     }
 
     @Test fun mixerEsterno() = foto("12c-mixer-esterno") { s, c ->
-        s.vista = 1  // la vista MIXER non c'è più: si vede la vista DECK senza mixer
         c.mixerEsterno(true)
         s.messaggio = null
     }
@@ -242,5 +248,68 @@ class SchermateTest {
         for (d in s.deck) { d.brano = null; d.waveform = null; d.bpm = 0.0; d.posizione = 0.0; d.durata = 0.0; d.inPlay = false; d.livello = 0f }
         s.deck[1].caricamento = 0.4f
         s.mixer.livelloL = 0f; s.mixer.livelloR = 0f
+    }
+
+    /** Tocca la schermata del telefono in un punto (dp) e restituisce i comandi arrivati al motore. */
+    private fun gesto(inPlay: Boolean = false, azione: androidx.compose.ui.test.TouchInjectionScope.() -> Unit): Pair<StatoApp, List<PonteFinto.Comando>> {
+        val (stato, c) = prepara()
+        stato.deck[0].inPlay = inPlay
+        ponte.comandi.clear()
+        regola.setContent { SchermataDJ(stato, c) }
+        regola.onRoot().performTouchInput(azione)
+        regola.waitForIdle()
+        return stato to ponte.comandi.toList()
+    }
+
+    private fun androidx.compose.ui.test.TouchInjectionScope.punto(x: Float, y: Float) = Offset(x * density, y * density)
+
+    // l'onda A sta tra 378 e 457 dp, la B tra 457 e 536; la panoramica nei 14 dp esterni
+    @Test fun ondaScratchataColDito() {
+        val (_, comandi) = gesto {
+            down(punto(425f, 150f))
+            repeat(6) { moveBy(Offset(0f, 10f * density)) }
+            up()
+        }
+        val a = comandi.filter { it.deck == 0 }
+        assertEquals(Cmd.TOCCO_INIZIO, a.first().tipo)
+        assertEquals(Cmd.TOCCO_FINE, a.last().tipo)
+        // giù = avanti, 1:1 con l'onda: 60 dp su ~268 che valgono 2 s
+        assertEquals(0.45, a.last { it.tipo == Cmd.TOCCO_SPOSTA }.a, 0.03)
+        assertTrue(comandi.none { it.deck == 1 })
+    }
+
+    @Test fun ondaBAlContrario() {
+        val (_, comandi) = gesto { down(punto(480f, 250f)); moveBy(Offset(0f, -30f * density)); up() }
+        assertTrue(comandi.last { it.tipo == Cmd.TOCCO_SPOSTA }.let { it.deck == 1 && it.a < 0 })
+    }
+
+    @Test fun dueDitaSullOndaFannoLoZoom() {
+        val (stato, comandi) = gesto {
+            down(0, punto(425f, 150f)); down(1, punto(425f, 200f))
+            moveTo(1, punto(425f, 260f))
+            up(0); up(1)
+        }
+        assertTrue(stato.zoomSecondi < 5f)
+        assertEquals(Cmd.TOCCO_FINE, comandi.last { it.deck == 0 }.tipo)  // il deck non resta fermo in mano
+        assertTrue(comandi.none { it.tipo == Cmd.TOCCO_SPOSTA })
+    }
+
+    @Test fun panoramicaInPiediPortaNelPunto() {
+        // in basso l'inizio, in alto la fine: a metà = 126 s su 252
+        val (_, comandi) = gesto { down(punto(384f, 38f + 268f / 2)); up() }
+        assertEquals(Cmd.VAI, comandi.single { it.deck == 0 }.tipo)
+        assertEquals(126.0, comandi.single { it.deck == 0 }.a, 4.0)
+    }
+
+    @Test fun panoramicaInPlayUnToccoNonSalta() {
+        val (_, comandi) = gesto(inPlay = true) { down(punto(384f, 170f)); up() }
+        assertTrue(comandi.none { it.tipo == Cmd.VAI })
+    }
+
+    @Test fun freccePiccoleDelRollNonToccanoIlTrackpad() {
+        val (stato, _) = gesto { down(punto(914f - 8f - 150f + 14f, 411f - 5f - 10f)); up() }
+        assertEquals(3, stato.deck[0].fx.scelta[3])   // da 1/2 a 1/4
+        assertEquals(3, stato.deck[1].fx.scelta[3])
+        assertEquals(0.5f, stato.deck[0].fx.knob1[3])
     }
 }

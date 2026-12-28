@@ -86,7 +86,7 @@ val BATTUTE_ECHO = listOf("1/8", "3/16", "1/4", "1/2", "1/1")
 
 /** I quattro effetti, nello stesso ordine di TipoEffetto in engine/Effetti.h. */
 val EFFETTI = listOf(
-    DescrizioneFx("BEAT ECHO", "ECHO", listOf("DRY/WET", "TEMPO")),
+    DescrizioneFx("BEAT ECHO", "BEAT", listOf("DRY/WET", "TEMPO")),
     DescrizioneFx("TAPE ECHO", "TAPE", listOf("DRY/WET", "TEMPO")),
     DescrizioneFx("REVERB", "VERB", listOf("DRY/WET", "STANZA")),  // la coda segue la stanza
     DescrizioneFx("SLIP ROLL", "ROLL", listOf("DRY/WET", "TONO"), "LUNGHEZZA",
@@ -446,7 +446,7 @@ class StatoDvs {
 }
 
 class StatoApp {
-    // libreria unica per i due deck (finestra sotto le waveform; il brano va nel deck col tasto A / B)
+    // libreria unica per i due deck (una finestra; il brano va nel deck col tasto A / B)
     var grigliaDeck by mutableIntStateOf(-1)  // pannello della griglia aperto per questo deck (tocco lungo sul BPM), -1 = chiuso
     var libreriaAperta by mutableStateOf(false)
     var libCerca by mutableStateOf("")
@@ -460,7 +460,7 @@ class StatoApp {
     var libSeguita = 0  // ultima riga scelta a cui l'elenco si è spostato
     val libListe = HashMap<String, LazyListState>()  // posizione di scorrimento di ogni elenco
     var usati by mutableStateOf<Set<Long>>(emptySet())  // id dei brani suonati in questa sessione
-    var vista by mutableIntStateOf(0)  // telefono: 0 DECK, 1 MIXER, 2 PAD, 3 FX, 4 SAMPLER (non in One Deck)
+    var menuDvs by mutableStateOf(false)  // telefono: finestrella REC · OPZIONI sotto il tasto DVS
     val campionatore = StatoCampionatore()
     var cuffieAttive by mutableStateOf(false)  // uscita aperta a 4 canali sulla scheda
     val mixerEsternoAttivo get() = opzioni.mixerEsterno && cuffieAttive
@@ -472,7 +472,7 @@ class StatoApp {
     val opzioni = Opzioni()
     var opzioniAperte by mutableStateOf(false)
     var schedaOpzioni by mutableIntStateOf(0)  // 0 generale, 1 audio, 2 midi, 3 dvs
-    var zoomSecondi by mutableFloatStateOf(6f)  // secondi visibili nelle waveform
+    var zoomSecondi by mutableFloatStateOf(6f)  // secondi visibili nelle waveform (telefono: un terzo, vedi Onde)
     var messaggio by mutableStateOf<String?>(null)
     var diagnostica by mutableStateOf("")
 

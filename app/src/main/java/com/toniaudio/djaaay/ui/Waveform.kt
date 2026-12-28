@@ -12,14 +12,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.dp
@@ -35,9 +39,65 @@ import kotlin.math.pow
 /** Col brano in play, quanto tenere il dito sulla panoramica prima del salto. */
 private const val kAttesaSalto = 2000L
 
+/** Se il secondo dito arriva entro questo tempo è un pizzico (zoom), dopo non conta: lo scratch continua. */
+private const val kPizzico = 200L
+
+/** Pixel per secondo di brano. A tempo reale (÷ velocità): più veloce = onda più stretta, così le battute dei due deck hanno
+ *  la stessa distanza sullo schermo; il pitch, non la velocità istantanea (scratch e frenate non la fanno ballare). */
+private fun pxAlSecondo(lunghezza: Float, zoomSecondi: Float, pitch: Float) =
+    lunghezza / zoomSecondi / (1f + pitch).coerceAtLeast(0.25f)
+
 /**
- * Waveform di un deck che scorre sotto la puntina (al centro, disegnata da chi la contiene). La waveform non comanda
- * il brano (lo scratch si fa solo sul disco): due dita = zoom. Sotto, la panoramica di tutto il brano: un tocco porta
+ * Dito sulla panoramica: il brano va in quel punto e segue il dito. Col brano in play il dito va tenuto 2 secondi prima
+ * del salto (può spostarsi: si salta dove si trova alla fine). `frazione` = dito → 0…1 del brano.
+ */
+private suspend fun AwaitPointerEventScope.ditoSuPanoramica(
+    giu: PointerInputChange, inPlay: Boolean, frazione: (Offset) -> Float, onAttesa: (Pair<Float, Float>?) -> Unit, vai: (Float) -> Unit,
+) {
+    giu.consume()
+    var dove = giu.position
+    if (inPlay) {
+        val inizio = SystemClock.uptimeMillis()
+        try {
+            while (true) {
+                val trascorsi = SystemClock.uptimeMillis() - inizio
+                onAttesa(frazione(dove) to (trascorsi / kAttesaSalto.toFloat()).coerceIn(0f, 1f))
+                if (trascorsi >= kAttesaSalto) break
+                // un'occhiata al dito ogni fotogramma (anche se è fermo l'attesa deve avanzare)
+                val e = withTimeoutOrNull(16L) { awaitPointerEvent() } ?: continue
+                val p = e.changes.firstOrNull { it.id == giu.id }
+                e.changes.forEach { it.consume() }
+                if (p == null || !p.pressed) return  // alzato prima dei 2 s: niente salto
+                dove = p.position
+            }
+        } finally {
+            onAttesa(null)
+        }
+    }
+    vai(frazione(dove))
+    do {
+        val e = awaitPointerEvent()
+        val p = e.changes.firstOrNull { it.id == giu.id }
+        if (p != null && p.pressed && p.positionChanged()) vai(frazione(p.position))
+        e.changes.forEach { it.consume() }
+    } while (e.changes.any { it.pressed })
+}
+
+/** Due dita: finché ce n'è uno giù, la distanza cambia lo zoom. */
+private suspend fun AwaitPointerEventScope.pizzico(zoom: (Float) -> Unit) {
+    do {
+        val e = awaitPointerEvent()
+        if (e.changes.count { it.pressed } >= 2) {
+            val z = e.calculateZoom()
+            if (z != 1f) zoom(z)
+        }
+        e.changes.forEach { it.consume() }
+    } while (e.changes.any { it.pressed })
+}
+
+/**
+ * Waveform di un deck che scorre sotto la puntina (al centro, disegnata da chi la contiene), sdraiata: tablet. Qui la
+ * waveform non comanda il brano (lo scratch si fa sul disco): due dita = zoom. Sotto, la panoramica di tutto il brano: un tocco porta
  * il deck in quel punto (inizio, metà…), trascinando il brano segue il dito. Col brano in play il dito va tenuto
  * fermo 2 secondi prima del salto (un tocco per sbaglio durante il set non fa niente): intanto si vede l'attesa.
  */
@@ -57,99 +117,141 @@ fun WaveformDeck(
     // attesa prima del salto (in play): dove è il dito (0…1 della larghezza) e quanto manca (0…1); null = niente
     var attesa by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val panoramicaPronta = remember { Panoramica() }
-    val telefono = LocalMisure.current.telefono
-    val altaPanoramica = if (telefono) 14.dp else 16.dp
 
     Canvas(
         modifier.pointerInput(Unit) {
             awaitEachGesture {
                 val giu = awaitFirstDown(requireUnconsumed = false)
                 // la zona da toccare è un po' più alta della striscia disegnata: si prende bene col dito
-                val zonaPanoramica = size.height - (altaPanoramica + 6.dp).toPx()
-                val salta = giu.position.y >= zonaPanoramica && durata > 0.0
-                fun puntoDi(x: Float) = (x / size.width).coerceIn(0f, 1f) * durata
-                var attivo = salta  // dito sulla panoramica e salto concesso
-                if (salta && inPlay) {
-                    // in play: il dito deve restare giù 2 s (può spostarsi: si salta dove si trova alla fine)
-                    giu.consume()
-                    val inizio = SystemClock.uptimeMillis()
-                    var x = giu.position.x
-                    var dentro = true
-                    try {
-                        while (true) {
-                            val trascorsi = SystemClock.uptimeMillis() - inizio
-                            attesa = (x / size.width).coerceIn(0f, 1f) to (trascorsi / kAttesaSalto.toFloat()).coerceIn(0f, 1f)
-                            if (trascorsi >= kAttesaSalto) {
-                                vai(puntoDi(x))
-                                break
-                            }
-                            // un'occhiata al dito ogni fotogramma (anche se è fermo l'attesa deve avanzare)
-                            val e = withTimeoutOrNull(16L) { awaitPointerEvent() } ?: continue
-                            val p = e.changes.firstOrNull { it.id == giu.id }
-                            e.changes.forEach { it.consume() }
-                            if (p == null || !p.pressed) {
-                                dentro = false  // alzato prima dei 2 s: niente salto
-                                break
-                            }
-                            x = p.position.x
-                        }
-                    } finally {
-                        attesa = null
-                    }
-                    attivo = dentro
-                    if (!dentro) return@awaitEachGesture
-                } else if (salta) {
-                    vai(puntoDi(giu.position.x))
-                    giu.consume()
+                if (giu.position.y >= size.height - (kPanoramica + 6.dp).toPx() && durata > 0.0) {
+                    ditoSuPanoramica(giu, inPlay, { (it.x / size.width).coerceIn(0f, 1f) }, { attesa = it }) { vai(it * durata) }
+                } else {
+                    pizzico { cambiaZoom((zoom / it).coerceIn(1.5f, 60f)) }
                 }
-                do {
-                    val e = awaitPointerEvent()
-                    if (attivo) {
-                        val p = e.changes.firstOrNull { it.id == giu.id }
-                        if (p != null && p.pressed && p.positionChanged()) vai(puntoDi(p.position.x))
-                    } else if (e.changes.count { it.pressed } >= 2) {
-                        val z = e.calculateZoom()
-                        if (z != 1f) cambiaZoom((zoom / z).coerceIn(1.5f, 60f))
+            }
+        },
+    ) { disegnaDeck(deck, zoomSecondi, attesa, panoramicaPronta) }
+}
+
+/**
+ * La stessa waveform in piedi, da scratchare col dito (telefono): il brano scende verso la puntina, sopra c'è quello che
+ * deve arrivare. Il dito prende l'onda come un vinile: giù = avanti, su = indietro, lasciata riparte. Due dita insieme =
+ * zoom. La panoramica è sul bordo esterno (a sinistra nel deck A, a destra nel B), dal basso all'alto.
+ */
+@Composable
+fun OndaVerticale(
+    deck: StatoDeck,
+    zoomSecondi: Float,
+    sensibilita: Float,
+    onZoom: (Float) -> Unit,
+    onVai: (Double) -> Unit,
+    onToccoInizio: () -> Unit,
+    onToccoSposta: (Double) -> Unit,
+    onToccoFine: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zoom by rememberUpdatedState(zoomSecondi)
+    val sens by rememberUpdatedState(sensibilita)
+    val cambiaZoom by rememberUpdatedState(onZoom)
+    val vai by rememberUpdatedState(onVai)
+    val inizio by rememberUpdatedState(onToccoInizio)
+    val sposta by rememberUpdatedState(onToccoSposta)
+    val fine by rememberUpdatedState(onToccoFine)
+    var attesa by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    val panoramicaPronta = remember { Panoramica() }
+
+    Canvas(
+        modifier.clipToBounds().pointerInput(deck) {
+            awaitEachGesture {
+                val giu = awaitFirstDown()
+                val dalBordo = if (deck.indice == 0) giu.position.x else size.width - giu.position.x
+                if (dalBordo <= (kPanoramica + 6.dp).toPx()) {
+                    if (deck.brano != null && deck.durata > 0.0)
+                        ditoSuPanoramica(giu, deck.inPlay, { (1f - it.y / size.height).coerceIn(0f, 1f) }, { attesa = it }) { vai(it * deck.durata) }
+                    return@awaitEachGesture
+                }
+                giu.consume()
+                var y = giu.position.y
+                var secondi = 0.0
+                var dueDita = false
+                inizio()
+                // anche se l'onda sparisce mentre è toccata (libreria, opzioni): il deck non resta fermo in mano
+                try {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val p = e.changes.firstOrNull { it.id == giu.id } ?: break
+                        if (p.uptimeMillis - giu.uptimeMillis < kPizzico && e.changes.count { it.pressed } >= 2) {
+                            dueDita = true
+                            break
+                        }
+                        val dy = p.position.y - y
+                        y = p.position.y
+                        if (dy != 0f) {
+                            secondi += dy / pxAlSecondo(size.height.toFloat(), zoom, deck.pitch)
+                            sposta(secondi * sens)
+                        }
+                        p.consume()
+                        if (!p.pressed) break
                     }
-                    e.changes.forEach { it.consume() }
-                } while (e.changes.any { it.pressed })
+                } finally {
+                    fine()
+                }
+                if (dueDita) pizzico { cambiaZoom(zoom / it) }
             }
         },
     ) {
-        val panoramica = altaPanoramica.toPx()
-        val altezza = size.height - panoramica
-        drawRect(Colori.Sfondo)
-        val wf = deck.waveform
-        val caricamento = deck.caricamento
-        if (wf == null || wf.livelli.isEmpty()) {
-            drawLine(Colori.Linea, Offset(0f, altezza / 2), Offset(size.width, altezza / 2), 1.dp.toPx())
-            if (caricamento != null) {
-                drawRect(Colori.deck(deck.indice).copy(alpha = 0.5f), Offset(0f, altezza / 2 - 1.5.dp.toPx()), Size(size.width * caricamento, 3.dp.toPx()))
+        val w = size.width
+        val h = size.height
+        withTransform({
+            // il disegno sdraiato (tempo verso destra) girato di 90°: tempo verso l'alto, panoramica a destra…
+            translate(0f, h)
+            rotate(-90f, Offset.Zero)
+            if (deck.indice == 0) {  // …e nel deck A specchiato: panoramica a sinistra
+                translate(0f, w)
+                scale(1f, -1f, Offset.Zero)
             }
-            return@Canvas
+        }) {
+            drawContext.size = Size(h, w)
+            disegnaDeck(deck, zoomSecondi, attesa, panoramicaPronta)
         }
-        // mentre il brano si decodifica la waveform cresce (il brano si può già suonare)
-        // scala a tempo reale (px per secondo del brano ÷ velocità): più veloce = onda più stretta, così le battute dei due deck hanno
-        // la stessa distanza sullo schermo; il pitch, non la velocità istantanea (scratch e frenate non la fanno ballare)
-        val pxAlSecondo = size.width / zoomSecondi / (1f + deck.pitch).coerceAtLeast(0.25f)
-        disegnaOnda(deck, wf, pxAlSecondo, altezza)
-        disegnaGriglia(deck, pxAlSecondo, altezza)
-        // la parte già suonata è più scura
-        drawRect(Colori.Sfondo.copy(alpha = 0.4f), size = Size(size.width / 2, altezza))
-        disegnaPanoramica(deck, wf, altezza, panoramica, panoramicaPronta)
-        attesa?.let { (x, p) ->
-            // attesa del salto: segno dove andrà il brano e una barretta che si riempie in 2 s
-            val px = x * size.width
-            drawRect(Color.White.copy(alpha = 0.5f + 0.5f * p), Offset(px - 1.dp.toPx(), altezza), Size(2.dp.toPx(), panoramica))
-            val largo = 44.dp.toPx()
-            val sx = (px - largo / 2).coerceIn(0f, size.width - largo)
-            val sy = altezza - 5.dp.toPx()
-            drawRect(Color.Black.copy(alpha = 0.6f), Offset(sx, sy), Size(largo, 3.dp.toPx()))
-            drawRect(Color.White, Offset(sx, sy), Size(largo * p, 3.dp.toPx()))
-        }
+    }
+}
+
+/** Altezza della striscia della panoramica. */
+val kPanoramica = 14.dp
+
+private fun DrawScope.disegnaDeck(deck: StatoDeck, zoomSecondi: Float, attesa: Pair<Float, Float>?, panoramicaPronta: Panoramica) {
+    val panoramica = kPanoramica.toPx()
+    val altezza = size.height - panoramica
+    drawRect(Colori.Sfondo)
+    val wf = deck.waveform
+    val caricamento = deck.caricamento
+    if (wf == null || wf.livelli.isEmpty()) {
+        drawLine(Colori.Linea, Offset(0f, altezza / 2), Offset(size.width, altezza / 2), 1.dp.toPx())
         if (caricamento != null) {
-            drawRect(Colori.deck(deck.indice).copy(alpha = 0.7f), Offset(0f, size.height - 1.5.dp.toPx()), Size(size.width * caricamento, 1.5.dp.toPx()))
+            drawRect(Colori.deck(deck.indice).copy(alpha = 0.5f), Offset(0f, altezza / 2 - 1.5.dp.toPx()), Size(size.width * caricamento, 3.dp.toPx()))
         }
+        return
+    }
+    // mentre il brano si decodifica la waveform cresce (il brano si può già suonare)
+    val pxAlSecondo = pxAlSecondo(size.width, zoomSecondi, deck.pitch)
+    disegnaOnda(deck, wf, pxAlSecondo, altezza)
+    disegnaGriglia(deck, pxAlSecondo, altezza)
+    // la parte già suonata è più scura
+    drawRect(Colori.Sfondo.copy(alpha = 0.4f), size = Size(size.width / 2, altezza))
+    disegnaPanoramica(deck, wf, altezza, panoramica, panoramicaPronta)
+    attesa?.let { (x, p) ->
+        // attesa del salto: segno dove andrà il brano e una barretta che si riempie in 2 s
+        val px = x * size.width
+        drawRect(Color.White.copy(alpha = 0.5f + 0.5f * p), Offset(px - 1.dp.toPx(), altezza), Size(2.dp.toPx(), panoramica))
+        val largo = 44.dp.toPx()
+        val sx = (px - largo / 2).coerceIn(0f, size.width - largo)
+        val sy = altezza - 5.dp.toPx()
+        drawRect(Color.Black.copy(alpha = 0.6f), Offset(sx, sy), Size(largo, 3.dp.toPx()))
+        drawRect(Color.White, Offset(sx, sy), Size(largo * p, 3.dp.toPx()))
+    }
+    if (caricamento != null) {
+        drawRect(Colori.deck(deck.indice).copy(alpha = 0.7f), Offset(0f, size.height - 1.5.dp.toPx()), Size(size.width * caricamento, 1.5.dp.toPx()))
     }
 }
 
