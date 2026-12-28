@@ -790,6 +790,20 @@ L'app si chiama **DVS** (27/10/2026; prima "Djaaay"). Nel codice il package Kotl
 - **Slip Roll, click a ogni giro** (28/12, l'utente): la dissolvenza al giro leggeva oltre la fine del pezzo (il colpo
   seguente, troncato). Ora comincia PRIMA della fine: la voce nuova parte dalla posizione negativa (audio prima del
   pezzo) e la vecchia finisce sul bordo; oltre la fine (tono poco su, al contrario) si legge a specchio. Test: ai giri non si sente il colpo dopo il pezzo. Da provare a orecchio.
+- **Rilettura di tutta l'app** (28/12, richiesta dell'utente: bug e ottimizzazioni; le idee per l'uso solo PROPOSTE):
+  - Motore, dimostrati da test che prima fallivano (`testRevisioneGenerale`): brano nuovo fermo a 0:00 in DVS dopo la
+    fine del vecchio (`finitoDvs_`); con KEY un pezzetto del brano vecchio al Play di quello nuovo; SLIP ROLL tenuto oltre
+    ~6 s e ripremuto subito = audio vecchio (la cattura ora continua: salta il pezzo protetto e prima ne copia l'ultimo
+    tratto lì dopo, quindi il pezzo è sempre intero; `catturati_` parte da `cattura`, non da 0: con 0 l'ancora
+    andava sotto zero e l'app si chiudeva, trovato dalla revisione); EQ sbagliato dopo un cambio di frequenza d'uscita.
+  - Campionatore: stessa lettura dei deck (`Lettura.h`, prima lineare: acuti spenti; `giro` = loop intero).
+  - REC: WAV valido ogni 5 s e, se l'app muore, il file torna visibile al riavvio (`Registrazione.recupera`).
+  - Uscita: anello del calcolo in anticipo sempre più grande dell'obiettivo; riapertura anche per errori non "Disconnected".
+  - App: disco che sparisce mentre è toccato = rilascio (`try/finally`); pad: vale l'ultimo suono scelto, TOGLI annulla il
+    caricamento; REC durante "Registra segnale" la chiude; cambiare escursione non spegne il SYNC; cartelle USB omonime.
+  - Fluidità: meter, luci CUE/Play e tempo che manca non ricompongono più i pannelli a ogni fotogramma, panoramica e solchi
+    del disco in cache.
+  - Test completi veloci: divisi in gruppi paralleli (ASan/UBSan) con uno script nello scratchpad (`rev/tutti.sh`).
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

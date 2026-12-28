@@ -1388,4 +1388,52 @@ class ControlloreTest {
         )
         assertEquals(TipoControllo.ENCODER, s.midi.tipi[SorgenteMidi(false, 0, 3)])
     }
+
+    @Test
+    fun padValeLUltimoSuonoSceltoETogliAnnullaIlCaricamento() {
+        val lento = branoFinto(5L, "Lento", "", 60)
+        val pronto = branoFinto(6L, "Pronto", "", 8)
+        val attesa = kotlinx.coroutines.CompletableDeferred<Unit>()
+        piattaforma.pausa = attesa
+        c.caricaCampione(2, lento)
+        c.caricaCampione(3, lento)
+        piattaforma.pausa = null
+        c.caricaCampione(2, pronto)
+        c.campioneTogli(3)
+        attesa.complete(Unit)  // il lento finirebbe adesso
+        assertEquals(6L, stato.campionatore.pad[2].brano?.id)
+        assertNull(stato.campionatore.pad[3].brano)
+        assertNull(stato.campionatore.pad[3].caricamento)
+        assertEquals(listOf(6L to 2), piattaforma.nelCampionatore)
+    }
+
+    @Test
+    fun recFermaAncheLaRegistrazioneDelSegnaleDvs() {
+        var ora = 1L
+        c.orologio = { ora }
+        stato.dvs.aperto = true
+        c.dvsRegistra()
+        assertTrue(piattaforma.rec)
+        c.rec()
+        assertFalse(piattaforma.rec)
+        assertEquals(-1f, ponte.dvs[ParDvs.REGISTRA])  // da qui REC prende di nuovo il master
+        c.rec()
+        ora += 20_000_000_000L
+        ponte.istantanea[18] = 1.0
+        ponte.istantaneaDvs[4] = 1f
+        c.aggiornaDaMotore()
+        assertTrue(piattaforma.rec)  // la registrazione nuova non si ferma dopo 10 s
+    }
+
+    @Test
+    fun cambiareEscursioneNonSpegneIlSync() {
+        carica(0, 100.0, 0.0)
+        carica(1, 98.0, 0.2)
+        c.escursione(16)
+        c.impostaPitch(0, 0.12f)
+        c.sync(1)
+        c.escursione(8)
+        assertTrue(stato.deck[1].sincro)
+        assertEquals(0.08f, stato.deck[0].pitch, 1e-6f)
+    }
 }

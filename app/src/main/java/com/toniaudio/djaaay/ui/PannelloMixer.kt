@@ -138,7 +138,7 @@ private fun ColonnaFader(app: StatoApp, canale: Int, c: Controllore) {
     val s = app.mixer.canale[canale]
     Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val meter = @Composable { Meter(app.deck[canale].livello, Modifier.width(5.dp).fillMaxHeight()) }
+            val meter = @Composable { Meter({ app.deck[canale].livello }, Modifier.width(5.dp).fillMaxHeight()) }
             if (canale == 1) meter()
             Assegnabile(app, c, AzioneMidi.VOLUME, canale, Modifier.fillMaxHeight()) {
                 FaderVerticale(s.volume, { c.mixer(ParMixer.VOLUME, canale, it) }, Modifier.fillMaxHeight())
@@ -158,8 +158,8 @@ private fun ColonnaMaster(app: StatoApp, c: Controllore) {
             Manopola(m.master, { c.master(it) }, tipo = TipoManopola.Sottile, diametro = 20.dp, predefinito = 0.8f)
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Meter(m.livelloL, Modifier.width(5.dp).fillMaxHeight())
-            Meter(m.livelloR, Modifier.width(5.dp).fillMaxHeight())
+            Meter({ m.livelloL }, Modifier.width(5.dp).fillMaxHeight())
+            Meter({ m.livelloR }, Modifier.width(5.dp).fillMaxHeight())
         }
         Etichetta("LIM", if (m.limita) Colori.RossoMeter else Colori.Scuro, 8.sp)
         // cuffie: CUE/MASTER e volume

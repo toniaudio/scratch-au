@@ -1,5 +1,7 @@
 #include "Campionatore.h"
 
+#include "Lettura.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -171,7 +173,6 @@ void Campionatore::render(float* l, float* r, int frame) {
         if (pronto) taglio(p, *t, a, n);
         // taglio scelto in EDIT: i giri e le fini sfumano (dopo la fine c'è altro suono, il giro non è quello del file)
         const bool tagliato = pronto && (n < static_cast<double>(t->frame()) || a > 0.0);
-        const auto fineK = static_cast<int64_t>(n);
         const double sfuma = passo / static_cast<double>(passoUscita_);  // frame della dissolvenza d'uscita
         for (int i = 0; i < frame; ++i) {
             if (v.inAttesa && pronto && i >= colpo) {
@@ -202,12 +203,11 @@ void Campionatore::render(float* l, float* r, int frame) {
                         v.spegni = true;  // finisce sfumando sulla fine scelta
                     }
                 }
-                const auto k = static_cast<int64_t>(v.pos);
-                const float f = static_cast<float>(v.pos - static_cast<double>(k));
-                // nel loop il campione dopo l'ultimo è il primo: il giro non fa click
-                const int64_t k1 = (loop && !tagliato && k + 1 >= fineK) ? 0 : k + 1;
-                l[i] += (t->campione(k, 0) * (1.0f - f) + t->campione(k1, 0) * f) * v.guadagno;
-                r[i] += (t->campione(k, 1) * (1.0f - f) + t->campione(k1, 1) * f) * v.guadagno;
+                // stessa lettura dei deck; nel loop intero oltre i bordi c'è l'altro capo: il giro non fa click
+                float sl, sr;
+                leggiFiltrato(*t, v.pos, passo, sl, sr, loop && !tagliato ? t->frame() : 0);
+                l[i] += sl * v.guadagno;
+                r[i] += sr * v.guadagno;
                 v.pos += passo;
                 if (v.pos >= n) {
                     if (loop && (!v.spegni || v.rilascio)) {  // durante la sfumata del rilascio il loop continua
@@ -223,9 +223,10 @@ void Campionatore::render(float* l, float* r, int frame) {
                 const Traccia* sc = v.tracciaCoda ? v.tracciaCoda : t;
                 // la coda dello stesso suono va alla sua velocità (il giro del loop incrocia le due voci)
                 const double passoCoda = sc->sampleRate / srUscita_ * (v.tracciaCoda ? 1.0 : v.rapporto);
-                const auto k = static_cast<int64_t>(v.posCoda);
-                l[i] += sc->campione(k, 0) * v.guadagnoCoda;
-                r[i] += sc->campione(k, 1) * v.guadagnoCoda;
+                float sl, sr;
+                leggiFiltrato(*sc, v.posCoda, passoCoda, sl, sr);
+                l[i] += sl * v.guadagnoCoda;
+                r[i] += sr * v.guadagnoCoda;
                 v.posCoda += passoCoda;
                 v.guadagnoCoda -= passoUscita_;
             }

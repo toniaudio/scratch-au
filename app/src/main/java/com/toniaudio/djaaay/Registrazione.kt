@@ -26,6 +26,7 @@ object Registrazione {
     /** Avvia la registrazione; restituisce il nome del file o null se non è stato possibile. */
     fun avvia(context: Context): String? {
         if (attiva) return nomeFile
+        if (uri != null) ferma(context)  // chiusa dal motore (frequenza cambiata): prima si rende visibile quella
         val nome = "DVS-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ITALY).format(Date()) + ".wav"
         val resolver = context.contentResolver
         val pfd: ParcelFileDescriptor
@@ -60,6 +61,7 @@ object Registrazione {
             return null
         }
         uri = nuovoUri
+        nuovoUri?.let { preferenze(context).edit().putString("inCorso", it.toString()).apply() }
         nomeFile = nome
         return nome
     }
@@ -67,10 +69,26 @@ object Registrazione {
     /** Ferma la registrazione: il file viene completato e diventa visibile. */
     fun ferma(context: Context) {
         Motore.fermaRegistrazione()
-        uri?.let {
-            val valori = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
-            context.contentResolver.update(it, valori, null, null)
-        }
+        uri?.let { pubblica(context, it) }
         uri = null
+    }
+
+    /** All'avvio: una registrazione rimasta a metà (app chiusa di colpo) diventa visibile fin dove era arrivata. */
+    fun recupera(context: Context) {
+        if (attiva) return
+        val rimasta = preferenze(context).getString("inCorso", null) ?: return
+        try {
+            pubblica(context, Uri.parse(rimasta))
+        } catch (e: Exception) {
+            preferenze(context).edit().remove("inCorso").apply()  // il file non c'è più
+        }
+    }
+
+    private fun preferenze(context: Context) = context.getSharedPreferences("rec", Context.MODE_PRIVATE)
+
+    private fun pubblica(context: Context, uri: Uri) {
+        val valori = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
+        context.contentResolver.update(uri, valori, null, null)
+        preferenze(context).edit().remove("inCorso").apply()
     }
 }

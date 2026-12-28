@@ -1,11 +1,13 @@
 // Test del motore audio, senza Android:
 //   g++ -std=c++17 -Iengine tests/*.cpp engine/*.cpp -o test_motore -lpthread && ./test_motore
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "Analisi.h"
@@ -2968,6 +2970,11 @@ static void testTimecode() {
         spingi(1.0, 50000.0, 1.0);   // rimessa giù altrove
         verifica(vicino(m.deck[0].posizioneSecondi(), 1.0, 0.1),
                  "dvs: puntina rimessa giù dopo la fine, si riparte dal punto di inizio");
+        // brano finito e poi cambiato col vinile che gira ancora: quello nuovo suona subito
+        spingi(3.0, 60000.0, 1.0);
+        m.deck[0].carica(sinusoide(440.0, 30.0, 44100.0));
+        spingi(1.0, 63000.0, 1.0);
+        verifica(vicino(m.deck[0].posizioneSecondi(), 1.0, 0.1), "dvs: brano nuovo dopo la fine del vecchio, segue subito il vinile");
     }
     {  // deck che segue il vinile: velocità relativa, poi posizione assoluta alla "puntina appoggiata"
         Motore m;
@@ -4207,7 +4214,138 @@ static void testMovimentiLentiEVeloci() {
     }
 }
 
+// Casi trovati rileggendo tutto il motore (28/12)
+static void testRevisioneGenerale() {
+    const double sr = 48000.0;
+    {  // KEY acceso, brano cambiato e fatto partire subito: niente pezzetto di quello vecchio
+        Motore m;
+        m.prepara(sr);
+        Deck& d = m.deck[0];
+        d.avvioSecondi = 0.0f;
+        d.keylock = true;
+        d.carica(sinusoide(440.0, 20.0, sr));
+        m.mixer.crossfader = 0.0f;
+        d.invia(cmd(ComandoDeck::Play, 1.0));
+        gira(m, 2.0);
+        d.carica(sinusoide(440.0, 20.0, sr, 0.0f));  // brano muto
+        d.invia(cmd(ComandoDeck::Play, 1.0));
+        gira(m, 0.03);
+        const float resto = gira(m, 0.5).picco;
+        char testo[96];
+        std::snprintf(testo, sizeof testo, "keylock: cambiando brano non resta l'audio del vecchio (%.4f)", resto);
+        verifica(resto < 0.002f, testo);
+    }
+    // SLIP ROLL tenuto a lungo, lasciato e ripremuto subito: ripete il brano di adesso, non quello di prima
+    int peggiore = 0;
+    for (double tenuto = 5.0; tenuto < 14.0; tenuto += 0.35) {
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.scelta[kRoll] = 5;  // 1/1
+        e.dryWet[kRoll] = 1.0f;
+        const double ripreso = 1.0 + tenuto + 0.1;
+        std::vector<float> in(static_cast<size_t>((ripreso + 1.2) * sr));
+        for (size_t i = 0; i < in.size(); ++i) {
+            const double t = static_cast<double>(i) / sr;
+            in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * (t < ripreso - 0.55 ? 200.0 : 1000.0) * t));
+        }
+        const auto y = passaEffetto(e, in, [&](size_t i) {
+            const double t = static_cast<double>(i) / sr;
+            e.acceso[kRoll] = t >= 1.0 && (t < 1.0 + tenuto || t >= ripreso);
+        });
+        int passaggi = 0;  // 1 s a 1000 Hz = 1000 salite per lo zero
+        const auto da = static_cast<size_t>((ripreso + 0.1) * sr);
+        for (size_t i = da; i < da + 48000; ++i) passaggi += y[i - 1] < 0.0f && y[i] >= 0.0f;
+        peggiore = std::max(peggiore, std::abs(passaggi - 1000));
+    }
+    {
+        char testo[120];
+        std::snprintf(testo, sizeof testo, "slip roll: ripremuto dopo averlo tenuto a lungo prende il suono di adesso (errore %d Hz)", peggiore);
+        verifica(peggiore < 30, testo);
+    }
+    {  // uscita riaperta (cuffie staccate…) col roll acceso e la griglia: l'ancora cadeva prima dell'inizio della memoria
+        Effetto e;
+        e.prepara(sr);
+        e.secondiBattito = 0.5f;
+        e.scelta[kRoll] = 5;
+        e.acceso[kRoll] = true;
+        std::vector<float> l(192), r(192);
+        for (int i = 0; i < 2000; ++i) {
+            for (int k = 0; k < 192; ++k) l[k] = r[k] = 0.5f * static_cast<float>(std::sin(0.05 * (i * 192 + k)));
+            e.battutaQui = 0.4 + i * 192 / (0.5 * sr);
+            e.render(l.data(), r.data(), 192);
+        }
+        verifica(tuttiFiniti(l), "slip roll: acceso appena riaperta l'uscita e tenuto 8 s, niente scritture fuori memoria");
+    }
+    {  // uscita che cambia frequenza: l'EQ resta quello di prima
+        auto livello = [](double prima) {
+            Motore m;
+            m.prepara(prima);
+            m.deck[0].avvioSecondi = 0.0f;
+            m.deck[0].carica(sinusoide(110.0, 20.0));
+            m.mixer.crossfader = 0.0f;
+            m.mixer.canale[0].bassi = 0.25f;
+            m.deck[0].invia(cmd(ComandoDeck::Play, 1.0));
+            gira(m, 1.0);
+            m.prepara(96000.0);
+            gira(m, 0.5);
+            return 20.0 * std::log10(gira(m, 0.5).picco);
+        };
+        const double a = livello(96000.0), b = livello(44100.0);
+        char testo[110];
+        std::snprintf(testo, sizeof testo, "EQ: cambiando frequenza d'uscita la curva resta (%.1f dB, attesi %.1f)", b, a);
+        verifica(std::fabs(a - b) < 0.2, testo);
+    }
+    {  // REC: anche senza fermarla, dopo qualche secondo il file è un WAV valido (app chiusa di colpo)
+        Registratore rec;
+        const std::string percorso = fileTemporaneo("dvs_test_rec_viva.wav");
+        rec.avviaSuFile(percorso.c_str(), 48000);
+        const std::vector<float> secondo(2 * 48000, 0.25f);
+        for (int i = 0; i < 6; ++i) {
+            rec.scrivi(secondo.data(), 48000);
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        unsigned char h[44] = {};
+        if (FILE* f = std::fopen(percorso.c_str(), "rb")) {
+            verifica(std::fread(h, 1, sizeof h, f) == sizeof h, "REC: intestazione letta mentre registra");
+            std::fclose(f);
+        }
+        const uint32_t dati = h[40] | (h[41] << 8) | (h[42] << 16) | (uint32_t(h[43]) << 24);
+        verifica(dati >= 5u * 48000 * 4, "REC: mentre registra il file è già un WAV con la sua durata");
+        rec.ferma();
+        std::remove(percorso.c_str());
+    }
+    {  // campionatore: acuti pieni (suono a 44,1 kHz su uscita a 48) e loop intero senza buco al giro
+        Campionatore c;
+        c.prepara(sr);
+        c.carica(0, sinusoide(15000.0, 1.0, 44100.0, 0.5f));
+        c.carica(1, sinusoide(440.0, 0.1, 44100.0, 0.5f));  // 44 giri esatti: il loop si chiude in fase
+        c.modo[1] = kLoopPad;
+        for (int pad = 0; pad < 2; ++pad) {
+            ComandoCampionatore k;
+            k.pad = pad;
+            c.invia(k);
+            std::vector<float> l(24000, 0.0f), r(24000, 0.0f);
+            c.render(l.data(), r.data(), 24000);
+            double e = 0.0;
+            float salto = 0.0f;
+            for (size_t i = 4800; i < l.size(); ++i) {
+                e += l[i] * l[i];
+                salto = std::max(salto, std::fabs(l[i] - l[i - 1]));
+            }
+            const double db = 20.0 * std::log10(std::sqrt(2.0 * e / (l.size() - 4800)) / 0.5);
+            char testo[100];
+            if (pad == 0) std::snprintf(testo, sizeof testo, "campionatore: 15 kHz a volume pieno (%.1f dB)", db);
+            else std::snprintf(testo, sizeof testo, "campionatore: loop intero senza click al giro (salto %.3f)", salto);
+            verifica(pad == 0 ? std::fabs(db) < 0.5 : salto < 0.06f, testo);
+            k.tipo = ComandoCampionatore::Ferma;
+            c.invia(k);
+        }
+    }
+}
+
 int main() {
+    testRevisioneGenerale();
     testAnticipo();
     testDescrittoriUsb();
     testDeck();

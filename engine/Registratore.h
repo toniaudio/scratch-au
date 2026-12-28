@@ -36,6 +36,7 @@ private:
     bool inizia(FILE* f, int sampleRate);
     void lavora();
     size_t svuota();
+    void aggiornaIntestazione();
 
     static constexpr size_t kFrameAnello = 1u << 18;  // 262144 frame: ~5,5 s a 48 kHz
     std::vector<float> anello_;

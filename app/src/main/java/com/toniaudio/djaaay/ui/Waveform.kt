@@ -56,6 +56,7 @@ fun WaveformDeck(
     val inPlay by rememberUpdatedState(deck.inPlay)
     // attesa prima del salto (in play): dove è il dito (0…1 della larghezza) e quanto manca (0…1); null = niente
     var attesa by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    val panoramicaPronta = remember { Panoramica() }
     val telefono = LocalMisure.current.telefono
     val altaPanoramica = if (telefono) 14.dp else 16.dp
 
@@ -135,7 +136,7 @@ fun WaveformDeck(
         disegnaGriglia(deck, pxAlSecondo, altezza)
         // la parte già suonata è più scura
         drawRect(Colori.Sfondo.copy(alpha = 0.4f), size = Size(size.width / 2, altezza))
-        disegnaPanoramica(deck, wf, altezza, panoramica)
+        disegnaPanoramica(deck, wf, altezza, panoramica, panoramicaPronta)
         attesa?.let { (x, p) ->
             // attesa del salto: segno dove andrà il brano e una barretta che si riempie in 2 s
             val px = x * size.width
@@ -267,7 +268,14 @@ private fun DrawScope.disegnaGriglia(deck: StatoDeck, pxAlSecondo: Float, altezz
     }
 }
 
-private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, y: Float, altezza: Float) {
+/** Le righe della panoramica: si ricalcolano solo se cambiano il brano, la sua durata o la misura della striscia. */
+private class Panoramica {
+    var per: List<Any>? = null
+    var punti = FloatArray(0)
+    var n = 0
+}
+
+private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, y: Float, altezza: Float, pronta: Panoramica) {
     drawRect(Color.Black.copy(alpha = 0.6f), Offset(0f, y), Size(size.width, altezza))
     val ultimo = wf.livelli.size - 1
     val dati = wf.livelli[ultimo]
@@ -275,15 +283,24 @@ private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaa
     if (colonne == 0) return
     // colonne in proporzione alla durata: mentre si decodifica la parte che manca resta vuota
     val colonneTotali = if (deck.durata > 0) maxOf(colonne.toDouble(), deck.durata * wf.frequenza / wf.framePerColonna(ultimo)) else colonne.toDouble()
-    var x = 0f
-    while (x < size.width) {
-        val col = (x / size.width * colonneTotali).toInt()
-        if (col >= colonne) break
-        val v = maxOf(dati[col].toInt() and 0xFF, dati[colonne + col].toInt() and 0xFF, dati[2 * colonne + col].toInt() and 0xFF) / 255f
-        val h = v * altezza
-        drawLine(Color.White.copy(alpha = 0.25f), Offset(x, y + (altezza - h) / 2), Offset(x, y + (altezza + h) / 2), 1.5f)
-        x += 2f
+    val per = listOf<Any>(wf, colonneTotali, size.width, y, altezza)
+    if (pronta.per != per) {
+        pronta.per = per
+        pronta.n = 0
+        val quante = ceil(size.width / 2f).toInt()
+        if (pronta.punti.size < quante * 4) pronta.punti = FloatArray(quante * 4)
+        for (i in 0 until quante) {
+            val x = i * 2f
+            val col = (x / size.width * colonneTotali).toInt()
+            if (col >= colonne) break
+            val v = maxOf(dati[col].toInt() and 0xFF, dati[colonne + col].toInt() and 0xFF, dati[2 * colonne + col].toInt() and 0xFF) / 255f
+            riga(pronta.punti, pronta.n, x, y + altezza / 2, v * altezza / 2)
+            pronta.n += 4
+        }
     }
+    pennello.strokeWidth = 1.5f
+    pennello.color = Color.White.copy(alpha = 0.25f).toArgb()
+    drawIntoCanvas { it.nativeCanvas.drawLines(pronta.punti, 0, pronta.n, pennello) }
     if (deck.durata > 0) {
         val px = (deck.posizione / deck.durata).toFloat().coerceIn(0f, 1f) * size.width
         drawRect(Colori.deck(deck.indice), Offset(px - 1f, y), Size(2.dp.toPx(), altezza))

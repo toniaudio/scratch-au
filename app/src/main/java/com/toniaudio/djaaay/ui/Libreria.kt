@@ -251,8 +251,9 @@ private fun RigaBrano(
 
 @Composable
 private fun RigaCartella(nome: String, quanti: Int, onTocco: () -> Unit) {
+    val tocco by rememberUpdatedState(onTocco)  // sottocartella con lo stesso nome nella stessa riga
     Row(
-        Modifier.fillMaxWidth().height(28.dp).pointerInput(nome) { detectTapGestures { onTocco() } }.padding(horizontal = 9.dp),
+        Modifier.fillMaxWidth().height(28.dp).pointerInput(nome) { detectTapGestures { tocco() } }.padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(nome, color = Colori.Testo, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,

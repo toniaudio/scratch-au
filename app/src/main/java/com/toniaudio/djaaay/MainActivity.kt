@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
         val (s, c, nuova) = Sessione.prendi(this)
         stato = s
         controllore = c
-        if (!nuova) controllore.riapertura()
+        if (nuova) Registrazione.recupera(this) else controllore.riapertura()
         // collegamento diretto scelto: si riapre (il permesso USB Android lo può chiedere di nuovo)
         if (stato.opzioni.usbDiretto && Motore.usbDirettoStato()[0] == 0) controllore.usbDiretto(true)
         Sessione.avvisoArresto?.let { controllore.mostra(it) }

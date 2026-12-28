@@ -177,7 +177,7 @@ void Effetto::prepara(double sampleRate) {
     const auto cattura = static_cast<size_t>(kCattura * sampleRate);
     catturaL_.assign(cattura, 0.0f);
     catturaR_.assign(cattura, 0.0f);
-    catturati_ = 0;
+    catturati_ = static_cast<int64_t>(cattura);  // come se avesse già registrato silenzio: l'ancora del roll non va mai sotto zero
     for (int e = 0; e < 3; ++e) {
         svuota(e);
         mandata_[e] = 0.0f;
@@ -217,7 +217,6 @@ float Effetto::leggiRoll(const VoceRoll& v, double passo, bool indietro, bool si
     const double pos = v.pos, lunghezza = v.lunghezza;
     const auto cap = static_cast<int64_t>(catturaL_.size());
     const std::vector<float>& b = sinistro ? catturaL_ : catturaR_;
-    const double vecchio = static_cast<double>(std::max<int64_t>(0, catturati_ - cap + 2));
     const double nuovo = static_cast<double>(catturati_ - 2);
     const int n = passo > 1.0 ? std::min(4, static_cast<int>(std::ceil(passo))) : 1;
     float somma = 0.0f;
@@ -226,7 +225,7 @@ float Effetto::leggiRoll(const VoceRoll& v, double passo, bool indietro, bool si
         // mai dopo la fine del pezzo (il colpo seguente): si torna indietro a specchio, senza gradini
         if (indietro ? o < 0.0 : o > lunghezza) o = indietro ? -o : 2.0 * lunghezza - o;
         double p = indietro ? static_cast<double>(v.ancora) - 1.0 - o : static_cast<double>(v.ancora) - lunghezza + o;
-        p = std::clamp(p, vecchio, nuovo);
+        p = std::clamp(p, 0.0, nuovo);  // il pezzo che si ripete non viene mai sovrascritto (render)
         const auto k = static_cast<int64_t>(p);
         const float f = static_cast<float>(p - static_cast<double>(k));
         const float a = b[static_cast<size_t>(k % cap)], c = b[static_cast<size_t>((k + 1) % cap)];
@@ -288,17 +287,28 @@ void Effetto::pezzo(float* l, float* r, int n, bool insert, bool mandate, int fa
 
     if (insert) {  // cattura e ROLL: prima del fader (il roll resta legato al fader)
         // Il deck viene registrato negli ultimi secondi: il ROLL ripete il pezzo appena prima di quando lo si accende.
-        // Mentre il roll suona si continua a registrare (riaccendendolo subito dopo il pezzo è senza giunte) ma ci si
-        // ferma prima di sovrascrivere il pezzo più lungo che si può ripetere (0,3 della memoria, più un margine).
+        // Mentre il roll suona si continua a registrare (riaccendendolo subito dopo il pezzo è quello di adesso), ma il
+        // pezzo più lungo che si può ripetere (0,3 della memoria, più un margine) non si sovrascrive: arrivati lì si
+        // salta subito dopo, dove intanto si è copiato l'ultimo tratto (così prima del punto attuale c'è sempre un pezzo intero).
         const auto cap = static_cast<int64_t>(catturaL_.size());
-        const auto margine = static_cast<int64_t>(0.3 * static_cast<double>(cap)) + incrocioMax_ + static_cast<int64_t>(0.1 * sr_);
-        if (!rollVivo_ || catturati_ + n <= rollAncora_ + cap - margine) {
-            for (int i = 0; i < n; ++i) {
-                const auto k = static_cast<size_t>((catturati_ + i) % cap);
-                catturaL_[k] = l[i];
-                catturaR_[k] = r[i];
+        const auto pezzo = static_cast<int64_t>(0.3 * static_cast<double>(cap));
+        const int64_t limite = cap - pezzo - incrocioMax_ - static_cast<int64_t>(0.1 * sr_);
+        for (int i = 0; i < n; ++i, ++catturati_) {
+            if (rollVivo_) {
+                int64_t avanti = (catturati_ - rollAncora_) % cap;  // strada fatta dopo la fine del pezzo
+                if (avanti == limite) {
+                    catturati_ += cap - limite + pezzo;
+                    avanti = pezzo;
+                }
+                if (avanti >= limite - pezzo) {
+                    const auto k = static_cast<size_t>((rollAncora_ + avanti - (limite - pezzo)) % cap);
+                    catturaL_[k] = l[i];
+                    catturaR_[k] = r[i];
+                }
             }
-            catturati_ += n;
+            const auto k = static_cast<size_t>(catturati_ % cap);
+            catturaL_[k] = l[i];
+            catturaR_[k] = r[i];
         }
 
         // --- ROLL (prima degli altri effetti: l'eco ripete il roll). Si ripete il pezzo appena prima di quando lo si

@@ -93,6 +93,7 @@ class Controllore(
     private val aTempoSalvati = BooleanArray(8)  // A TEMPO della volta prima, finché il suono non torna
     private val tagliSalvati = arrayOfNulls<Pair<Float, Float>>(8)  // EDIT della volta prima, finché il suono non torna
     private val caricamenti = arrayOfNulls<Job>(2)
+    private val caricamentiPad = arrayOfNulls<Job>(8)
     private val playInAttesa = arrayOfNulls<Boolean>(2)  // non null finché il brano nuovo non è nel deck
 
     init {
@@ -705,7 +706,9 @@ class Controllore(
     }
 
     fun rec() {
-        if (stato.mixer.rec) {
+        if (registraDvsFino != 0L) {
+            fineRegistraDvs()  // sta registrando il segnale DVS: il tasto chiude quella
+        } else if (stato.mixer.rec) {
             piattaforma.fermaRec()
             stato.mixer.rec = false
             mostra("Registrazione salvata in Musica/DVS")
@@ -1591,8 +1594,12 @@ class Controllore(
     }
 
     private fun controllaRegistraDvs() {
-        if (registraDvsFino == 0L || orologio() < registraDvsFino) return
+        if (registraDvsFino != 0L && orologio() >= registraDvsFino) fineRegistraDvs()
+    }
+
+    private fun fineRegistraDvs() {
         piattaforma.fermaRec()
+        stato.mixer.rec = false
         ponte.impostaDvs(ParDvs.REGISTRA, -1f)
         registraDvsFino = 0L
         mostra("Segnale salvato in Musica/DVS: mandamelo in chat")
@@ -1881,6 +1888,8 @@ class Controllore(
 
     fun campioneTogli(i: Int) {
         val pad = stato.campionatore.pad[i]
+        caricamentiPad[i]?.cancel()
+        pad.caricamento = null
         ponte.campionatore(CmdCampione.TOGLI, i)
         pad.brano = null
         pad.bpm = 0.0
@@ -1950,8 +1959,9 @@ class Controllore(
         val pad = stato.campionatore.pad[i]
         stato.campionatore.scegliPer = null
         stato.libreriaAperta = false
+        caricamentiPad[i]?.cancel()  // vale l'ultimo suono scelto, non l'ultimo che finisce di caricarsi
         pad.caricamento = 0f
-        scope.launch {
+        caricamentiPad[i] = scope.launch {
             try {
                 // il pad suona solo il brano intero
                 piattaforma.carica(brano) { c ->
@@ -2041,7 +2051,8 @@ class Controllore(
     fun escursione(percento: Int) {
         stato.opzioni.escursione = percento
         faderPitch.clear()  // con la scala nuova i fader del controller devono riagganciare
-        for (d in stato.deck) impostaPitch(d.indice, d.pitch)  // riporta il pitch entro la nuova escursione
+        // riporta il pitch entro la nuova escursione (col SYNC il tempo lo dà la guida: resta agganciato)
+        for (d in stato.deck) if (!d.sincro) impostaPitch(d.indice, d.pitch)
         salvaOpzioni()
     }
 

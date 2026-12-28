@@ -94,7 +94,7 @@ private fun CentroEsterno(app: StatoApp, modifier: Modifier) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             for (canale in 0..1) {
                 Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Meter(app.deck[canale].livello, Modifier.width(8.dp).weight(1f))
+                    Meter({ app.deck[canale].livello }, Modifier.width(8.dp).weight(1f))
                     Etichetta(app.deck[canale].lettera, Colori.Spento, 11.sp)
                 }
             }
@@ -139,7 +139,7 @@ private fun CentroDeck(app: StatoApp, c: Controllore, modifier: Modifier) {
 @Composable
 private fun VolumeConMeter(app: StatoApp, c: Controllore, canale: Int, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        val meter = @Composable { Meter(app.deck[canale].livello, Modifier.width(6.dp).fillMaxHeight()) }
+        val meter = @Composable { Meter({ app.deck[canale].livello }, Modifier.width(6.dp).fillMaxHeight()) }
         if (canale == 1) meter()
         Assegnabile(app, c, AzioneMidi.VOLUME, canale, Modifier.fillMaxHeight()) {
             FaderVerticale(
@@ -179,8 +179,8 @@ private fun MixerTelefono(app: StatoApp, c: Controllore, modifier: Modifier) {
                         Manopola(m.master, { c.master(it) }, diametro = 36.dp, predefinito = 0.8f)
                     }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Meter(m.livelloL, Modifier.width(6.dp).fillMaxHeight())
-                        Meter(m.livelloR, Modifier.width(6.dp).fillMaxHeight())
+                        Meter({ m.livelloL }, Modifier.width(6.dp).fillMaxHeight())
+                        Meter({ m.livelloR }, Modifier.width(6.dp).fillMaxHeight())
                     }
                     Etichetta("LIM", if (m.limita) Colori.RossoMeter else Colori.Scuro, 8.sp)
                     // cuffie: CUE/MASTER e volume

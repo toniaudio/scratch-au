@@ -89,13 +89,18 @@ void Registratore::ferma() {
     attiva_.store(false, std::memory_order_release);  // il thread audio smette di scrivere
     fine_.store(true);
     if (scrittore_.joinable()) scrittore_.join();
-    // completa le dimensioni nell'intestazione
-    const uint64_t byteDati = frameNelFile_.load() * 4;
-    const uint32_t limite = static_cast<uint32_t>(std::min<uint64_t>(byteDati, 0xFFFFFFFFull - 36));
-    std::fflush(file_);
-    if (std::fseek(file_, 0, SEEK_SET) == 0) intestazione(file_, sampleRate_, limite);
+    aggiornaIntestazione();
     std::fclose(file_);
     file_ = nullptr;
+}
+
+// Le dimensioni di quello che c'è finora nell'intestazione, poi di nuovo in fondo al file
+void Registratore::aggiornaIntestazione() {
+    const uint64_t byteDati = frameNelFile_.load() * 4;
+    const uint32_t limite = static_cast<uint32_t>(std::min<uint64_t>(byteDati, 0xFFFFFFFFull - 36));
+    if (std::fseek(file_, 0, SEEK_SET) == 0) intestazione(file_, sampleRate_, limite);
+    std::fseek(file_, 0, SEEK_END);
+    std::fflush(file_);
 }
 
 double Registratore::secondi() const {
@@ -137,8 +142,14 @@ size_t Registratore::svuota() {
 }
 
 void Registratore::lavora() {
+    uint64_t salvati = 0;
     while (!fine_.load()) {
         if (svuota() == 0) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        // ogni 5 s il file è già un WAV valido: se l'app si chiude di colpo il set non si perde
+        if (frameNelFile_.load() - salvati >= 5u * static_cast<uint64_t>(sampleRate_)) {
+            salvati = frameNelFile_.load();
+            aggiornaIntestazione();
+        }
     }
     svuota();  // quello che il thread audio ha scritto prima dello stop
 }

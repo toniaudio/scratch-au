@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,14 +79,14 @@ fun PannelloDeck(app: StatoApp, d: Int, c: Controllore, modifier: Modifier = Mod
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Assegnabile(app, c, AzioneMidi.CUE, d, Modifier.weight(1f).height(m.tasto)) {
                         val lampo by produceState(false) { while (true) { delay(25); value = lampoCue() } }
-                        val luce = luceCue(deck, lampo)
+                        val luce by remember(deck) { derivedStateOf { luceCue(deck, lampo) } }
                         Tasto(Modifier.fillMaxSize(), acceso = luce, onPremi = { c.cueGiu(d) }, onRilascia = { c.cueSu(d) }) {
                             Etichetta("CUE", if (luce) Colori.Sfondo else Colori.Testo, m.testoTasto)
                         }
                     }
                     Assegnabile(app, c, AzioneMidi.PLAY, d, Modifier.weight(1f).height(m.tasto)) {
                         val lampo by produceState(false) { while (true) { delay(25); value = lampoCue() } }
-                        val luce = lucePlay(deck, lampo)
+                        val luce by remember(deck) { derivedStateOf { lucePlay(deck, lampo) } }
                         Tasto(Modifier.fillMaxSize(), acceso = luce, onTocco = { c.playPausa(d) }) {
                             SimboloPlay(luce, if (m.telefono) 16.dp else 12.dp)
                         }

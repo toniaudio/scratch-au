@@ -49,6 +49,7 @@ void Mixer::prepara(double sampleRate) {
             for (auto& b : s.classico[c]) b.azzera();
             s.filtro[c].azzera();
         }
+        s.eqImpostato = false;  // coefficienti da rifare alla frequenza nuova
     }
     smooth_ = coeffSmooth(0.001f, sr_);       // crossfader: 1 ms, i tagli restano netti
     rilascio_ = 1.0f - coeffSmooth(0.15f, sr_);

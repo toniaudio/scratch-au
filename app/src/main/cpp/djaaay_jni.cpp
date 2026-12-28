@@ -173,7 +173,8 @@ private:
         if (anticipoAttivo_) {
             // Android può chiedere tutto il buffer di fila (2 burst alla partenza o dopo un ritardo): + mezzo burst
             obiettivo_ = std::max(2 * burst, stream_->getBufferSizeInFrames()) + burst / 2;
-            anticipo_.prepara(std::max(4 * burst, stream_->getBufferCapacityInFrames()), stream_->getChannelCount());
+            // sempre più grande dell'obiettivo, altrimenti riempi() non finirebbe mai
+            anticipo_.prepara(std::max(4 * burst, stream_->getBufferCapacityInFrames()) + burst, stream_->getChannelCount());
             riempi(obiettivo_);  // pieno prima della partenza
             calcola_ = true;
             produttore_ = std::thread([this] { produci(); });
@@ -343,7 +344,6 @@ public:
     // Cuffie/altoparlante/scheda USB cambiati: Oboe ha già chiuso il flusso, lo riapriamo sul nuovo dispositivo
     void onErrorAfterClose(oboe::AudioStream* chiuso, oboe::Result errore) override {
         registro().scrivi("USCITA chiusa da Android: %s", oboe::convertToText(errore));
-        if (errore != oboe::Result::ErrorDisconnected) return;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (stream_.get() != chiuso) return;  // nel frattempo l'app l'ha chiuso o riaperto lei

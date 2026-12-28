@@ -366,9 +366,10 @@ fun SimboloCurva(curva: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Meter verticale (verde/giallo/rosso). `livello` 0…1. */
+/** Meter verticale (verde/giallo/rosso). `livello` 0…1, letto solo mentre si disegna: a ogni fotogramma si ridisegna
+ *  il meter, non tutto il pannello che lo contiene. */
 @Composable
-fun Meter(livello: Float, modifier: Modifier = Modifier) {
+fun Meter(livello: () -> Float, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val arrot = CornerRadius(size.width / 2)
         drawRoundRect(
@@ -379,7 +380,7 @@ fun Meter(livello: Float, modifier: Modifier = Modifier) {
             cornerRadius = arrot,
         )
         // la parte spenta copre dall'alto fino al livello (scala in radice: si vedono anche i suoni bassi)
-        val acceso = kotlin.math.sqrt(livello.coerceIn(0f, 1f))
+        val acceso = kotlin.math.sqrt(livello().coerceIn(0f, 1f))
         drawRect(Colori.Sfondo, size = Size(size.width, size.height * (1f - acceso)))
     }
 }
