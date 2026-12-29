@@ -49,9 +49,17 @@ data class Playlist(val nome: String, val voci: List<VocePlaylist> = emptyList()
     }
 }
 
-/** Waveform di un brano: per livello di zoom [bassi…, medi…, alti…] (0…255), colonne di 64·2^livello frame. */
+/** Quante fasce ha la waveform, dai bassi agli alti (cassa, basso, voce, attacchi, piatti), come in engine/Analisi.h. */
+const val FASCE_ONDA = 5
+
+/** Waveform di un brano: per livello di zoom le fasce una dopo l'altra (0…255), colonne di 64·2^livello frame. */
 class Waveform(val livelli: List<ByteArray>, val frequenza: Int) {
-    fun colonne(livello: Int) = livelli[livello].size / 3
+    fun colonne(livello: Int) = livelli[livello].size / FASCE_ONDA
+    /** La fascia più forte in quella colonna, 0…1. */
+    fun picco(livello: Int, colonna: Int): Float {
+        val n = colonne(livello)
+        return (0 until FASCE_ONDA).maxOf { livelli[livello][it * n + colonna].toInt() and 0xFF } / 255f
+    }
     fun framePerColonna(livello: Int) = 64 shl livello
 }
 
@@ -472,7 +480,8 @@ class StatoApp {
     val opzioni = Opzioni()
     var opzioniAperte by mutableStateOf(false)
     var schedaOpzioni by mutableIntStateOf(0)  // 0 generale, 1 audio, 2 midi, 3 dvs
-    var zoomSecondi by mutableFloatStateOf(6f)  // secondi visibili nelle waveform (telefono: un terzo, vedi Onde)
+    var zoomSecondi by mutableFloatStateOf(6f)  // secondi visibili nelle waveform (telefono: un terzo, vedi Onde); 1,5…60
+    var zoomDeck by mutableIntStateOf(-1)  // telefono: finestra dello zoom aperta accanto all'onda di questo deck, -1 = chiusa
     var messaggio by mutableStateOf<String?>(null)
     var diagnostica by mutableStateOf("")
 

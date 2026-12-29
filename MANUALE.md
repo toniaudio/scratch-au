@@ -134,9 +134,12 @@ Tasto **DVS** del deck: il deck segue il vinile timecode. Vedi la sezione 11.
 - **Tocco sulla panoramica:** salta in quel punto. **Trascina:** il brano segue il dito.
   **In play** il dito va **tenuto 2 secondi** prima del salto (c'è un segno e una barretta che si riempie): serve
   a non saltare per sbaglio.
+- **Zoom (telefono):** tocca la **lettera con la freccina** in cima all'onda: si apre una finestrella col cursore e i tasti
+  − / +. Più zoom = l'onda **scorre più veloce** e si vede più da vicino. Vale per i due deck e resta salvato.
 - **Due dita sull'onda:** zoom. Sul telefono funziona **a deck fermo** (in play le dita fanno scratch); lo zoom vale per
   tutti e due i deck.
 - Il **loop** attivo è velato di verde con i bordi.
+- **Colori:** dal più scuro (cassa) al più chiaro (piatti), in 5 fasce, sempre nel colore del deck.
 - I due deck a tempo hanno battiti larghi uguali: waveform e griglia si "stirano" col pitch.
 
 ---

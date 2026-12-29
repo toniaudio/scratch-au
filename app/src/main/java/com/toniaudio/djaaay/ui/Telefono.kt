@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,11 +39,15 @@ import com.toniaudio.djaaay.StatoApp
 import com.toniaudio.djaaay.hzFiltroFx
 import com.toniaudio.djaaay.testoFiltroFx
 import com.toniaudio.djaaay.testoFx
+import kotlin.math.exp
+import kotlin.math.ln
 
 private val kTrackpad = 80.dp      // altezza della fila in basso
 private val kCentro = 272.dp       // crossfader e comandi comuni, tra i trackpad
 private val kOnde = 158.dp         // le due onde
 private const val kZoomInPiedi = 3f  // l'onda in piedi è un terzo di quella sdraiata: stesso ingrandimento, un terzo dei secondi
+private const val kZoomMin = 1.5f    // secondi (dell'onda sdraiata) allo zoom massimo e minimo
+private const val kZoomMax = 60f
 private const val kRoll = 3        // SLIP ROLL in EFFETTI
 
 /**
@@ -78,6 +84,7 @@ fun CorpoTelefono(app: StatoApp, c: Controllore, modifier: Modifier = Modifier) 
             }
         }
         ComandiComuni(app, c, Modifier.align(Alignment.BottomCenter).width(centro).height(kTrackpad + 18.dp).padding(bottom = 5.dp))
+        if (app.zoomDeck >= 0) FinestraZoom(app, c)
         // MODIFICA del campionatore: il menu o l'EDIT del pad sopra la pagina
         val menu = app.campionatore.menu != null
         if (menu || app.campionatore.edit != null) {
@@ -238,16 +245,12 @@ private fun Onde(app: StatoApp, c: Controllore, modifier: Modifier) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     OndaVerticale(
                         s, app.zoomSecondi / kZoomInPiedi, app.opzioni.sensibilita,
-                        onZoom = { app.zoomSecondi = (it * kZoomInPiedi).coerceIn(1.5f, 60f) },
+                        onZoom = { app.zoomSecondi = (it * kZoomInPiedi).coerceIn(kZoomMin, kZoomMax) },
                         onVai = { c.vai(d, it) },
                         onToccoInizio = { c.toccoInizio(d) }, onToccoSposta = { c.toccoSposta(d, it) }, onToccoFine = { c.toccoFine(d) },
                         modifier = Modifier.fillMaxSize(),
                     )
-                    Box(
-                        Modifier.align(if (d == 0) Alignment.TopStart else Alignment.TopEnd).padding(horizontal = kPanoramica + 3.dp, vertical = 3.dp)
-                            .size(16.dp).background(Colori.deck(d), RoundedCornerShape(4.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(s.lettera, color = Colori.Sfondo, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
+                    LetteraZoom(app, d, s.lettera, Modifier.align(if (d == 0) Alignment.TopStart else Alignment.TopEnd))
                 }
             }
         }
@@ -257,6 +260,61 @@ private fun Onde(app: StatoApp, c: Controllore, modifier: Modifier) {
             val a = if (deck.size > 1) size.width - da else size.width
             drawLine(Color.White.copy(alpha = 0.35f), Offset(da, y), Offset(a, y), 6.dp.toPx())
             drawLine(Color.White, Offset(da, y), Offset(a, y), 2.dp.toPx())
+        }
+    }
+}
+
+/** La lettera del deck in trasparenza sull'onda, con una freccina: un tocco apre la finestra dello zoom. */
+@Composable
+private fun LetteraZoom(app: StatoApp, d: Int, lettera: String, modifier: Modifier) {
+    Tasto(
+        modifier.padding(horizontal = kPanoramica).size(width = 40.dp, height = 30.dp), riquadro = false,
+        onTocco = { app.zoomDeck = d },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val colore = Color.White.copy(alpha = 0.5f)
+            Text(lettera, color = colore, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Canvas(Modifier.size(width = 8.dp, height = 5.dp)) {
+                val punta = Offset(size.width / 2, size.height)
+                drawLine(colore, Offset.Zero, punta, 1.5.dp.toPx(), StrokeCap.Round)
+                drawLine(colore, Offset(size.width, 0f), punta, 1.5.dp.toPx(), StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/**
+ * Finestra dello zoom, di fianco alle onde così si vede subito l'effetto: più zoom = meno secondi sullo schermo = l'onda
+ * scorre più veloce. Vale per tutti e due i deck (a tempo i battiti restano larghi uguali). Un tocco fuori la chiude.
+ */
+@Composable
+private fun FinestraZoom(app: StatoApp, c: Controllore) {
+    // corsa logaritmica: ogni passo cambia della stessa proporzione
+    val corsa = ln(kZoomMin / kZoomMax)
+    val valore = ln(app.zoomSecondi / kZoomMax) / corsa
+    val imposta = { v: Float -> app.zoomSecondi = kZoomMax * exp(v.coerceIn(0f, 1f) * corsa) }
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { app.zoomDeck = -1; c.salvaOpzioni() } }) {
+        // a sinistra o a destra delle onde: spostata dal centro di mezza finestra più mezze onde
+        val lato = (250.dp + kOnde) / 2 + 6.dp
+        Column(
+            Modifier.align(Alignment.TopCenter).offset(x = if (app.zoomDeck == 0) -lato else lato, y = 4.dp).width(250.dp)
+                .background(Colori.Pannello, RoundedCornerShape(12.dp)).border(1.dp, Colori.Scuro, RoundedCornerShape(12.dp))
+                .pointerInput(Unit) { detectTapGestures { } }.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Etichetta("ZOOM ONDE", Colori.Testo, 11.sp)
+                Etichetta("%.1f s".format(app.zoomSecondi / kZoomInPiedi), Colori.Spento, 11.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Tasto(Modifier.size(40.dp), onTocco = { imposta(valore - 0.1f) }) { Etichetta("−", Colori.Testo, 18.sp) }
+                CursoreSottile(valore, imposta, Modifier.weight(1f))
+                Tasto(Modifier.size(40.dp), onTocco = { imposta(valore + 0.1f) }) { Etichetta("+", Colori.Testo, 18.sp) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Etichetta("scorre piano", Colori.Spento, 9.sp)
+                Etichetta("scorre veloce", Colori.Spento, 9.sp)
+            }
         }
     }
 }

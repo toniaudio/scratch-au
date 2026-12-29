@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -28,14 +29,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.toniaudio.djaaay.FASCE_ONDA
 import com.toniaudio.djaaay.LUNGHEZZE_LOOP
 import com.toniaudio.djaaay.StatoDeck
 import kotlin.math.ceil
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Col brano in play, quanto tenere il dito sulla panoramica prima del salto. */
 private const val kAttesaSalto = 2000L
@@ -266,12 +269,39 @@ private fun DrawScope.disegnaDeck(
     }
 }
 
-// Altezze: l'analisi salva la radice quadrata del picco; la potenza 1,6 ridà stacco ai colpi senza far sparire il piano.
-private val kAltezza = FloatArray(256) { (it / 255f).pow(1.6f) }
-private const val kCodaSecondi = 0.012f  // bassi e medi scendono in ~12 ms: attacco netto, niente dentini dell'onda
+/**
+ * Una fascia dell'onda (cassa, basso, voce, attacchi, piatti): si disegnano una sull'altra, dalla più larga alla più stretta.
+ * L'analisi salva la radice quadrata del picco; la potenza 1,6 ridà stacco ai colpi senza far sparire il piano.
+ */
+private class Fascia(guadagno: Float, ampiezza: Float) {
+    val altezza = FloatArray(256) { minOf(1f, it / 255f * sqrt(guadagno)).pow(1.6f) * ampiezza }
+}
+private val kFasce = arrayOf(Fascia(1f, 0.97f), Fascia(1.5f, 0.92f), Fascia(2.2f, 0.84f), Fascia(1.8f, 0.5f), Fascia(1.8f, 0.32f))
+private const val kToni = 3
+private const val kCiclo = 0.015f  // ±15 ms: dentro ai cicli dell'onda le creste sono chiare e le valli scure, così si vede la grana
+private const val kBordo = 0.62f   // il bordo esterno di ogni fascia è più scuro del cuore (che è largo kCuore)
+private const val kCuore = 0.72f
+
+/** Colori per deck, fascia e tono (scuro, medio, chiaro): sempre il colore del deck, quasi bianco solo sui piatti. */
+private val kColoriOnda = Array(2) { d ->
+    val bassi = Colori.deckBassi(d)
+    val deck = Colori.deck(d)
+    fun scuro(c: Color, k: Float) = lerp(Color.Black, c, k)
+    listOf(
+        scuro(bassi, 0.6f) to lerp(bassi, deck, 0.12f),
+        scuro(lerp(bassi, deck, 0.5f), 0.75f) to lerp(bassi, deck, 0.8f),
+        scuro(deck, 0.75f) to deck,
+        lerp(deck, Colori.Alti, 0.15f) to lerp(deck, Colori.Alti, 0.4f),
+        lerp(deck, Colori.Alti, 0.6f) to Colori.Alti,
+    ).map { (a, b) -> List(kToni) { lerp(a, b, it / (kToni - 1f)) } }
+}
+private val kColoriBordo = kColoriOnda.map { f -> f.map { t -> IntArray(kToni) { lerp(Color.Black, t[it], kBordo).toArgb() } } }
+private val kColoriCuore = kColoriOnda.map { f -> f.map { t -> IntArray(kToni) { t[it].toArgb() } } }
 
 // buffer riusati a ogni fotogramma (solo thread dell'interfaccia; il canvas copia i punti quando disegna)
-private var righe = Array(3) { FloatArray(0) }
+private var bordi = Array(kToni) { FloatArray(0) }
+private var cuori = Array(kToni) { FloatArray(0) }
+private val quanti = IntArray(kToni)
 private val pennello = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
 private fun riga(v: FloatArray, n: Int, x: Float, centro: Float, mezza: Float) {
@@ -280,7 +310,7 @@ private fun riga(v: FloatArray, n: Int, x: Float, centro: Float, mezza: Float) {
 
 /**
  * Ogni barra è una colonna dell'analisi (il picco di tutto il suo pezzo di brano) e scorre con lui, anche di frazioni
- * di pixel: nessun colpo si perde e l'onda non "frigge" mentre si muove.
+ * di pixel: nessun colpo si perde e l'onda non "frigge" mentre si muove (anche il tono dipende solo dal brano).
  */
 private fun DrawScope.disegnaOnda(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, pxAlSecondo: Float, altezza: Float) {
     val framePerPx = wf.frequenza / pxAlSecondo
@@ -295,33 +325,40 @@ private fun DrawScope.disegnaOnda(deck: StatoDeck, wf: com.toniaudio.djaaay.Wave
     val prima = max(0, floor((deck.posizione - mezzo) / secondi).toInt())
     val dopo = min(colonne, ceil((deck.posizione + mezzo) / secondi).toInt() + 1)
     if (dopo <= prima) return
-    val coda = exp(-secondi.toFloat() / kCodaSecondi)
-    val inizio = max(0, prima - (3 * kCodaSecondi / secondi).toInt())  // le code cominciano prima del bordo sinistro
     val punti = (dopo - prima) * 4
-    if (righe[0].size < punti) righe = Array(3) { FloatArray(punti * 2) }
-    val centro = altezza / 2
-    var b = 0f
-    var m = 0f
-    var n = 0
-    for (col in inizio until dopo) {
-        b = max(kAltezza[dati[col].toInt() and 0xFF], b * coda)
-        m = max(kAltezza[dati[colonne + col].toInt() and 0xFF], m * coda)
-        if (col < prima) continue
-        val a = kAltezza[dati[2 * colonne + col].toInt() and 0xFF]
-        val x = (size.width / 2 + ((col + 0.5) * secondi - deck.posizione) * pxAlSecondo).toFloat()
-        riga(righe[0], n, x, centro, b * 0.95f * centro)
-        riga(righe[1], n, x, centro, m * 0.8f * centro)
-        riga(righe[2], n, x, centro, a * 0.47f * centro)  // bianco basso: prevale il colore del deck
-        n += 4
+    if (bordi[0].size < punti) {
+        bordi = Array(kToni) { FloatArray(punti * 2) }
+        cuori = Array(kToni) { FloatArray(punti * 2) }
     }
+    val vicine = (kCiclo / secondi).roundToInt()
+    val centro = altezza / 2
     pennello.strokeWidth = largo + 0.3f  // un filo di sovrapposizione: niente fessure tra le barre
-    val colori = intArrayOf(
-        Colori.deckBassi(deck.indice).toArgb(), Colori.deck(deck.indice).toArgb(), Colori.Alti.toArgb(),
-    )
-    drawIntoCanvas { canvas ->
-        for (banda in 0..2) {
-            pennello.color = colori[banda]
-            canvas.nativeCanvas.drawLines(righe[banda], 0, n, pennello)
+    for (f in 0 until FASCE_ONDA) {
+        quanti.fill(0)
+        val base = f * colonne
+        for (col in prima until dopo) {
+            val v = dati[base + col].toInt() and 0xFF
+            if (v == 0) continue
+            var massimo = v
+            for (k in max(0, col - vicine)..min(colonne - 1, col + vicine)) massimo = max(massimo, dati[base + k].toInt() and 0xFF)
+            val r = v / massimo.toFloat()
+            val tono = if (r > 0.91f) 2 else if (r > 0.74f) 1 else 0
+            val x = (size.width / 2 + ((col + 0.5) * secondi - deck.posizione) * pxAlSecondo).toFloat()
+            val mezza = kFasce[f].altezza[v] * centro
+            riga(bordi[tono], quanti[tono], x, centro, mezza)
+            riga(cuori[tono], quanti[tono], x, centro, mezza * kCuore)
+            quanti[tono] += 4
+        }
+        drawIntoCanvas { canvas ->
+            // le due fasce chiare in mezzo sono strette: senza bordo scuro
+            if (f < 3) for (t in 0 until kToni) {
+                pennello.color = kColoriBordo[deck.indice][f][t]
+                canvas.nativeCanvas.drawLines(bordi[t], 0, quanti[t], pennello)
+            }
+            for (t in 0 until kToni) {
+                pennello.color = kColoriCuore[deck.indice][f][t]
+                canvas.nativeCanvas.drawLines(if (f < 3) cuori[t] else bordi[t], 0, quanti[t], pennello)
+            }
         }
     }
 }
@@ -390,8 +427,9 @@ private class Panoramica {
 
 private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, y: Float, altezza: Float, pronta: Panoramica) {
     drawRect(Color.Black.copy(alpha = 0.6f), Offset(0f, y), Size(size.width, altezza))
-    val ultimo = wf.livelli.size - 1
-    val dati = wf.livelli[ultimo]
+    // il livello più lontano con almeno una colonna per riga
+    var ultimo = wf.livelli.size - 1
+    while (ultimo > 0 && wf.colonne(ultimo) < size.width / 2f) ultimo--
     val colonne = wf.colonne(ultimo)
     if (colonne == 0) return
     // colonne in proporzione alla durata: mentre si decodifica la parte che manca resta vuota
@@ -406,8 +444,7 @@ private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaa
             val x = i * 2f
             val col = (x / size.width * colonneTotali).toInt()
             if (col >= colonne) break
-            val v = maxOf(dati[col].toInt() and 0xFF, dati[colonne + col].toInt() and 0xFF, dati[2 * colonne + col].toInt() and 0xFF) / 255f
-            riga(pronta.punti, pronta.n, x, y + altezza / 2, v * altezza / 2)
+            riga(pronta.punti, pronta.n, x, y + altezza / 2, wf.picco(ultimo, col).pow(1.6f) * altezza / 2)
             pronta.n += 4
         }
     }

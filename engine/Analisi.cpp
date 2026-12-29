@@ -27,21 +27,17 @@ void costruisciLivelli(Waveform& w) {
         Waveform::Livello l;
         l.framePerColonna = prima.framePerColonna * 2;
         const size_t m = (prima.colonne() + 1) / 2;
-        l.bassi.resize(m);
-        l.medi.resize(m);
-        l.alti.resize(m);
-        for (size_t i = 0; i < m; ++i) {
-            const size_t j = std::min(2 * i + 1, prima.colonne() - 1);
-            l.bassi[i] = std::max(prima.bassi[2 * i], prima.bassi[j]);
-            l.medi[i] = std::max(prima.medi[2 * i], prima.medi[j]);
-            l.alti[i] = std::max(prima.alti[2 * i], prima.alti[j]);
+        for (int k = 0; k < Waveform::kFasce; ++k) {
+            const auto& da = prima.fasce[k];
+            l.fasce[k].resize(m);
+            for (size_t i = 0; i < m; ++i) l.fasce[k][i] = std::max(da[2 * i], da[std::min(2 * i + 1, da.size() - 1)]);
         }
         w.livelli.push_back(std::move(l));
     }
 }
 
 const char kFirma[4] = {'D', 'V', 'S', 'W'};
-constexpr uint32_t kVersioneFile = 9;  // 9: deriva confermata sui kick veri · 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti · 7: break senza cassa · 8: griglia fissa sui kick
+constexpr uint32_t kVersioneFile = 10;  // 10: waveform a 5 fasce · 9: deriva confermata sui kick veri · 2: BPM e prima battuta · 3: griglia variabile · 4: mix · 5: tempi 3/2, deriva su 16 battute · 6: tempo locale, griglia fissa a tratti · 7: break senza cassa · 8: griglia fissa sui kick
 
 }  // namespace
 
@@ -58,8 +54,7 @@ bool salvaWaveform(const Waveform& w, const Tempo& tempo, const char* percorso) 
     const uint64_t battiti = tempo.battiti.size();
     ok = ok && std::fwrite(&battiti, sizeof battiti, 1, f) == 1 &&
          (battiti == 0 || std::fwrite(tempo.battiti.data(), sizeof(double), battiti, f) == battiti);
-    for (const auto* banda : {&l.bassi, &l.medi, &l.alti})
-        ok = ok && std::fwrite(banda->data(), 1, banda->size(), f) == banda->size();
+    for (const auto& fascia : l.fasce) ok = ok && std::fwrite(fascia.data(), 1, fascia.size(), f) == fascia.size();
     return std::fclose(f) == 0 && ok;
 }
 
@@ -84,9 +79,9 @@ bool caricaWaveform(const char* percorso, Waveform& w, Tempo& tempo) {
     }
     Waveform::Livello l;
     if (ok) {
-        for (auto* banda : {&l.bassi, &l.medi, &l.alti}) {
-            banda->resize(static_cast<size_t>(colonne));
-            ok = ok && std::fread(banda->data(), 1, banda->size(), f) == banda->size();
+        for (auto& fascia : l.fasce) {
+            fascia.resize(static_cast<size_t>(colonne));
+            ok = ok && std::fread(fascia.data(), 1, fascia.size(), f) == fascia.size();
         }
     }
     std::fclose(f);
@@ -962,17 +957,26 @@ static Tempo tempoDaCurva(const std::vector<float>& grezza, double finestreAlSec
 }
 
 AnalisiProgressiva::AnalisiProgressiva(double sampleRate) : sr_(0.5 * sampleRate), passo_(passoAttacchi(0.5 * sampleRate)) {
-    // stesse bande dell'EQ del mixer (250 Hz e 2,5 kHz) per la waveform; per gli attacchi 150 Hz e 4 kHz
-    eqOnda_.imposta(250.0f, 2500.0f, static_cast<float>(sr_));
+    for (int k = 0; k < Waveform::kFasce - 1; ++k) tagli_[k].imposta(Waveform::kTagli[k], static_cast<float>(sr_));
+    // per gli attacchi 150 Hz e 4 kHz
     eqTempo_.imposta(150.0f, std::min(4000.0f, 0.4f * static_cast<float>(sr_)), static_cast<float>(sr_));
 }
 
-// Fine di una colonna della waveform (picchi di bassi, medi e alti)
+// Un campione per la waveform: il picco di ogni fascia nella colonna in corso
+void AnalisiProgressiva::fasceOnda(float x) {
+    for (int k = 0; k < Waveform::kFasce; ++k) {
+        float fascia = x;
+        if (k < Waveform::kFasce - 1) tagli_[k].separa(x, fascia, x);
+        picco_[k] = std::max(picco_[k], std::fabs(fascia));
+    }
+}
+
+// Fine di una colonna della waveform
 void AnalisiProgressiva::chiudiColonna() {
-    base_.bassi.push_back(scala(picco_[0]));
-    base_.medi.push_back(scala(picco_[1]));
-    base_.alti.push_back(scala(picco_[2]));
-    picco_[0] = picco_[1] = picco_[2] = 0.0f;
+    for (int k = 0; k < Waveform::kFasce; ++k) {
+        base_.fasce[k].push_back(scala(picco_[k]));
+        picco_[k] = 0.0f;
+    }
     inColonna_ = 0;
 }
 
@@ -1005,12 +1009,9 @@ void AnalisiProgressiva::aggiorna(const Traccia& t) {
             }
             dispari_ = false;
             const float x = 0.5f * (meta_ + mono);
-            float b, m, a;
-            eqOnda_.separa(x, b, m, a);
-            picco_[0] = std::max(picco_[0], std::fabs(b));
-            picco_[1] = std::max(picco_[1], std::fabs(m));
-            picco_[2] = std::max(picco_[2], std::fabs(a));
+            fasceOnda(x);
             if (++inColonna_ == Waveform::kFramePerColonna / 2) chiudiColonna();
+            float b, m, a;
             eqTempo_.separa(x, b, m, a);
             energia_[0] += b * b;
             energia_[1] += m * m;
@@ -1026,12 +1027,7 @@ void AnalisiProgressiva::finisci(const Traccia& t) {
     // l'ultima colonna, più corta (l'ultima finestra incompleta invece non conta)
     if (inColonna_ > 0 || dispari_) {
         if (dispari_) {
-            const float x = meta_;
-            float b, m, a;
-            eqOnda_.separa(x, b, m, a);
-            picco_[0] = std::max(picco_[0], std::fabs(b));
-            picco_[1] = std::max(picco_[1], std::fabs(m));
-            picco_[2] = std::max(picco_[2], std::fabs(a));
+            fasceOnda(meta_);
             dispari_ = false;
         }
         chiudiColonna();

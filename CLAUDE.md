@@ -38,8 +38,8 @@ PUNTINA, SLIPMAT, DUEPIATTI, TRENTATRÉ, SKRATTA, DROPPA, VYNKO, GROOVA, FUORIGI
 ## Grafica decisa (bozze in `design/`, sorgente `design/bozze.html`)
 
 - Tema scuro **neutro** (grigi/bianco). Colore SOLO nelle **waveform** e nel **centro dei dischi**: deck A **rosso**
-  (#FF3B47, bassi #9C1F2B), deck B **blu** (#3D7BFF, bassi #1D46AD; toni più vivi dal 28/12); nelle waveform bassi = tono scuro del deck,
-  medi = colore del deck, alti = bianco. Hot cue (3, dal 15/12): 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF (non bianco: si confonderebbe con la puntina).
+  (#FF3B47, bassi #9C1F2B), deck B **blu** (#3D7BFF, bassi #1D46AD; toni più vivi dal 28/12); nelle waveform (dal 29/12 5 fasce) bassi = tono scuro del deck,
+  medi = colore del deck, alti = quasi bianco. Hot cue (3, dal 15/12): 1 giallo #FFB020, 2 verde #3DDC84, 3 viola #B07CFF (non bianco: si confonderebbe con la puntina).
   Niente bottoni/scritte colorati per deck (eccezione: KEY acceso in verde).
 - **Telefono = una pagina sola** (28/12, vedi Stato: onde in piedi al centro, niente dischi né viste). Le voci qui sotto su viste
   DECK/MIXER/PAD/FX/SAMPLER del telefono sono storia; per il tablet valgono ancora.
@@ -845,6 +845,14 @@ PUNTINA, SLIPMAT, DUEPIATTI, TRENTATRÉ, SKRATTA, DROPPA, VYNKO, GROOVA, FUORIGI
   sua cuffia). Menu/EDIT del pad sopra tutta la pagina (`FinestraPad`), col volume dei pad. Revisione: EDIT senza uscita in One
   Deck, pizzico in play, cuffia B in One Deck, master nascosto con la scheda esterna scollegata, tocchi che passavano sotto la
   barra LEARN e il numero del roll. Test dei gesti in `SchermateTest`. Da provare sul telefono (scratch, comodità).
+- **Onde più dettagliate, lettera in trasparenza, finestra dello zoom** (29/12, richieste dell'utente: "tipo djay pro"):
+  - Analisi a **5 fasce** (`Waveform::kFasce`, tagli 150 / 600 / 2500 / 7000 Hz, prima 3 come l'EQ); file di analisi **v10** (i brani
+    si rianalizzano una volta; analisi 270 → 434 ms su 5 min, server). Disegno (`disegnaOnda`): fasce una sull'altra, ognuna in 3
+    toni (creste chiare, valli scure entro ±15 ms = la grana del suono) con il bordo più scuro; tolta la coda di 12 ms. Solo i colori
+    del deck, chiari solo i piatti (l'utente non vuole che prevalga il bianco). Provato su 4 brani veri (scratchpad `onda/`).
+    Panoramica con una colonna per riga (prima ≤ 256 per tutto il brano) e più stacco.
+  - Lettera A / B senza riquadro, bianca al 50%, con una freccina: tocco = `FinestraZoom` di fianco alle onde (cursore logaritmico,
+    − / +, secondi visibili; `StatoApp.zoomDeck`). Lo zoom si salva (v[15] delle opzioni) chiudendola; un solo zoom per i due deck.
 - Neural Mix (separazione voce/batteria/basso/strumenti, 12/12): proposto con Demucs al caricamento (ONNX Runtime,
   modello da scaricare); l'utente ha detto NO, lascia stare.
 - Analisi in sottofondo di tutta la libreria (11/12): valutata (pro: BPM di tutti i brani subito; contro: batteria,

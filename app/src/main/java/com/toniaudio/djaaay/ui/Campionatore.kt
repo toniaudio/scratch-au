@@ -308,13 +308,12 @@ private fun EditPad(app: StatoApp, c: Controllore, i: Int, modifier: Modifier) {
                 var liv = wf.livelli.size - 1
                 while (liv > 0 && wf.colonne(liv - 1) <= w / 2f) liv--
                 val col = wf.colonne(liv)
-                val dati = wf.livelli[liv]
                 val totali = maxOf(col.toDouble(), pad.durata * wf.frequenza / wf.framePerColonna(liv))
                 var x = 0f
                 while (x < w && col > 0) {
                     val k = (x / w * totali).toInt()
                     if (k >= col) break
-                    val v = maxOf(dati[k].toInt() and 0xFF, dati[col + k].toInt() and 0xFF, dati[2 * col + k].toInt() and 0xFF) / 255f
+                    val v = wf.picco(liv, k)
                     drawLine(Colori.Neutro.copy(alpha = 0.7f), Offset(x, h / 2 - v * h / 2), Offset(x, h / 2 + v * h / 2), 1.5f)
                     x += 2f
                 }

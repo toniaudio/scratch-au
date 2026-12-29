@@ -815,8 +815,19 @@ static void testWaveform() {
     verifica(!w.livelli.empty() && w.livelli[0].colonne() == attese, "waveform: una colonna ogni 64 frame");
     verifica(w.livelli.back().colonne() <= 256 && w.livelli.size() > 3, "waveform: livelli di zoom fino a ≤256 colonne");
     const size_t c = attese / 2;
-    verifica(w.livelli[0].bassi[c] > 150 && w.livelli[0].alti[c] < 40, "waveform: un 100 Hz è nei bassi, non negli alti");
+    verifica(w.livelli[0].fasce[0][c] > 150 && w.livelli[0].fasce[4][c] < 40, "waveform: un 100 Hz è nei bassi, non negli alti");
     delete t;
+    // un suono in mezzo a ogni fascia finisce in quella e poco nelle altre
+    const double note[Waveform::kFasce] = {60.0, 300.0, 1200.0, 4200.0, 10000.0};
+    for (int k = 0; k < Waveform::kFasce; ++k) {
+        Traccia* s = sinusoide(note[k], 1.0);
+        const Waveform::Livello l = analizzaWaveform(*s).livelli[0];
+        bool giusta = true;
+        for (int j = 0; j < Waveform::kFasce; ++j)
+            if (j != k) giusta = giusta && l.fasce[j][l.colonne() / 2] * 2 < l.fasce[k][l.colonne() / 2];
+        verifica(giusta, "waveform: ogni suono nella sua fascia");
+        delete s;
+    }
 }
 
 // Frequenza dominante stimata contando i passaggi per lo zero (canale sinistro)
@@ -932,8 +943,7 @@ static void testCaricamentoProgressivo() {
     const Waveform w2 = analizzaWaveform(*intero);
     bool uguali = w1.livelli.size() == w2.livelli.size();
     for (size_t k = 0; uguali && k < w1.livelli.size(); ++k)
-        uguali = w1.livelli[k].bassi == w2.livelli[k].bassi && w1.livelli[k].medi == w2.livelli[k].medi &&
-                 w1.livelli[k].alti == w2.livelli[k].alti;
+        uguali = w1.livelli[k].fasce == w2.livelli[k].fasce;
     verifica(uguali, "analisi a pezzi: waveform identica a quella in un colpo");
     Traccia::rilascia(t);  // il deck ha ancora il suo: la traccia resta viva
     gira(m, 0.1);
@@ -1932,8 +1942,7 @@ static void testCacheWaveform() {
     const bool ok = salvaWaveform(w, tempo, percorso.c_str()) && caricaWaveform(percorso.c_str(), letta, tempoLetto);
     bool uguale = ok && letta.livelli.size() == w.livelli.size();
     for (size_t i = 0; uguale && i < w.livelli.size(); ++i)
-        uguale = letta.livelli[i].bassi == w.livelli[i].bassi && letta.livelli[i].medi == w.livelli[i].medi &&
-                 letta.livelli[i].alti == w.livelli[i].alti && letta.livelli[i].framePerColonna == w.livelli[i].framePerColonna;
+        uguale = letta.livelli[i].fasce == w.livelli[i].fasce && letta.livelli[i].framePerColonna == w.livelli[i].framePerColonna;
     verifica(uguale && tempoLetto.bpm == 98.5 && tempoLetto.primoBattito == 0.37 && tempoLetto.battiti == tempo.battiti,
              "waveform e tempo salvati e ricaricati identici (tutti i livelli)");
     // file rovinato: rifiutato senza danni

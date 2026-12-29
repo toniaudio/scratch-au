@@ -1,6 +1,7 @@
 // Analisi di una traccia appena caricata (fuori dal thread audio): dati per disegnare la waveform.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -9,15 +10,17 @@
 
 namespace djaaay {
 
-// Waveform a colori: per ogni "colonna" (kFramePerColonna frame della traccia) il picco di bassi, medi e alti
-// (0…255, scala radice quadrata per vedere bene anche i suoni deboli). Più livelli di zoom: ogni livello ha
+// Waveform a colori: per ogni "colonna" (kFramePerColonna frame della traccia) il picco di 5 fasce, dai bassi agli
+// alti: cassa | basso | voce | attacchi | piatti (0…255, scala radice quadrata per vedere bene anche i suoni deboli). Più livelli di zoom: ogni livello ha
 // colonne larghe il doppio del precedente.
 struct Waveform {
     static constexpr int kFramePerColonna = 64;
+    static constexpr int kFasce = 5;
+    static constexpr float kTagli[kFasce - 1] = {150.0f, 600.0f, 2500.0f, 7000.0f};
     struct Livello {
-        std::vector<uint8_t> bassi, medi, alti;
+        std::array<std::vector<uint8_t>, kFasce> fasce;
         int framePerColonna = kFramePerColonna;
-        size_t colonne() const { return bassi.size(); }
+        size_t colonne() const { return fasce[0].size(); }
     };
     std::vector<Livello> livelli;
 };
@@ -62,9 +65,10 @@ private:
     float meta_ = 0.0f;
     bool dispari_ = false;  // c'è un frame in attesa del suo compagno
     // waveform: colonna in corso
-    Isolatore3 eqOnda_;
+    void fasceOnda(float x);
+    CrossoverLR4 tagli_[Waveform::kFasce - 1];
     Waveform::Livello base_;
-    float picco_[3] = {0.0f, 0.0f, 0.0f};
+    float picco_[Waveform::kFasce] = {};
     int inColonna_ = 0;
     // attacchi: finestra in corso
     Isolatore3 eqTempo_;

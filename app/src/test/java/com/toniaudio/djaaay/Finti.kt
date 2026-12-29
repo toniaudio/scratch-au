@@ -164,37 +164,42 @@ fun branoFinto(id: Long, titolo: String, artista: String, secondi: Int, cartella
     id, Uri.parse("content://media/external/audio/media/$id"), titolo, artista, secondi * 1000L, cartella, 1_000_000L + id, 1_700_000_000L,
 )
 
-/** Waveform finta con cassa, rullante e charleston a tempo, simile a quella vera (stessi livelli di zoom). */
+/** Waveform finta (cassa, basso in levare, voce, rullante e piatti a tempo), simile a quella vera: stesse fasce, stessi livelli. */
 fun waveformFinta(secondi: Double, bpm: Double, primo: Double, seme: Int, frequenza: Int = 44100): Waveform {
     val colonne = (secondi * frequenza / 64).toInt()
-    val base = ByteArray(colonne * 3)
+    val base = ByteArray(colonne * FASCE_ONDA)
     val battito = 60.0 / bpm
     var caso = 12345 + seme * 777
     fun rnd(): Double {
         caso = caso * 1103515245 + 12345
         return ((caso ushr 8) and 0xFFFF) / 65535.0
     }
+    fun onda(t: Double, hz: Double) = 0.35 + 0.65 * kotlin.math.abs(sin(2 * Math.PI * hz * t))
     for (c in 0 until colonne) {
         val t = c * 64.0 / frequenza
-        val fase = ((t - primo) % battito + battito) % battito
-        val mezzo = ((t - primo) % (battito / 2) + battito / 2) % (battito / 2)
-        val cassa = exp(-fase * 18)
-        val charleston = exp(-mezzo * 40) * 0.5
-        val sezione = 0.75 + 0.25 * sin(t / 7.0)
-        val b = (0.25 + 0.75 * cassa) * (0.8 + 0.2 * rnd()) * sezione
-        val m = (0.3 + 0.35 * rnd()) * (0.7 + 0.3 * sin(t * 1.3)) * sezione
-        val a = (0.15 + charleston) * (0.6 + 0.4 * rnd()) * sezione
-        base[c] = (kotlin.math.sqrt(b.coerceIn(0.0, 1.0)) * 255).toInt().toByte()
-        base[colonne + c] = (kotlin.math.sqrt(m.coerceIn(0.0, 1.0)) * 255).toInt().toByte()
-        base[2 * colonne + c] = (kotlin.math.sqrt(a.coerceIn(0.0, 1.0)) * 255).toInt().toByte()
+        val n = kotlin.math.floor((t - primo) / battito)
+        val fase = t - primo - n * battito
+        val levare = (fase - battito / 2).let { if (it < 0) it + battito else it }
+        val sedicesimo = fase % (battito / 4)
+        val cassa = exp(-fase * 9)
+        val rullante = if (Math.floorMod(n.toInt(), 2) == 1) exp(-fase * 16) else 0.0
+        val voce = maxOf(0.0, sin(t * 2.3)) * (0.5 + 0.5 * sin(t * 11))
+        val fasce = doubleArrayOf(
+            0.9 * cassa * onda(t, 52.0),
+            (0.45 * exp(-levare * 5) + 0.25 * cassa) * onda(t, 95.0),
+            (0.3 * voce + 0.35 * rullante + 0.12 * exp(-fase * 40)) * (0.6 + 0.4 * rnd()),
+            (0.18 * voce + 0.4 * rullante + 0.25 * exp(-fase * 90)) * (0.5 + 0.5 * rnd()),
+            (0.35 * exp(-levare * 22) + 0.16 * exp(-sedicesimo * 45) + 0.3 * rullante) * (0.5 + 0.5 * rnd()),
+        )
+        for (k in fasce.indices) base[k * colonne + c] = (kotlin.math.sqrt(fasce[k].coerceIn(0.0, 1.0)) * 255).toInt().toByte()
     }
     val livelli = mutableListOf(base)
-    while (livelli.last().size / 3 > 256) {
+    while (livelli.last().size / FASCE_ONDA > 256) {
         val prima = livelli.last()
-        val n = prima.size / 3
+        val n = prima.size / FASCE_ONDA
         val m = (n + 1) / 2
-        val l = ByteArray(m * 3)
-        for (banda in 0 until 3) for (i in 0 until m) {
+        val l = ByteArray(m * FASCE_ONDA)
+        for (banda in 0 until FASCE_ONDA) for (i in 0 until m) {
             val x = prima[banda * n + 2 * i].toInt() and 0xFF
             val y = prima[banda * n + minOf(2 * i + 1, n - 1)].toInt() and 0xFF
             l[banda * m + i] = maxOf(x, y).toByte()

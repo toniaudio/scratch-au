@@ -80,6 +80,10 @@ class SchermateTest {
 
     @Test fun menuDvs() = foto("1c-menu-dvs") { s, _ -> s.menuDvs = true }
 
+    @Test fun finestraZoom() = foto("1f-zoom-onde") { s, _ -> s.zoomDeck = 0 }
+
+    @Test fun ondeDaVicino() = foto("1g-onde-vicine") { s, _ -> s.zoomSecondi = 3f; s.zoomDeck = 1 }
+
     @Test fun registrazione() = foto("1e-registrazione") { s, _ -> s.menuDvs = true; s.mixer.rec = true; s.mixer.recSecondi = 192.0; s.mixer.limita = true }
 
     @Test fun grigliaSlipQuantize() = foto("1d-griglia-slip") { s, c ->
@@ -326,6 +330,18 @@ class SchermateTest {
     @Test fun panoramicaInPlayUnToccoNonSalta() {
         val (_, comandi) = gesto(inPlay = true) { down(punto(384f, 170f)); up() }
         assertTrue(comandi.none { it.tipo == Cmd.VAI })
+    }
+
+    @Test fun laFreccinaDellaLetteraApreLoZoomENonFaScratch() {
+        val (stato, comandi) = gesto { down(punto(410f, 53f)); up() }
+        assertEquals(0, stato.zoomDeck)
+        assertTrue(comandi.none { it.tipo == Cmd.TOCCO_INIZIO })
+        // un tocco fuori la chiude, senza toccare l'onda sotto
+        ponte.comandi.clear()
+        regola.onRoot().performTouchInput { down(punto(425f, 250f)); up() }
+        regola.waitForIdle()
+        assertEquals(-1, stato.zoomDeck)
+        assertTrue(ponte.comandi.none { it.tipo == Cmd.TOCCO_INIZIO })
     }
 
     @Test fun freccePiccoleDelRollNonToccanoIlTrackpad() {

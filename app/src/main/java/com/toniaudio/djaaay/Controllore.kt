@@ -2204,7 +2204,7 @@ class Controllore(
             listOf(o.frizione, o.avvio, o.frenata, o.sensibilita, 0f, o.escursione.toFloat(),
                 2f /* v[6]: ex buffer, ora lo regola il motore */, stato.mixer.curva.toFloat(), if (stato.mixer.inverti) 1f else 0f,
                 if (o.unDeck) 1f else 0f, if (o.cuffie) 1f else 0f, if (o.mixerEsterno) 1f else 0f, 0f /* v[12]: ex modo compatibile */, if (o.usbDiretto) 1f else 0f,
-                if (o.autogain) 1f else 0f).joinToString(","),
+                if (o.autogain) 1f else 0f, stato.zoomSecondi).joinToString(","),
         )
     }
 
@@ -2226,6 +2226,7 @@ class Controllore(
         if (v.size >= 12) o.mixerEsterno = v[11] > 0.5f
         if (v.size >= 14) o.usbDiretto = v[13] > 0.5f
         if (v.size >= 15) o.autogain = v[14] > 0.5f
+        if (v.size >= 16) stato.zoomSecondi = v[15].coerceIn(1.5f, 60f)
     }
 }
 

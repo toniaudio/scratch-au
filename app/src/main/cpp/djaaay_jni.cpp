@@ -773,8 +773,8 @@ JNIEXPORT jdoubleArray JNICALL Java_com_toniaudio_djaaay_Motore_battiti(JNIEnv* 
     return r;
 }
 
-// Livelli della waveform per l'interfaccia (fin dove è arrivata l'analisi): per livello [bassi…, medi…, alti…]
-// (colonne di 64·2^livello frame)
+// Livelli della waveform per l'interfaccia (fin dove è arrivata l'analisi): per livello le 5 fasce, dai bassi
+// agli alti, una dopo l'altra (colonne di 64·2^livello frame)
 JNIEXPORT jobjectArray JNICALL Java_com_toniaudio_djaaay_Motore_waveform(JNIEnv* env, jobject, jlong h) {
     if (h == 0) return nullptr;
     const Caricamento* c = caricamento(h);
@@ -784,10 +784,9 @@ JNIEXPORT jobjectArray JNICALL Java_com_toniaudio_djaaay_Motore_waveform(JNIEnv*
     for (size_t i = 0; i < livelli.size(); ++i) {
         const auto& l = livelli[i];
         const auto n = static_cast<jsize>(l.colonne());
-        jbyteArray a = env->NewByteArray(3 * n);
-        env->SetByteArrayRegion(a, 0, n, reinterpret_cast<const jbyte*>(l.bassi.data()));
-        env->SetByteArrayRegion(a, n, n, reinterpret_cast<const jbyte*>(l.medi.data()));
-        env->SetByteArrayRegion(a, 2 * n, n, reinterpret_cast<const jbyte*>(l.alti.data()));
+        jbyteArray a = env->NewByteArray(djaaay::Waveform::kFasce * n);
+        for (int k = 0; k < djaaay::Waveform::kFasce; ++k)
+            env->SetByteArrayRegion(a, k * n, n, reinterpret_cast<const jbyte*>(l.fasce[k].data()));
         env->SetObjectArrayElement(r, static_cast<jsize>(i), a);
         env->DeleteLocalRef(a);
     }
