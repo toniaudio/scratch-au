@@ -241,6 +241,7 @@ class Controllore(
 
     /** App chiusa: i deck si fermano (il brano resta caricato), il campionatore tace, gli effetti si spengono. */
     fun chiusura() {
+        salvaOpzioni()  // lo zoom fatto con due dita non passa da nessun altro salvataggio
         stato.usati = emptySet()  // chiusa l'app, sessione nuova
         for (d in 0..1) {
             ponte.comando(d, Cmd.PLAY, 0.0)

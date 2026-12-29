@@ -249,7 +249,7 @@ private fun DrawScope.disegnaDeck(
     }
     // mentre il brano si decodifica la waveform cresce (il brano si può già suonare)
     val pxAlSecondo = pxAlSecondo(size.width, zoomSecondi, deck.pitch)
-    disegnaOnda(deck, wf, pxAlSecondo, altezza)
+    disegnaOnda(deck, wf, pxAlSecondo, altezza, panoramicaPronta.onda)
     disegnaGriglia(deck, pxAlSecondo, altezza)
     // la parte già suonata è più scura
     drawRect(Colori.Sfondo.copy(alpha = 0.4f), size = Size(size.width / 2, altezza))
@@ -298,10 +298,6 @@ private val kColoriOnda = Array(2) { d ->
 private val kColoriBordo = kColoriOnda.map { f -> f.map { t -> IntArray(kToni) { lerp(Color.Black, t[it], kBordo).toArgb() } } }
 private val kColoriCuore = kColoriOnda.map { f -> f.map { t -> IntArray(kToni) { t[it].toArgb() } } }
 
-// buffer riusati a ogni fotogramma (solo thread dell'interfaccia; il canvas copia i punti quando disegna)
-private var bordi = Array(kToni) { FloatArray(0) }
-private var cuori = Array(kToni) { FloatArray(0) }
-private val quanti = IntArray(kToni)
 private val pennello = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
 private fun riga(v: FloatArray, n: Int, x: Float, centro: Float, mezza: Float) {
@@ -309,56 +305,98 @@ private fun riga(v: FloatArray, n: Int, x: Float, centro: Float, mezza: Float) {
 }
 
 /**
+ * L'onda già disegnata, a pezzi di `kPezzo` colonne (una colonna dell'analisi = una colonna di pixel): a ogni fotogramma si
+ * spostano soltanto le immagini, invece di ridisegnare migliaia di righe. Si rifanno se cambiano brano, zoom o misura.
+ */
+private class PezziOnda {
+    private var per: List<Any>? = null
+    private val pronti = LinkedHashMap<Int, android.graphics.Bitmap>(16, 0.75f, true)
+    private var pixel = IntArray(0)
+
+    fun pezzo(k: Int, wf: com.toniaudio.djaaay.Waveform, livello: Int, alto: Int, deck: Int): android.graphics.Bitmap {
+        val adesso = listOf(wf, livello, alto, deck)
+        if (per != adesso) {
+            per = adesso
+            pronti.clear()
+        }
+        pronti[k]?.let { return it }
+        // i meno usati si lasciano al garbage collector (quello schermo potrebbe ancora mostrarli)
+        if (pronti.size >= 16) pronti.remove(pronti.keys.first())
+        return disegna(k * kPezzo, wf, livello, alto, deck).also { pronti[k] = it }
+    }
+
+    private fun disegna(prima: Int, wf: com.toniaudio.djaaay.Waveform, livello: Int, alto: Int, deck: Int): android.graphics.Bitmap {
+        val largo = kPezzo + 1  // una colonna in comune col pezzo dopo: niente fessure
+        if (pixel.size != largo * alto) pixel = IntArray(largo * alto)
+        pixel.fill(Colori.Sfondo.toArgb())
+        val dati = wf.livelli[livello]
+        val colonne = wf.colonne(livello)
+        val vicine = max(1, (kCiclo * wf.frequenza / wf.framePerColonna(livello)).roundToInt())
+        val centro = alto / 2
+        for (f in 0 until FASCE_ONDA) {
+            val base = f * colonne
+            for (x in 0 until min(largo, colonne - prima)) {
+                val col = prima + x
+                val v = dati[base + col].toInt() and 0xFF
+                if (v == 0) continue
+                var massimo = v
+                for (n in max(0, col - vicine)..min(colonne - 1, col + vicine)) massimo = max(massimo, dati[base + n].toInt() and 0xFF)
+                val r = v / massimo.toFloat()
+                val tono = if (r > 0.91f) 2 else if (r > 0.74f) 1 else 0
+                val mezza = kFasce[f].altezza[v] * centro
+                // le due fasce chiare in mezzo sono strette: senza bordo scuro
+                if (f < 3) {
+                    barra(x, largo, centro, mezza, kColoriBordo[deck][f][tono])
+                    barra(x, largo, centro, mezza * kCuore, kColoriCuore[deck][f][tono])
+                } else barra(x, largo, centro, mezza, kColoriCuore[deck][f][tono])
+            }
+        }
+        return android.graphics.Bitmap.createBitmap(largo, alto, android.graphics.Bitmap.Config.ARGB_8888)
+            .apply { setPixels(pixel, 0, largo, 0, 0, largo, alto) }
+    }
+
+    /** Una colonna dal centro verso i due bordi, con la punta sfumata. */
+    private fun barra(x: Int, largo: Int, centro: Int, mezza: Float, colore: Int) {
+        val interi = min(centro, mezza.toInt())
+        for (d in 0 until interi) {
+            pixel[(centro - 1 - d) * largo + x] = colore
+            pixel[(centro + d) * largo + x] = colore
+        }
+        if (interi < centro) for (y in intArrayOf(centro - 1 - interi, centro + interi)) {
+            pixel[y * largo + x] = mescola(pixel[y * largo + x], colore, mezza - interi)
+        }
+    }
+
+    private fun mescola(sotto: Int, sopra: Int, quanto: Float): Int {
+        fun canale(s: Int) = ((sotto ushr s and 0xFF) * (1 - quanto) + (sopra ushr s and 0xFF) * quanto).toInt() shl s
+        return (0xFF shl 24) or canale(16) or canale(8) or canale(0)
+    }
+}
+private const val kPezzo = 256
+private val pennelloOnda = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+private val dove = android.graphics.RectF()
+
+/**
  * Ogni barra è una colonna dell'analisi (il picco di tutto il suo pezzo di brano) e scorre con lui, anche di frazioni
  * di pixel: nessun colpo si perde e l'onda non "frigge" mentre si muove (anche il tono dipende solo dal brano).
  */
-private fun DrawScope.disegnaOnda(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, pxAlSecondo: Float, altezza: Float) {
+private fun DrawScope.disegnaOnda(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, pxAlSecondo: Float, altezza: Float, pezzi: PezziOnda) {
     val framePerPx = wf.frequenza / pxAlSecondo
     // il livello più dettagliato con barre larghe almeno un pixel
     var livello = 0
     while (livello + 1 < wf.livelli.size && wf.framePerColonna(livello) < framePerPx) livello++
-    val dati = wf.livelli[livello]
+    val alto = altezza.toInt() / 2 * 2
     val colonne = wf.colonne(livello)
+    if (colonne == 0 || alto < 2) return
     val secondi = wf.framePerColonna(livello).toDouble() / wf.frequenza  // durata di una colonna
-    val largo = (secondi * pxAlSecondo).toFloat()
     val mezzo = size.width / 2 / pxAlSecondo
-    val prima = max(0, floor((deck.posizione - mezzo) / secondi).toInt())
-    val dopo = min(colonne, ceil((deck.posizione + mezzo) / secondi).toInt() + 1)
-    if (dopo <= prima) return
-    val punti = (dopo - prima) * 4
-    if (bordi[0].size < punti) {
-        bordi = Array(kToni) { FloatArray(punti * 2) }
-        cuori = Array(kToni) { FloatArray(punti * 2) }
-    }
-    val vicine = (kCiclo / secondi).roundToInt()
-    val centro = altezza / 2
-    pennello.strokeWidth = largo + 0.3f  // un filo di sovrapposizione: niente fessure tra le barre
-    for (f in 0 until FASCE_ONDA) {
-        quanti.fill(0)
-        val base = f * colonne
-        for (col in prima until dopo) {
-            val v = dati[base + col].toInt() and 0xFF
-            if (v == 0) continue
-            var massimo = v
-            for (k in max(0, col - vicine)..min(colonne - 1, col + vicine)) massimo = max(massimo, dati[base + k].toInt() and 0xFF)
-            val r = v / massimo.toFloat()
-            val tono = if (r > 0.91f) 2 else if (r > 0.74f) 1 else 0
-            val x = (size.width / 2 + ((col + 0.5) * secondi - deck.posizione) * pxAlSecondo).toFloat()
-            val mezza = kFasce[f].altezza[v] * centro
-            riga(bordi[tono], quanti[tono], x, centro, mezza)
-            riga(cuori[tono], quanti[tono], x, centro, mezza * kCuore)
-            quanti[tono] += 4
-        }
-        drawIntoCanvas { canvas ->
-            // le due fasce chiare in mezzo sono strette: senza bordo scuro
-            if (f < 3) for (t in 0 until kToni) {
-                pennello.color = kColoriBordo[deck.indice][f][t]
-                canvas.nativeCanvas.drawLines(bordi[t], 0, quanti[t], pennello)
-            }
-            for (t in 0 until kToni) {
-                pennello.color = kColoriCuore[deck.indice][f][t]
-                canvas.nativeCanvas.drawLines(if (f < 3) cuori[t] else bordi[t], 0, quanti[t], pennello)
-            }
+    val prima = max(0, floor((deck.posizione - mezzo) / secondi / kPezzo).toInt())
+    val ultimo = min((colonne - 1) / kPezzo, floor((deck.posizione + mezzo) / secondi / kPezzo).toInt())
+    fun x(colonna: Int) = (size.width / 2 + (colonna * secondi - deck.posizione) * pxAlSecondo).toFloat()
+    drawIntoCanvas { canvas ->
+        for (k in prima..ultimo) {
+            dove.set(x(k * kPezzo), 0f, x((k + 1) * kPezzo + 1), altezza)
+            canvas.nativeCanvas.drawBitmap(pezzi.pezzo(k, wf, livello, alto, deck.indice), null, dove, pennelloOnda)
         }
     }
 }
@@ -418,8 +456,9 @@ private fun DrawScope.disegnaGriglia(deck: StatoDeck, pxAlSecondo: Float, altezz
     }
 }
 
-/** Le righe della panoramica: si ricalcolano solo se cambiano il brano, la sua durata o la misura della striscia. */
+/** Le righe della panoramica: si ricalcolano solo se cambiano il brano, la sua durata o la misura della striscia. E i pezzi dell'onda. */
 private class Panoramica {
+    val onda = PezziOnda()
     var per: List<Any>? = null
     var punti = FloatArray(0)
     var n = 0
@@ -427,13 +466,14 @@ private class Panoramica {
 
 private fun DrawScope.disegnaPanoramica(deck: StatoDeck, wf: com.toniaudio.djaaay.Waveform, y: Float, altezza: Float, pronta: Panoramica) {
     drawRect(Color.Black.copy(alpha = 0.6f), Offset(0f, y), Size(size.width, altezza))
-    // il livello più lontano con almeno una colonna per riga
+    // il livello più lontano con almeno una colonna per riga (contando il brano intero, anche se è ancora in caricamento)
     var ultimo = wf.livelli.size - 1
-    while (ultimo > 0 && wf.colonne(ultimo) < size.width / 2f) ultimo--
+    fun intere(l: Int) = if (deck.durata > 0) deck.durata * wf.frequenza / wf.framePerColonna(l) else wf.colonne(l).toDouble()
+    while (ultimo > 0 && intere(ultimo) < size.width / 2f) ultimo--
     val colonne = wf.colonne(ultimo)
     if (colonne == 0) return
     // colonne in proporzione alla durata: mentre si decodifica la parte che manca resta vuota
-    val colonneTotali = if (deck.durata > 0) maxOf(colonne.toDouble(), deck.durata * wf.frequenza / wf.framePerColonna(ultimo)) else colonne.toDouble()
+    val colonneTotali = maxOf(colonne.toDouble(), intere(ultimo))
     val per = listOf<Any>(wf, colonneTotali, size.width, y, altezza)
     if (pronta.per != per) {
         pronta.per = per

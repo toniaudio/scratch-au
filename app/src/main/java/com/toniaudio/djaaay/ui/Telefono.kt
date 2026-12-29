@@ -268,7 +268,7 @@ private fun Onde(app: StatoApp, c: Controllore, modifier: Modifier) {
 @Composable
 private fun LetteraZoom(app: StatoApp, d: Int, lettera: String, modifier: Modifier) {
     Tasto(
-        modifier.padding(horizontal = kPanoramica).size(width = 40.dp, height = 30.dp), riquadro = false,
+        modifier.padding(horizontal = kPanoramica).size(width = 36.dp, height = 24.dp), riquadro = false,
         onTocco = { app.zoomDeck = d },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -848,7 +848,8 @@ PUNTINA, SLIPMAT, DUEPIATTI, TRENTATRÉ, SKRATTA, DROPPA, VYNKO, GROOVA, FUORIGI
 - **Onde più dettagliate, lettera in trasparenza, finestra dello zoom** (29/12, richieste dell'utente: "tipo djay pro"):
   - Analisi a **5 fasce** (`Waveform::kFasce`, tagli 150 / 600 / 2500 / 7000 Hz, prima 3 come l'EQ); file di analisi **v10** (i brani
     si rianalizzano una volta; analisi 270 → 434 ms su 5 min, server). Disegno (`disegnaOnda`): fasce una sull'altra, ognuna in 3
-    toni (creste chiare, valli scure entro ±15 ms = la grana del suono) con il bordo più scuro; tolta la coda di 12 ms. Solo i colori
+    toni (creste chiare, valli scure entro ±15 ms = la grana del suono) con il bordo più scuro; tolta la coda di 12 ms. L'onda si disegna una volta a pezzi di 256 colonne
+    (`PezziOnda`, bitmap) che poi scorrono: ridisegnarla a righe erano ~11.000 linee a fotogramma. Solo i colori
     del deck, chiari solo i piatti (l'utente non vuole che prevalga il bianco). Provato su 4 brani veri (scratchpad `onda/`).
     Panoramica con una colonna per riga (prima ≤ 256 per tutto il brano) e più stacco.
   - Lettera A / B senza riquadro, bianca al 50%, con una freccina: tocco = `FinestraZoom` di fianco alle onde (cursore logaritmico,
