@@ -94,6 +94,12 @@ jobs:
         run: |
           echo "DVS_NDK=$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)" >> "$GITHUB_ENV"
           echo "DVS_CMAKE=$(ls "$ANDROID_HOME/cmake" | sort -V | tail -1)" >> "$GITHUB_ENV"
+      - name: Libreria Android dei test (Robolectric), tenuta tra una prova e l'altra
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - name: Test e schermate
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Rapporto dei test

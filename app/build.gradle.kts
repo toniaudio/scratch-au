@@ -68,7 +68,11 @@ android {
         unitTests {
             // Robolectric: risorse Android disponibili nei test; Roborazzi salva le "foto" della schermata
             isIncludeAndroidResources = true
-            all { it.systemProperty("roborazzi.test.record", "true") }
+            all {
+                it.systemProperty("roborazzi.test.record", "true")
+                // la copia di Google di Maven Central: quella originale rifiuta spesso i computer di GitHub (429)
+                it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            }
         }
     }
 
