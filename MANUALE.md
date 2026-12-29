@@ -142,6 +142,8 @@ Tasto **DVS** del deck: il deck segue il vinile timecode. Vedi la sezione 11.
 - **Colori:** dal più scuro (cassa) al più chiaro (piatti), in 5 fasce, sempre nel colore del deck.
 - I due deck a tempo hanno battiti larghi uguali: waveform e griglia si "stirano" col pitch.
 
+![La finestra dello zoom, aperta dalla lettera con la freccina](manuale/1f-zoom-onde.png)
+
 ---
 
 ## 6. Hot cue, loop, griglia
